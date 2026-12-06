@@ -14,11 +14,11 @@ jobs:
         run: |
           curl -fsSL --retry 3 -o stable.apk https://github.com/whatohelp-svg/BR_TEST/releases/download/13.2.1-test/base.apk
           for i in {1..90}; do
-            status=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/47643079307" --jq '.conclusion // .status')
+            status=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/47643472634" --jq '.conclusion // .status')
             case "$status" in success) break ;; failure|cancelled) exit 1 ;; esac
             sleep 8
           done
-          gh run download 47643079307 --repo "$GITHUB_REPOSITORY" --name RiseGram-Android-13.2.6-universal
+          gh run download 47643472634 --repo "$GITHUB_REPOSITORY" --name RiseGram-Android-13.2.7-universal
       - name: Enable hardware acceleration
         run: sudo chmod 666 /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
@@ -28,9 +28,9 @@ jobs:
           script: |
             adb install stable.apk
             adb shell run-as org.telegram.messenger.beta touch files/upgrade-marker || adb shell run-as org.telegram.messenger.beta touch upgrade-marker
-            adb install -r RiseGram-Android-13.2.6-universal.apk
+            adb install -r RiseGram-Android-13.2.7-universal.apk
             adb shell run-as org.telegram.messenger.beta ls files/upgrade-marker || adb shell run-as org.telegram.messenger.beta ls upgrade-marker
             adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p org.telegram.messenger.beta
             sleep 15
             adb shell pidof org.telegram.messenger.beta
-            adb shell dumpsys activity activities | grep 'mResumedActivity.*org.telegram.messenger.beta'
+            adb shell dumpsys activity activities | grep 'ResumedActivity.*org.telegram.messenger.beta'
