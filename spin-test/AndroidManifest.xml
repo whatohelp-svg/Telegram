@@ -1,0 +1,3 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="tests.spin">
+<uses-sdk android:minSdkVersion="23" android:targetSdkVersion="32"/>
+<application/><instrumentation android:name="tests.spin.SpinSmoke" android:targetPackage="org.telegram.messenger.beta"/></manifest>
