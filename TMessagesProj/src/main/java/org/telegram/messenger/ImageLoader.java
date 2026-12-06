@@ -55,7 +55,6 @@ import org.telegram.ui.Components.BackgroundGradientDrawable;
 import org.telegram.ui.Components.MotionBackgroundDrawable;
 import org.telegram.ui.Components.RLottieDiceDrawable;
 import org.telegram.ui.Components.RLottieDrawable;
-import org.telegram.ui.Components.SlotsDrawable;
 import org.telegram.ui.Components.ThemePreviewDrawable;
 import org.telegram.ui.web.WebInstantView;
 
@@ -990,11 +989,7 @@ public class ImageLoader {
                 }
                 RLottieDrawable lottieDrawable;
                 if (diceEmoji != null) {
-                    if ("\uD83C\uDFB0".equals(diceEmoji)) {
-                        lottieDrawable = new SlotsDrawable(diceEmoji, w, h);
-                    } else {
-                        lottieDrawable = new RLottieDiceDrawable(diceEmoji, w, h);
-                    }
+                    lottieDrawable = new RLottieDiceDrawable(diceEmoji, w, h);
                 } else {
                     File f = cacheImage.finalFilePath;
                     RandomAccessFile randomAccessFile = null;
