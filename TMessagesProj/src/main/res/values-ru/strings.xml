@@ -271,4 +271,5 @@
     <string name="RiseGramGiftBatchComplete">Подтверждено подарков: %1$d из %2$d.</string>
     <string name="RiseGramGiftBatchPartial">Подтверждено подарков: %1$d из %2$d. Проверьте чат перед повторной отправкой.</string>
     <string name="RiseGramGiftBatchBalance">Подтверждено подарков: %1$d из %2$d. Не хватает RiseStars для всей серии.</string>
+    <string name="RiseGramExchange">Обмен RiseGram</string>
 </resources>

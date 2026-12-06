@@ -23247,6 +23247,10 @@ public class ChatActivity extends BaseFragment implements
                         obj.messageOwner.grouped_id = grouped_id;
                     }
                     TLRPC.MessageFwdHeader fwdHeader = obj.messageOwner.fwd_from;
+                    if (msgId < 0 && newMsgObj.media instanceof TLRPC.TL_messageMediaDice) {
+                        obj.wasUnread = true;
+                        mediaUpdated = true;
+                    }
                     obj.messageOwner = newMsgObj;
                     if (fwdHeader != null && newMsgObj.fwd_from != null && !TextUtils.isEmpty(newMsgObj.fwd_from.from_name)) {
                         obj.messageOwner.fwd_from = fwdHeader;

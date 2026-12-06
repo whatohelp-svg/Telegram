@@ -11685,4 +11685,5 @@
     <string name="RiseGramGiftBatchComplete">Gifts confirmed: %1$d of %2$d.</string>
     <string name="RiseGramGiftBatchPartial">Gifts confirmed: %1$d of %2$d. Check the chat before trying again.</string>
     <string name="RiseGramGiftBatchBalance">Gifts confirmed: %1$d of %2$d. Not enough RiseStars for this batch.</string>
+    <string name="RiseGramExchange">RiseGram exchange</string>
 </resources>

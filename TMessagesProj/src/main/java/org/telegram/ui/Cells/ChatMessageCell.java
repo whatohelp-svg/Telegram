@@ -209,6 +209,7 @@ import org.telegram.ui.Components.SeekBarAccessibilityDelegate;
 import org.telegram.ui.Components.SeekBarWaveform;
 import org.telegram.ui.Components.SizeNotifierFrameLayout;
 import org.telegram.ui.Components.SlotGameDrawable;
+import org.telegram.ui.Components.GameRollDrawable;
 import org.telegram.ui.Components.StaticLayoutEx;
 import org.telegram.ui.Components.StickerSetLinkIcon;
 import org.telegram.ui.Components.SuggestionOffer;
@@ -9053,6 +9054,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                         } else {
                             photoImage.setImageBitmap(new SlotGameDrawable(this, messageObject, diceFinishCallback));
                         }
+                    } else if (messageObject.isDice() && GameRollDrawable.game(messageObject.getDiceEmoji()) != null) {
+                        Drawable current = photoImage.getDrawable();
+                        if (current instanceof GameRollDrawable && ((GameRollDrawable) current).belongsTo(messageObject)) {
+                            ((GameRollDrawable) current).update();
+                        } else {
+                            photoImage.setImageBitmap(new GameRollDrawable(this, messageObject,
+                                GameRollDrawable.game(messageObject.getDiceEmoji()), diceFinishCallback));
+                        }
                     } else if (messageObject.getDocument() != null) {
                         if (messageObject.isVideoSticker()) {
                             photoImage.setImage(ImageLocation.getForDocument(messageObject.getDocument()), ImageLoader.AUTOPLAY_FILTER,
@@ -13360,6 +13369,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         boolean revealed;
         if (drawable instanceof SlotGameDrawable) {
             revealed = ((SlotGameDrawable) drawable).isRevealed();
+        } else if (drawable instanceof GameRollDrawable) {
+            revealed = ((GameRollDrawable) drawable).isRevealed();
         } else if (drawable instanceof RLottieDiceDrawable) {
             RLottieDiceDrawable dice = (RLottieDiceDrawable) drawable;
             revealed = dice.hasBaseDice() && dice.isDiceRevealed();
@@ -15317,6 +15328,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         Drawable drawable = photoImage.getDrawable();
         if (drawable instanceof SlotGameDrawable) {
             ((SlotGameDrawable) drawable).update();
+            return true;
+        } else if (drawable instanceof GameRollDrawable) {
+            ((GameRollDrawable) drawable).update();
             return true;
         }
         if (!(drawable instanceof RLottieDiceDrawable)) {
