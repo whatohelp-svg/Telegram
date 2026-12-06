@@ -38,7 +38,7 @@ jobs:
           tools_dir=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -type d -name '[0-9]*' | sort -V | tail -1)
           "$tools_dir/apksigner" verify "$apk"
           "$tools_dir/aapt2" dump badging "$apk" | sed -n '1p' > dist/package.txt
-          grep -q "versionCode='7294' versionName='13.2.4'" dist/package.txt
+          grep -q "versionCode='72949' versionName='13.2.4'" dist/package.txt
           gh release create "$BETA_TAG" "$apk" --repo "$GITHUB_REPOSITORY" --target "$BUILD_SHA" \
             --prerelease --latest=false --title 'RiseGram Android 13.2.4' \
             --notes 'Бета для ARM64. Исправлены вылеты при открытии чатов с 🎰, финальные кадры игровых эмодзи и размер реакций после анимации.'
