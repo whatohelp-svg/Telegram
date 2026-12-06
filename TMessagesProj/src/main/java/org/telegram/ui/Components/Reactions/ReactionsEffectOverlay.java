@@ -701,7 +701,7 @@ public class ReactionsEffectOverlay {
 
             if (animationType != SHORT_ANIMATION && !isStories) {
                 if (availableReaction != null) {
-                    emojiStaticImageView.getImageReceiver().setImage(ImageLocation.getForDocument(availableReaction.center_icon), "40_40_lastreactframe", null, "webp", availableReaction, 1);
+                    ReactionsUtils.setSettledIcon(emojiStaticImageView.getImageReceiver(), availableReaction, null);
                 }
                 container.addView(emojiStaticImageView);
                 emojiStaticImageView.getLayoutParams().width = emojiSize;

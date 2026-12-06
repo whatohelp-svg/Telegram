@@ -794,6 +794,9 @@ public class MediaDataController extends BaseController {
 
     public void processLoadedReactions(List<TLRPC.TL_availableReaction> reactions, int hash, int date, boolean cache) {
         if (reactions != null && date != 0) {
+            if (hash != reactionsUpdateHash) {
+                reactionsCacheGenerated = false;
+            }
             reactionsList.clear();
             reactionsMap.clear();
             enabledReactionsList.clear();
@@ -824,7 +827,7 @@ public class MediaDataController extends BaseController {
     }
 
     public void preloadDefaultReactions() {
-        if (reactionsList == null || reactionsCacheGenerated || !LiteMode.isEnabled(LiteMode.FLAG_ANIMATED_EMOJI_REACTIONS)) {
+        if (reactionsList.isEmpty() || reactionsCacheGenerated || !LiteMode.isEnabled(LiteMode.FLAG_ANIMATED_EMOJI_REACTIONS)) {
             return;
         }
         if (currentAccount != UserConfig.selectedAccount) {
@@ -2846,9 +2849,6 @@ public class MediaDataController extends BaseController {
                 req.stickerset = inputStickerSetShortName;
             }
             getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-                if (BuildConfig.DEBUG && error != null) { //supress test backend warning
-                    return;
-                }
                 if (response instanceof TLRPC.TL_messages_stickerSet) {
                     processLoadedDiceStickers(name, isEmoji, (TLRPC.TL_messages_stickerSet) response, false, (int) (System.currentTimeMillis() / 1000));
                 } else {
@@ -2858,22 +2858,50 @@ public class MediaDataController extends BaseController {
         }
     }
 
+    private static boolean isCompleteDiceSet(String emoji, TLRPC.TL_messages_stickerSet set) {
+        final int layers;
+        switch (emoji) {
+            case "\uD83C\uDFB0": layers = 21; break;
+            case "\uD83C\uDFB2":
+            case "\uD83C\uDFAF":
+            case "\uD83C\uDFB3": layers = 7; break;
+            case "\uD83C\uDFC0":
+            case "\u26BD": layers = 6; break;
+            default: layers = 2; break;
+        }
+        if (set == null || set.set == null || set.documents.size() < layers) {
+            return false;
+        }
+        for (int i = 0; i < layers; i++) {
+            TLRPC.Document document = set.documents.get(i);
+            if (document == null || document instanceof TLRPC.TL_documentEmpty || document.id == 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private void processLoadedDiceStickers(String name, boolean isEmoji, TLRPC.TL_messages_stickerSet res, boolean cache, int date) {
+        // The first RiseGram dice packs used locally drawn animations. Refresh those
+        // cache entries immediately, even if they were downloaded today.
+        boolean legacyPack = cache && isEmoji && res != null && res.set != null
+                && res.set.short_name != null && res.set.short_name.startsWith("RiseGramDice");
+        final TLRPC.TL_messages_stickerSet usable = legacyPack || (isEmoji && !isCompleteDiceSet(name, res)) ? null : res;
         AndroidUtilities.runOnUIThread(() -> loadingDiceStickerSets.remove(name));
         Utilities.stageQueue.postRunnable(() -> {
-            if (cache && (res == null || Math.abs(System.currentTimeMillis() / 1000 - date) >= 60 * 60 * 24)) {
-                AndroidUtilities.runOnUIThread(() -> loadStickersByEmojiOrName(name, isEmoji, false), res == null && !cache ? 1000 : 0);
-                if (res == null) {
+            if (cache && (usable == null || Math.abs(System.currentTimeMillis() / 1000 - date) >= 60 * 60 * 24)) {
+                AndroidUtilities.runOnUIThread(() -> loadStickersByEmojiOrName(name, isEmoji, false));
+                if (usable == null) {
                     return;
                 }
             }
-            if (res != null) {
+            if (usable != null) {
                 if (!cache) {
-                    putDiceStickersToCache(name, res, date);
+                    putDiceStickersToCache(name, usable, date);
                 }
                 AndroidUtilities.runOnUIThread(() -> {
-                    diceStickerSetsByEmoji.put(name, res);
-                    diceEmojiStickerSetsById.put(res.set.id, name);
+                    diceStickerSetsByEmoji.put(name, usable);
+                    diceEmojiStickerSetsById.put(usable.set.id, name);
                     getNotificationCenter().postNotificationName(NotificationCenter.diceStickersDidLoad, name);
                 });
             } else if (!cache) {

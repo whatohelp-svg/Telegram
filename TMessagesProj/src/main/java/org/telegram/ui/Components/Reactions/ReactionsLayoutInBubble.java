@@ -929,9 +929,8 @@ public class ReactionsLayoutInBubble {
                 } else if (visibleReaction.emojicon != null) {
                     TLRPC.TL_availableReaction r = MediaDataController.getInstance(currentAccount).getReactionsMap().get(visibleReaction.emojicon);
                     if (r != null) {
-                        //imageReceiver.setImage(ImageLocation.getForDocument(r.static_icon), "40_40", svgThumb, "webp", r, 1);
                         SvgHelper.SvgDrawable svgThumb = DocumentObject.getSvgThumb(r.static_icon, Theme.key_windowBackgroundGray, 1.0f);
-                        imageReceiver.setImage(ImageLocation.getForDocument(r.center_icon), "40_40_lastreactframe", svgThumb, "webp", r, 1);
+                        ReactionsUtils.setSettledIcon(imageReceiver, r, svgThumb);
                     }
                 } else if (visibleReaction.documentId != 0) {
                     animatedEmojiDrawable = new AnimatedEmojiDrawable(getCacheType(), currentAccount, visibleReaction.documentId);
@@ -1290,16 +1289,20 @@ public class ReactionsLayoutInBubble {
                             parentView.invalidate();
                         }
                     }
-                    // lottie bounds are truncated to int, so keep the fractional offset in canvas translation
-                    // to match the static last frame exactly and avoid a jump when the animation ends
-                    final float x2 = imageReceiver.getImageX() - imageReceiver.getImageWidth() / 2;
-                    final float y2 = imageReceiver.getImageY() - imageReceiver.getImageHeight() / 2;
-                    final int ix2 = (int) Math.floor(x2), iy2 = (int) Math.floor(y2);
-                    imageReceiver2.setImageCoords(ix2, iy2, imageReceiver.getImageWidth() * 2, imageReceiver.getImageHeight() * 2);
-                    canvas.save();
-                    canvas.translate(x2 - ix2, y2 - iy2);
-                    imageReceiver2.draw(canvas);
-                    canvas.restore();
+                    RLottieDrawable animation = imageReceiver2.getLottieAnimation();
+                    if (animation == null || animation.isRunning()) {
+                        // The animation uses a larger canvas. Draw only the fitted icon once it stops.
+                        final float x2 = imageReceiver.getImageX() - imageReceiver.getImageWidth() / 2;
+                        final float y2 = imageReceiver.getImageY() - imageReceiver.getImageHeight() / 2;
+                        final int ix2 = (int) Math.floor(x2), iy2 = (int) Math.floor(y2);
+                        imageReceiver2.setImageCoords(ix2, iy2, imageReceiver.getImageWidth() * 2, imageReceiver.getImageHeight() * 2);
+                        canvas.save();
+                        canvas.translate(x2 - ix2, y2 - iy2);
+                        imageReceiver2.draw(canvas);
+                        canvas.restore();
+                    } else {
+                        drawStaticImage = true;
+                    }
                 }
                 if (drawStaticImage) {
                     imageReceiver.draw(canvas);

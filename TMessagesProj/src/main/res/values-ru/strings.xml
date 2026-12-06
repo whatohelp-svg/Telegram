@@ -9,6 +9,8 @@
     <string name="ContinueOnThisLanguage">Продолжить на русском</string>
     <!--signin view-->
     <string name="YourPhone">Ваш телефон</string>
+    <string name="RiseGramPhoneChangeHelp">Введите номер, привязанный в @risegrambot. Бот отправит код подтверждения.</string>
+    <string name="RiseGramVirtualNumberSeparateAccount">Выберите номер, привязанный в том же чате с ботом. Если у номера уже есть аккаунт RiseGram, войдите в него через «Добавить аккаунт».</string>
     <string name="StartText">Проверьте код страны и введите свой номер телефона.</string>
     <string name="Country">Страна</string>
     <string name="YourNumber">Номер телефона</string>
@@ -264,4 +266,9 @@
     <string name="RemindDayAt">\'Отправить\' d MMM \'в\' HH:mm</string>
     <string name="RemindDayYearAt">\'Напомнить\' d MMM yyyy \'в\' HH:mm</string>
     <string name="GramEarnings">Gram</string>
+    <string name="RiseGramGiftQuantity">Количество подарков: %1$d</string>
+    <string name="RiseGramGiftSendBatch">Отправить за ⭐ %1$s</string>
+    <string name="RiseGramGiftBatchComplete">Подтверждено подарков: %1$d из %2$d.</string>
+    <string name="RiseGramGiftBatchPartial">Подтверждено подарков: %1$d из %2$d. Проверьте чат перед повторной отправкой.</string>
+    <string name="RiseGramGiftBatchBalance">Подтверждено подарков: %1$d из %2$d. Не хватает RiseStars для всей серии.</string>
 </resources>

@@ -2645,6 +2645,108 @@ public class StarsController {
         }));
     }
 
+    public static final int MAX_REGULAR_GIFT_QUANTITY = 100;
+    private static final long REGULAR_GIFT_INTERVAL_MS = 100;
+    private boolean sendingRegularGiftBatch;
+
+    private TLRPC.TL_payments_getPaymentForm makeGiftPaymentForm(TL_stars.StarGift gift, boolean anonymous,
+            boolean upgraded, long dialogId, TLRPC.TL_textWithEntities text, Theme.ResourcesProvider resourcesProvider) {
+        final TLRPC.TL_inputInvoiceStarGift inputInvoice = new TLRPC.TL_inputInvoiceStarGift();
+        inputInvoice.hide_name = anonymous;
+        inputInvoice.peer = MessagesController.getInstance(currentAccount).getInputPeer(dialogId);
+        inputInvoice.gift_id = gift.id;
+        inputInvoice.include_upgrade = upgraded;
+        if (text != null && !TextUtils.isEmpty(text.text)) {
+            inputInvoice.flags |= 2;
+            inputInvoice.message = text;
+        }
+
+        final TLRPC.TL_payments_getPaymentForm req = new TLRPC.TL_payments_getPaymentForm();
+        final JSONObject themeParams = BotWebViewSheet.makeThemeParams(resourcesProvider);
+        if (themeParams != null) {
+            req.theme_params = new TLRPC.TL_dataJSON();
+            req.theme_params.data = themeParams.toString();
+            req.flags |= 1;
+        }
+        req.invoice = inputInvoice;
+
+        return req;
+    }
+
+    public void buyRegularGiftBatch(TL_stars.StarGift gift, boolean anonymous, long dialogId,
+            TLRPC.TL_textWithEntities text, int quantity, Utilities.Callback2<Integer, String> onDone) {
+        if (sendingRegularGiftBatch || !(gift instanceof TL_stars.TL_starGift) || gift.auction || gift.sold_out
+                || quantity < 2 || quantity > MAX_REGULAR_GIFT_QUANTITY
+                || gift.limited && quantity > gift.availability_remains
+                || gift.limited_per_user && quantity > gift.per_user_remains) {
+            onDone.run(0, "GIFT_BATCH_UNAVAILABLE");
+            return;
+        }
+        final long price = gift.stars;
+        if (price <= 0 || price > Long.MAX_VALUE / quantity) {
+            onDone.run(0, "GIFT_PRICE_CHANGED");
+            return;
+        }
+        sendingRegularGiftBatch = true;
+        final Utilities.Callback2<Integer, String> finish = (sent, error) -> {
+            sendingRegularGiftBatch = false;
+            invalidateStarGifts();
+            invalidateProfileGifts(dialogId);
+            invalidateTransactions(true);
+            invalidateBalance();
+            onDone.run(sent, error);
+        };
+        final Runnable afterBalance = () -> {
+            if (!balanceAvailable() || getBalance().amount < price * quantity) {
+                finish.run(0, "BALANCE_TOO_LOW");
+                return;
+            }
+            final TLRPC.TL_payments_getPaymentForm formRequest = makeGiftPaymentForm(
+                gift, anonymous, false, dialogId, text, getResourceProvider());
+            sendRegularGift(formRequest, price, quantity, 0, finish);
+        };
+        if (balanceAvailable()) {
+            afterBalance.run();
+        } else {
+            getBalance(true, afterBalance, true);
+        }
+    }
+
+    private void sendRegularGift(TLRPC.TL_payments_getPaymentForm formRequest, long price, int quantity,
+            int sent, Utilities.Callback2<Integer, String> finish) {
+        final ConnectionsManager connection = ConnectionsManager.getInstance(currentAccount);
+        connection.sendRequest(formRequest, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            if (!(response instanceof TLRPC.TL_payments_paymentFormStarGift)) {
+                finish.run(sent, error == null ? "NO_PAYMENT_FORM" : error.text);
+                return;
+            }
+            final TLRPC.TL_payments_paymentFormStarGift form = (TLRPC.TL_payments_paymentFormStarGift) response;
+            if (getFormStarsPrice(form) != price) {
+                finish.run(sent, "GIFT_PRICE_CHANGED");
+                return;
+            }
+            final TL_stars.TL_payments_sendStarsForm payment = new TL_stars.TL_payments_sendStarsForm();
+            payment.form_id = form.form_id;
+            payment.invoice = formRequest.invoice;
+            connection.sendRequest(payment, (receipt, paymentError) -> AndroidUtilities.runOnUIThread(() -> {
+                if (!(receipt instanceof TLRPC.TL_payments_paymentResult)) {
+                    finish.run(sent, paymentError == null ? "FAILED_SEND_STARS" : paymentError.text);
+                    return;
+                }
+                final TLRPC.TL_payments_paymentResult result = (TLRPC.TL_payments_paymentResult) receipt;
+                Utilities.stageQueue.postRunnable(() ->
+                    MessagesController.getInstance(currentAccount).processUpdates(result.updates, false));
+                final int confirmed = sent + 1;
+                if (confirmed == quantity) {
+                    finish.run(confirmed, null);
+                } else {
+                    AndroidUtilities.runOnUIThread(() ->
+                        sendRegularGift(formRequest, price, quantity, confirmed, finish), REGULAR_GIFT_INTERVAL_MS);
+                }
+            }));
+        }));
+    }
+
     public void buyStarGift(TL_stars.StarGift gift, boolean anonymous, boolean upgraded, long dialogId, TLRPC.TL_textWithEntities text, Utilities.Callback2<Boolean, String> whenDone) {
         final Context context = LaunchActivity.instance != null ? LaunchActivity.instance : ApplicationLoader.applicationContext;
         final Theme.ResourcesProvider resourcesProvider = getResourceProvider();
@@ -2669,24 +2771,8 @@ public class StarsController {
 
         final String name = DialogObject.getName(currentAccount, dialogId);
 
-        final TLRPC.TL_inputInvoiceStarGift inputInvoice = new TLRPC.TL_inputInvoiceStarGift();
-        inputInvoice.hide_name = anonymous;
-        inputInvoice.peer = MessagesController.getInstance(currentAccount).getInputPeer(dialogId);
-        inputInvoice.gift_id = gift.id;
-        inputInvoice.include_upgrade = upgraded;
-        if (text != null && !TextUtils.isEmpty(text.text)) {
-            inputInvoice.flags |= 2;
-            inputInvoice.message = text;
-        }
-
-        final TLRPC.TL_payments_getPaymentForm req = new TLRPC.TL_payments_getPaymentForm();
-        final JSONObject themeParams = BotWebViewSheet.makeThemeParams(resourcesProvider);
-        if (themeParams != null) {
-            req.theme_params = new TLRPC.TL_dataJSON();
-            req.theme_params.data = themeParams.toString();
-            req.flags |= 1;
-        }
-        req.invoice = inputInvoice;
+        final TLRPC.TL_payments_getPaymentForm req = makeGiftPaymentForm(gift, anonymous, upgraded, dialogId, text, resourcesProvider);
+        final TLRPC.TL_inputInvoiceStarGift inputInvoice = (TLRPC.TL_inputInvoiceStarGift) req.invoice;
 
         final int reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
             if (!(res instanceof TLRPC.TL_payments_paymentFormStarGift)) {
