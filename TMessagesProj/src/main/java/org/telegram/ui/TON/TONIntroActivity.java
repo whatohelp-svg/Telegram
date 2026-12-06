@@ -873,7 +873,11 @@ public class TONIntroActivity extends GradientHeaderActivity implements Notifica
             if (canToUpFragment || allowTopUp()) {
                 topUpButton.setText(getString(R.string.RiseGramExchange), false);
                 topUpButton.setOnClickListener(v -> {
-                    presentFragment(new org.telegram.ui.RiseGramEarningsActivity());
+                    org.telegram.ui.ActionBar.BaseFragment parent = org.telegram.ui.LaunchActivity.getSafeLastFragment();
+                    if (parent != null) {
+                        dismiss();
+                        parent.presentFragment(new org.telegram.ui.RiseGramEarningsActivity());
+                    }
                 });
             } else {
                 topUpButton.setText(getString(R.string.Close), false);
