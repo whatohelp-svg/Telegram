@@ -18,10 +18,10 @@ import org.telegram.messenger.R;
 import java.io.DataInputStream;
 import java.io.IOException;
 
-/** Frames sampled at 60 fps from the Telegram slot-machine layers, on a 160px canvas. */
+/** Frames sampled at 60 fps from the Telegram slot-machine layers, on a 256px canvas. */
 public final class SlotGameDrawable extends Drawable {
     private static final int[] SYMBOLS = {2, 3, 4, 1};
-    private static Bitmap atlas;
+    private static Bitmap atlas, rightAtlas;
     private static int[][] frames;
     private final View owner;
     private final Runnable redraw;
@@ -56,6 +56,7 @@ public final class SlotGameDrawable extends Drawable {
             throw new IllegalStateException("Invalid bundled slot frame index", e);
         }
         atlas = BitmapFactory.decodeResource(resources, R.drawable.slot_frames);
+        rightAtlas = BitmapFactory.decodeResource(resources, R.drawable.slot_frames_right);
         frames = layers;
     }
 
@@ -79,7 +80,7 @@ public final class SlotGameDrawable extends Drawable {
         int w = data[offset + 2], h = data[offset + 3];
         source.set(data[offset], data[offset + 1], data[offset] + w, data[offset + 1] + h);
         destination.set(data[offset + 4], data[offset + 5], data[offset + 4] + w, data[offset + 5] + h);
-        canvas.drawBitmap(atlas, source, destination, paint);
+        canvas.drawBitmap(id < 11 ? atlas : rightAtlas, source, destination, paint);
     }
 
     @Override public void draw(Canvas canvas) {
@@ -90,7 +91,7 @@ public final class SlotGameDrawable extends Drawable {
         Rect bounds = getBounds();
         canvas.save();
         canvas.translate(bounds.left, bounds.top);
-        canvas.scale(bounds.width() / 160f, bounds.height() / 160f);
+        canvas.scale(bounds.width() / 256f, bounds.height() / 256f);
         boolean win = value == 64 && !spinning && stop >= frames[3].length / 6 - frames[1].length / 6;
         layer(canvas, win ? 1 : 0, win ? stop - (frames[3].length / 6 - frames[1].length / 6) : 0);
         boolean finished = !spinning;
@@ -113,8 +114,8 @@ public final class SlotGameDrawable extends Drawable {
         }
     }
 
-    @Override public int getIntrinsicWidth() { return 160; }
-    @Override public int getIntrinsicHeight() { return 160; }
+    @Override public int getIntrinsicWidth() { return 256; }
+    @Override public int getIntrinsicHeight() { return 256; }
     @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
     @Override public void setColorFilter(ColorFilter filter) { paint.setColorFilter(filter); }
     @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }

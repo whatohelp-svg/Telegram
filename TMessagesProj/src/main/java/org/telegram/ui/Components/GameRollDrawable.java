@@ -34,7 +34,7 @@ public final class GameRollDrawable extends Drawable {
     private int value = -1;
     private long phaseStart;
     private Clip clip;
-    private Bitmap still;
+    private Bitmap still, opening;
     private String requested;
     private boolean revealed;
 
@@ -93,6 +93,11 @@ public final class GameRollDrawable extends Drawable {
         requested = key;
         AssetManager assets = owner.getResources().getAssets();
         try {
+            opening = stills.get(game);
+            if (play && opening == null) {
+                opening = readBitmap(assets, "game_rolls/" + game + "_start.webp");
+                stills.put(game, opening);
+            }
             still = stills.get(key);
             if (still == null) {
                 still = readBitmap(assets, key + "_end.webp");
@@ -117,7 +122,12 @@ public final class GameRollDrawable extends Drawable {
                             owner.invalidate();
                         }
                     });
-                } catch (IOException e) { FileLog.e(e); }
+                } catch (IOException e) {
+                    FileLog.e(e);
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (key.equals(requested) && value > 0) { revealed = true; owner.invalidate(); }
+                    });
+                }
             });
         }
         owner.invalidate();
@@ -126,7 +136,8 @@ public final class GameRollDrawable extends Drawable {
     @Override public void draw(Canvas canvas) {
         update();
         if (clip == null) {
-            if (still != null) canvas.drawBitmap(still, null, getBounds(), paint);
+            Bitmap image = revealed ? still : opening;
+            if (image != null) canvas.drawBitmap(image, null, getBounds(), paint);
             return;
         }
         int count = clip.rects.length / 6;
