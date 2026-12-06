@@ -59,18 +59,19 @@ public class RiseGramEarningsActivity extends BaseFragment {
     public View createView(Context context) {
         setHasOwnBackground(true);
         simpleActionBar.setBackButtonDrawable(new BackDrawable(false));
-        simpleActionBar.setTitle("Gram");
+        simpleActionBar.setTitle(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.RiseGramExchange));
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override public void onItemClick(int id) { if (id == -1) finishFragment(); }
         });
         sessionToken = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(TOKEN_KEY, null);
 
         ScrollView scroll = new ScrollView(context);
+        scroll.setBackgroundColor(0xFF101820);
         scroll.setFillViewport(true);
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
         int pad = AndroidUtilities.dp(18);
-        content.setPadding(pad, pad, pad, pad);
+        content.setPadding(pad, ActionBar.getCurrentActionBarHeight() + AndroidUtilities.statusBarHeight + pad, pad, pad);
         scroll.addView(content, new ScrollView.LayoutParams(-1, -2));
         fragmentView = scroll;
 

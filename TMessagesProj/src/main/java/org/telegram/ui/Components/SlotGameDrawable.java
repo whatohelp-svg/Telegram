@@ -18,12 +18,13 @@ import org.telegram.messenger.R;
 import java.io.DataInputStream;
 import java.io.IOException;
 
-/** Frames sampled at 15 fps from the Telegram slot-machine layers, on a 192px canvas. */
+/** Frames sampled at 60 fps from the Telegram slot-machine layers, on a 160px canvas. */
 public final class SlotGameDrawable extends Drawable {
     private static final int[] SYMBOLS = {2, 3, 4, 1};
     private static Bitmap atlas;
     private static int[][] frames;
     private final View owner;
+    private final Runnable redraw;
     private final MessageObject message;
     private final Runnable jackpot;
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -36,6 +37,7 @@ public final class SlotGameDrawable extends Drawable {
 
     public SlotGameDrawable(View owner, MessageObject message, Runnable jackpot) {
         this.owner = owner;
+        redraw = owner::invalidate;
         this.message = message;
         this.jackpot = jackpot;
         loadFrames(owner.getResources());
@@ -82,13 +84,13 @@ public final class SlotGameDrawable extends Drawable {
 
     @Override public void draw(Canvas canvas) {
         update();
-        int tick = (int) (Math.min(10000L, SystemClock.uptimeMillis() - start) * 15 / 1000);
-        boolean spinning = value == 0 || animate && tick < 10;
-        int stop = animate ? Math.max(0, tick - 10) : Integer.MAX_VALUE;
+        int tick = (int) (((SystemClock.uptimeMillis() - start) % (value == 0 ? 3600000L : Long.MAX_VALUE)) * 60 / 1000);
+        boolean spinning = value == 0 || animate && tick < 40;
+        int stop = animate ? Math.max(0, tick - 40) : Integer.MAX_VALUE;
         Rect bounds = getBounds();
         canvas.save();
         canvas.translate(bounds.left, bounds.top);
-        canvas.scale(bounds.width() / 192f, bounds.height() / 192f);
+        canvas.scale(bounds.width() / 160f, bounds.height() / 160f);
         layer(canvas, 1, value == 64 && !spinning ? stop : 0);
         boolean finished = !spinning;
         for (int reel = 0; reel < 3; reel++) {
@@ -104,11 +106,14 @@ public final class SlotGameDrawable extends Drawable {
             message.wasUnread = false;
             if (value == 64 && animate && message.isOut()) jackpot.run();
         }
-        if (!finished && (value != 0 || tick < 75)) owner.postInvalidateDelayed(66);
+        if (!finished) {
+            owner.removeCallbacks(redraw);
+            owner.postOnAnimation(redraw);
+        }
     }
 
-    @Override public int getIntrinsicWidth() { return 192; }
-    @Override public int getIntrinsicHeight() { return 192; }
+    @Override public int getIntrinsicWidth() { return 160; }
+    @Override public int getIntrinsicHeight() { return 160; }
     @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }
     @Override public void setColorFilter(ColorFilter filter) { paint.setColorFilter(filter); }
     @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
