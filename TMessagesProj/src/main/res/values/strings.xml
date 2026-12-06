@@ -11686,4 +11686,9 @@
     <string name="RiseGramGiftBatchPartial">Gifts confirmed: %1$d of %2$d. Check the chat before trying again.</string>
     <string name="RiseGramGiftBatchBalance">Gifts confirmed: %1$d of %2$d. Not enough RiseStars for this batch.</string>
     <string name="RiseGramExchange">RiseGram exchange</string>
+    <string name="RiseGramMarket">RiseGram market</string>
+    <string name="RiseGramLedger">RiseGram ledger</string>
+    <string name="RiseGramLedgerInfo">Transactions are recorded in your RiseGram wallet history.</string>
+    <string name="RiseGramProfileBalanceNote">Your RiseGram balance appears on this profile card.</string>
+    <string name="RiseGramProfileOwnsGrams">%1$s has %2$s in RiseGram.</string>
 </resources>

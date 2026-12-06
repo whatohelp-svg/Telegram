@@ -258,7 +258,7 @@ public class ProfileWalletCardDialog extends Dialog {
                 afterDismiss = () -> WalletActivity.openWalletHowItWorksAlert(fragment.getContext(), fragment.getResourceProvider());
             } else {
                 if (!showSendMoney || TextUtils.isEmpty(profileCard.address)) return;
-                afterDismiss = () -> fragment.presentFragment(new WalletSendEnterAmount(fragment.getCurrentAccount(), profileCard.address));
+                afterDismiss = () -> org.telegram.messenger.browser.Browser.openUrl(getContext(), org.telegram.messenger.BuildVars.RISEGRAM_API_URL + "/web/?wallet=1");
             }
             dismiss();
         });
@@ -274,13 +274,13 @@ public class ProfileWalletCardDialog extends Dialog {
         updateNoteColor();
         publicNote.setAlpha(0);
         if (isSelf) {
-            publicNote.setText(getString(R.string.WalletPublicBalanceNote));
+            publicNote.setText(getString(R.string.RiseGramProfileBalanceNote));
         } else if (user != null) {
             final String name = UserObject.getFirstName(user);
             final boolean empty = new BigDecimal(GramWallet.formatGramsBalance(profileCard.balance, false)).signum() == 0;
             final String text = empty ?
                     LocaleController.formatString(R.string.WalletProfileOwnsNoGrams, name) :
-                    LocaleController.formatString(R.string.WalletProfileOwnsGrams, name,
+                    LocaleController.formatString(R.string.RiseGramProfileOwnsGrams, name,
                             GramWallet.formatGramsWithUnit(WalletCardComponent.formatBalance(profileCard.balance).toString()).toString().replace(' ', '\u00A0'));
             publicNote.setText(HintView2.cutInFancyHalfText(text, publicNote.getPaint()));
         }

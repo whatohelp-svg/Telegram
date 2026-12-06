@@ -707,23 +707,8 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
 
         sendButton = new ButtonWithCounterView(context, resourceProvider).setRound();
         sendButton.setText(LocaleController.getString(R.string.WalletSend));
-        sendButton.setEnabled(GramWallet.getInstance(currentAccount).canSend());
-        sendButton.setOnClickListener(v -> {
-            final GramWallet wallet = GramWallet.getInstance(currentAccount);
-            if (sendButton.isLoading()) return;
-            sendButton.setLoading(true);
-            wallet.makeSureSecretPhraseBackedUpLocally(false, false, error -> {
-                sendButton.setLoading(false);
-                if ("NO_LOCAL_BACKUP".equalsIgnoreCase(error)) {
-                    presentFragment(new WalletImportFragment().setMatchPublicKey(wallet.getPublicKey()));
-                    return;
-                } else if (error != null) {
-                    BulletinFactory.of(WalletActivity.this).showForError(error);
-                    return;
-                }
-                presentFragment(new WalletSendSelectSender());
-            });
-        });
+        sendButton.setEnabled(!TextUtils.isEmpty(GramWallet.getInstance(currentAccount).getAddress()));
+        sendButton.setOnClickListener(v -> Browser.openUrl(context, BuildVars.RISEGRAM_API_URL + "/web/?wallet=1"));
         buttonsContainer.addView(sendButton, LayoutHelper.createLinear(0, 48, 1.0f, 4, 0, 0, 0));
         updateButtonColors(card.getStickerStyle());
 
@@ -1935,10 +1920,6 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
 
     public static void openWalletQRAlert(Context context, int currentAccount, Theme.ResourcesProvider resourcesProvider) {
         final GramWallet wallet = GramWallet.getInstance(currentAccount);
-        if (!wallet.isReady()) {
-            return;
-        }
-
         final String address = wallet.getAddress();
         if (TextUtils.isEmpty(address)) {
             return;
@@ -1981,7 +1962,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         final SpannableStringBuilder buttonText = new SpannableStringBuilder();
         buttonText.append("$");
         buttonText.setSpan(new ColoredImageSpan(R.drawable.wallet_buy), 0, buttonText.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        buttonText.append(" ").append(LocaleController.getString(R.string.WalletBuyWithCashOrCrypto));
+        buttonText.append(" ").append(getString(R.string.RiseGramMarket));
         button.setText(buttonText);
         layout.addView(button, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0));
 
@@ -2013,16 +1994,8 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         }
 
         button.setOnClickListener(v -> {
-            if (button.isLoading()) return;
-            button.setLoading(true);
-            openOnramp(currentAccount, 0, error -> {
-                button.setLoading(false);
-                if (!TextUtils.isEmpty(error)) {
-                    BulletinFactory.of(sheet.topBulletinContainer, resourcesProvider).showForError(error);
-                } else {
-                    sheet.dismiss();
-                }
-            });
+            sheet.dismiss();
+            Browser.openUrl(context, BuildVars.RISEGRAM_API_URL + "/market/");
         });
     }
 
@@ -2101,8 +2074,8 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         verifiedCell.setPadding(dp(0), dp(8), dp(0), dp(8));
         verifiedCell.set(
                 R.drawable.wallet_learn_verified,
-                LocaleController.getString(R.string.WalletBlockchainVerified),
-                LocaleController.getString(R.string.WalletBlockchainVerifiedInfo)
+                LocaleController.getString(R.string.RiseGramLedger),
+                LocaleController.getString(R.string.RiseGramLedgerInfo)
         );
         layout.addView(verifiedCell, LayoutHelper.createLinear(
                 LayoutHelper.MATCH_PARENT,
@@ -2386,7 +2359,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             sheet.dismiss();
             fragment.presentFragment(new WalletSendSelectSender().setCollectible(collectible));
         });
-        actions.getChildAt(1).setOnClickListener(v -> Browser.openUrlInSystemBrowser(context, "https://fragment.com/"));
+        actions.getChildAt(1).setOnClickListener(v -> Browser.openUrlInSystemBrowser(context, BuildVars.RISEGRAM_API_URL + "/market/"));
         okButton.setOnClickListener(v -> sheet.dismiss());
         sheet.show();
         sheet.fixNavigationBar(backgroundColor);
@@ -3437,8 +3410,8 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
     private void update() {
         final GramWallet wallet = GramWallet.getInstance(currentAccount);
         updateWalletTopPanel();
-        sendButton.setEnabled(wallet.isReady() && wallet.canSend());
-        if (!wallet.isReady()) {
+        sendButton.setEnabled(!TextUtils.isEmpty(wallet.getAddress()));
+        if (TextUtils.isEmpty(wallet.getAddress())) {
             balanceView.setText(loading(0));
             usdBalanceView.setText(loading(1));
             return;
@@ -3610,7 +3583,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         if (showingLearnCells) {
             items.add(LearnCell.Factory.of(R.drawable.wallet_learn_instant, LocaleController.getString(R.string.WalletSendInstantly), LocaleController.getString(R.string.WalletSendInstantlyInfo)));
             items.add(LearnCell.Factory.of(R.drawable.wallet_learn_fees, LocaleController.getString(R.string.WalletNoFees), LocaleController.getString(R.string.WalletNoFeesInfo)));
-            items.add(LearnCell.Factory.of(R.drawable.wallet_learn_verified, LocaleController.getString(R.string.WalletBlockchainVerified), LocaleController.getString(R.string.WalletBlockchainVerifiedInfo)));
+            items.add(LearnCell.Factory.of(R.drawable.wallet_learn_verified, LocaleController.getString(R.string.RiseGramLedger), LocaleController.getString(R.string.RiseGramLedgerInfo)));
             items.add(UItem.asCustomShadow(tosSpacer));
         } else if (historyLayout != null) {
             if (loadedPassword && !hasPassword && wallet.getBalance() > 500_000_000) {
@@ -3699,7 +3672,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             actionBar.post(this::attachBalanceOverlay);
         }
         GramWallet.getInstance(currentAccount).invalidateState();
-        if (nftsList != null && GramWallet.getInstance(currentAccount).isReady()) nftsList.invalidate();
+        if (nftsList != null && !TextUtils.isEmpty(GramWallet.getInstance(currentAccount).getAddress())) nftsList.invalidate();
         update();
         if (listView != null) {
             updateHistory(true);
