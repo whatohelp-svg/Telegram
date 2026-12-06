@@ -9,7 +9,7 @@ import android.widget.*;
 import java.util.HashSet;
 
 public class SpinSmoke extends Instrumentation {
-    Activity activity;
+    Context activity;
     FrameLayout panel;
     View cell;
     Object message;
@@ -30,7 +30,7 @@ public class SpinSmoke extends Instrumentation {
         field(message,"wasUnread",fresh);
         cell=(View)cls("org.telegram.ui.Cells.ChatMessageCell").getConstructor(Context.class,int.class).newInstance(activity,0);
         panel.addView(cell);
-        cell.getClass().getMethod("setMessageObject",mo,cls("org.telegram.messenger.MessageObject$GroupedMessages"),boolean.class,boolean.class,boolean.class).invoke(cell,message,null,false,false,true);
+        java.lang.reflect.Method bind=cell.getClass().getDeclaredMethod("setMessageContent",mo,cls("org.telegram.messenger.MessageObject$GroupedMessages"),boolean.class,boolean.class,boolean.class,boolean.class); bind.setAccessible(true); bind.invoke(cell,message,null,false,false,true,false);
         cell.measure(View.MeasureSpec.makeMeasureSpec(800,View.MeasureSpec.EXACTLY),0); cell.layout(0,0,800,cell.getMeasuredHeight());
         Object receiver=cell.getClass().getMethod("getPhotoImage").invoke(cell);
         drawable=(Drawable)receiver.getClass().getMethod("getDrawable").invoke(receiver);
@@ -50,9 +50,9 @@ public class SpinSmoke extends Instrumentation {
     public void onCreate(Bundle args){super.onCreate(args);start();}
     public void onStart(){Bundle result=new Bundle();try{
         Intent intent=new Intent().setClassName(getTargetContext(),"org.telegram.ui.LaunchActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        activity=startActivitySync(intent); waitForIdleSync();
+        activity=getTargetContext();
         HashSet<Long> ends=new HashSet<>(), motion=new HashSet<>();
-        mainStep(()->{panel=new FrameLayout(activity);activity.addContentView(panel,new ViewGroup.LayoutParams(-1,-1));bind(0,true);frame();});
+        mainStep(()->{cls("org.telegram.messenger.ApplicationLoader").getMethod("postInitApplication").invoke(null);cls("org.telegram.ui.ActionBar.Theme").getMethod("createChatResources",Context.class,boolean.class).invoke(null,activity,false);panel=new FrameLayout(activity);bind(0,true);frame();});
         mainStep(()->field(media,"value",64));
         for(int i=0;i<36;i++){mainStep(()->motion.add(frame()));SystemClock.sleep(150);}
         mainStep(()->{if(motion.size()<5 || !(Boolean)drawable.getClass().getMethod("isRevealed").invoke(drawable)) throw new AssertionError("unfinished spin "+motion.size());});

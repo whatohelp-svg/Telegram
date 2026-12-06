@@ -33,6 +33,6 @@ jobs:
             adb install -r RiseGram-Android-13.2.8-universal.apk
             adb shell run-as org.telegram.messenger.beta ls files/upgrade-marker || adb shell run-as org.telegram.messenger.beta ls upgrade-marker
             adb install /tmp/spintest.apk
-            adb shell am instrument -w tests.spin/tests.spin.SpinSmoke | tee /tmp/result
+            timeout 90 adb shell am instrument -w tests.spin/tests.spin.SpinSmoke | tee /tmp/result
             adb logcat -d -b crash | tail -80
             grep 'spin_ok=true' /tmp/result
