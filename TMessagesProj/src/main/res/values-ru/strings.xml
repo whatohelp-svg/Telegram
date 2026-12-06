@@ -272,4 +272,9 @@
     <string name="RiseGramGiftBatchPartial">Подтверждено подарков: %1$d из %2$d. Проверьте чат перед повторной отправкой.</string>
     <string name="RiseGramGiftBatchBalance">Подтверждено подарков: %1$d из %2$d. Не хватает RiseStars для всей серии.</string>
     <string name="RiseGramExchange">Обмен RiseGram</string>
+    <string name="RiseGramMarket">Маркет RiseGram</string>
+    <string name="RiseGramLedger">Реестр RiseGram</string>
+    <string name="RiseGramLedgerInfo">Операции сохраняются в истории кошелька RiseGram.</string>
+    <string name="RiseGramProfileBalanceNote">На карточке профиля виден ваш баланс RiseGram.</string>
+    <string name="RiseGramProfileOwnsGrams">У %1$s %2$s в RiseGram.</string>
 </resources>
