@@ -208,7 +208,7 @@ import org.telegram.ui.Components.SeekBar;
 import org.telegram.ui.Components.SeekBarAccessibilityDelegate;
 import org.telegram.ui.Components.SeekBarWaveform;
 import org.telegram.ui.Components.SizeNotifierFrameLayout;
-import org.telegram.ui.Components.SlotsDrawable;
+import org.telegram.ui.Components.SlotGameDrawable;
 import org.telegram.ui.Components.StaticLayoutEx;
 import org.telegram.ui.Components.StickerSetLinkIcon;
 import org.telegram.ui.Components.SuggestionOffer;
@@ -9046,7 +9046,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     if (!messageObject.isOutOwner() && MessageObject.isPremiumSticker(messageObject.getDocument())) {
                         flipImage = true;
                     }
-                    if (messageObject.getDocument() != null) {
+                    if (messageObject.isDice() && "🎰".equals(messageObject.getDiceEmoji())) {
+                        Drawable current = photoImage.getDrawable();
+                        if (current instanceof SlotGameDrawable && ((SlotGameDrawable) current).belongsTo(messageObject)) {
+                            ((SlotGameDrawable) current).update();
+                        } else {
+                            photoImage.setImageBitmap(new SlotGameDrawable(this, messageObject, diceFinishCallback));
+                        }
+                    } else if (messageObject.getDocument() != null) {
                         if (messageObject.isVideoSticker()) {
                             photoImage.setImage(ImageLocation.getForDocument(messageObject.getDocument()), ImageLoader.AUTOPLAY_FILTER,
                                     ImageLocation.getForObject(currentPhotoObjectThumb, photoParentObject), "b1",
@@ -13350,11 +13357,16 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (playedDice) return;
 
         final Drawable drawable = photoImage.getDrawable();
-        if (!(drawable instanceof RLottieDiceDrawable)) return;
-        final RLottieDiceDrawable lottieDrawable = (RLottieDiceDrawable) drawable;
-        if (!lottieDrawable.hasBaseDice()) return;
-
-        if (!playedDice && lottieDrawable.isDiceRevealed()) {
+        boolean revealed;
+        if (drawable instanceof SlotGameDrawable) {
+            revealed = ((SlotGameDrawable) drawable).isRevealed();
+        } else if (drawable instanceof RLottieDiceDrawable) {
+            RLottieDiceDrawable dice = (RLottieDiceDrawable) drawable;
+            revealed = dice.hasBaseDice() && dice.isDiceRevealed();
+        } else {
+            return;
+        }
+        if (revealed) {
             playedDice = true;
             if (delegate != null) {
                 delegate.forceUpdate(this, false);
@@ -15303,6 +15315,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
         
         Drawable drawable = photoImage.getDrawable();
+        if (drawable instanceof SlotGameDrawable) {
+            ((SlotGameDrawable) drawable).update();
+            return true;
+        }
         if (!(drawable instanceof RLottieDiceDrawable)) {
             return false;
         }
@@ -15316,44 +15332,32 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
         
         int value = currentMessageObject.getDiceValue();
-        if (lottieDrawable instanceof SlotsDrawable) {
-            SlotsDrawable slots = (SlotsDrawable) lottieDrawable;
-            if (!slots.hasBaseDice()) {
-                slots.setBaseDice(this, stickerSet);
-            } else if (value >= 1 && value <= 64 && slots.setDiceNumber(this, value, stickerSet, instant)) {
-                if (currentMessageObject.isOut()) {
-                    lottieDrawable.setOnFinishCallback(diceFinishCallback, Integer.MAX_VALUE);
+        if (!lottieDrawable.hasBaseDice() && stickerSet.documents.size() > 0) {
+            TLRPC.Document document = stickerSet.documents.get(0);
+            File path = FileLoader.getInstance(currentAccount).getPathToAttach(document, true);
+            if (!lottieDrawable.setBaseDice(path, () -> showDiceResultFallback(lottieDrawable))) {
+                String fileName = FileLoader.getAttachFileName(document);
+                DownloadController.getInstance(currentAccount).addLoadingFileObserver(fileName, currentMessageObject, this);
+                FileLoader.getInstance(currentAccount).loadFile(document, stickerSet, FileLoader.PRIORITY_NORMAL, 1);
+                return true;
+            }
+        }
+        if (value > 0 && value < stickerSet.documents.size()) {
+            if (!instant && currentMessageObject.isOut()) {
+                MessagesController.DiceFrameSuccess frameSuccess = MessagesController.getInstance(currentAccount).diceSuccess.get(emoji);
+                if (frameSuccess != null && frameSuccess.num == value) {
+                    lottieDrawable.setOnFinishCallback(diceFinishCallback, frameSuccess.frame);
                 }
+            }
+            TLRPC.Document document = stickerSet.documents.get(value);
+            File path = FileLoader.getInstance(currentAccount).getPathToAttach(document, true);
+            if (lottieDrawable.setDiceNumber(path, instant, () -> showDiceResultFallback(lottieDrawable))) {
+                DownloadController.getInstance(currentAccount).removeLoadingFileObserver(this);
                 currentMessageObject.wasUnread = false;
-            }
-        } else {
-            if (!lottieDrawable.hasBaseDice() && stickerSet.documents.size() > 0) {
-                TLRPC.Document document = stickerSet.documents.get(0);
-                File path = FileLoader.getInstance(currentAccount).getPathToAttach(document, true);
-                if (!lottieDrawable.setBaseDice(path, () -> showDiceResultFallback(lottieDrawable))) {
-                    String fileName = FileLoader.getAttachFileName(document);
-                    DownloadController.getInstance(currentAccount).addLoadingFileObserver(fileName, currentMessageObject, this);
-                    FileLoader.getInstance(currentAccount).loadFile(document, stickerSet, FileLoader.PRIORITY_NORMAL, 1);
-                    return true;
-                }
-            }
-            if (value > 0 && value < stickerSet.documents.size()) {
-                if (!instant && currentMessageObject.isOut()) {
-                    MessagesController.DiceFrameSuccess frameSuccess = MessagesController.getInstance(currentAccount).diceSuccess.get(emoji);
-                    if (frameSuccess != null && frameSuccess.num == value) {
-                        lottieDrawable.setOnFinishCallback(diceFinishCallback, frameSuccess.frame);
-                    }
-                }
-                TLRPC.Document document = stickerSet.documents.get(value);
-                File path = FileLoader.getInstance(currentAccount).getPathToAttach(document, true);
-                if (lottieDrawable.setDiceNumber(path, instant, () -> showDiceResultFallback(lottieDrawable))) {
-                    DownloadController.getInstance(currentAccount).removeLoadingFileObserver(this);
-                    currentMessageObject.wasUnread = false;
-                } else {
-                    String fileName = FileLoader.getAttachFileName(document);
-                    DownloadController.getInstance(currentAccount).addLoadingFileObserver(fileName, currentMessageObject, this);
-                    FileLoader.getInstance(currentAccount).loadFile(document, stickerSet, FileLoader.PRIORITY_NORMAL, 1);
-                }
+            } else {
+                String fileName = FileLoader.getAttachFileName(document);
+                DownloadController.getInstance(currentAccount).addLoadingFileObserver(fileName, currentMessageObject, this);
+                FileLoader.getInstance(currentAccount).loadFile(document, stickerSet, FileLoader.PRIORITY_NORMAL, 1);
             }
         }
         return true;
