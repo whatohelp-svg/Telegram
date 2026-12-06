@@ -74,13 +74,13 @@ jobs:
             assert libs == {n for n in apk.namelist() if n.startswith('lib/') and n.endswith('.so')}
             for lib in libs:
                 assert apk.read(lib) == stable.read(lib), lib
-        binaries[0].rename('RiseGram-Android-13.2.6-universal.apk')
+        binaries[0].rename('RiseGram-Android-13.2.7-universal.apk')
         PY2
 
     - uses: actions/upload-artifact@v4
       with:
-        name: RiseGram-Android-13.2.6-universal
-        path: RiseGram-Android-13.2.6-universal.apk
+        name: RiseGram-Android-13.2.7-universal
+        path: RiseGram-Android-13.2.7-universal.apk
         if-no-files-found: error
 
   publish:
@@ -92,13 +92,13 @@ jobs:
     steps:
     - uses: actions/download-artifact@v4
       with:
-        name: RiseGram-Android-13.2.6-universal
+        name: RiseGram-Android-13.2.7-universal
     - name: Publish signed Android beta
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
         set -euo pipefail
-        apk=RiseGram-Android-13.2.6-universal.apk
+        apk=RiseGram-Android-13.2.7-universal.apk
         sdk=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -type d -name '[0-9]*' | sort -V | tail -1)
         "$sdk/apksigner" verify "$apk"
-        gh release create android-v13.2.6 "$apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title 'RiseGram Android 13.2.6' --notes 'Универсальное обновление поверх RiseGram 13.2.1 с сериями подарков, игровыми эмодзи и исправлениями реакций.'
+        gh release create android-v13.2.7 "$apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title 'RiseGram Android 13.2.7' --notes 'Универсальное обновление поверх RiseGram 13.2.1 с сериями подарков, игровыми эмодзи и исправлениями реакций и короной Major в профиле.'
