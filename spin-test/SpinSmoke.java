@@ -31,7 +31,7 @@ public class SpinSmoke extends Instrumentation {
         cell=(View)cls("org.telegram.ui.Cells.ChatMessageCell").getConstructor(Context.class,int.class).newInstance(activity,0);
         panel.addView(cell);
         cell.getClass().getMethod("setMessageObject",mo,cls("org.telegram.messenger.MessageObject$GroupedMessages"),boolean.class,boolean.class,boolean.class).invoke(cell,message,null,false,false,true);
-        cell.measure(View.MeasureSpec.makeMeasure(800,1073741824),0); cell.layout(0,0,800,cell.getMeasuredHeight());
+        cell.measure(View.MeasureSpec.makeMeasureSpec(800,View.MeasureSpec.EXACTLY),0); cell.layout(0,0,800,cell.getMeasuredHeight());
         Object receiver=cell.getClass().getMethod("getPhotoImage").invoke(cell);
         drawable=(Drawable)receiver.getClass().getMethod("getDrawable").invoke(receiver);
         if(drawable==null || !drawable.getClass().getSimpleName().equals("SlotGameDrawable")) throw new AssertionError("slot binding: "+drawable);
