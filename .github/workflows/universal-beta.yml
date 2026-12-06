@@ -36,6 +36,9 @@ jobs:
                 dest = Path('TMessagesProj/src/main/jniLibs') / lib
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_bytes(package.read('lib/' + lib))
+                for entry in package.namelist():
+                    if entry.startswith(f'lib/{abi}/') and entry.endswith('.so'):
+                        package.extract(entry, 'stable-native')
         for gradle_name in ('TMessagesProj/build.gradle', 'TMessagesProj_App/build.gradle'):
             gradle = Path(gradle_name)
             source = gradle.read_text().replace(" // ,", " //,")
@@ -46,6 +49,18 @@ jobs:
                 source = source.replace(block, '')
             assert 'externalNativeBuild' not in source, f'Unmatched CMake configuration in {gradle_name}'
             gradle.write_text(source)
+        app = Path('TMessagesProj_App/build.gradle')
+        with app.open('a') as out:
+            out.write("""
+        tasks.matching { it.name == 'stripAfatDebugDebugSymbols' }.configureEach {
+            doLast {
+                outputs.files.asFileTree.matching { include '**/*.so' }.each { lib ->
+                    def original = rootProject.file("stable-native/lib/" + lib.parentFile.name + "/" + lib.name)
+                    java.nio.file.Files.copy(original.toPath(), lib.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                }
+            }
+        }
+        """)
         PY2
 
     - uses: actions/setup-java@v4
