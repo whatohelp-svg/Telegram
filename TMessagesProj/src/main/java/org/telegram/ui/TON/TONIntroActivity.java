@@ -326,9 +326,9 @@ public class TONIntroActivity extends GradientHeaderActivity implements Notifica
         if (allowTopUp) {
             buyButton = new ButtonWithCounterView(getContext(), resourceProvider).setRound();
             buyButton.setRound();
-            buyButton.setText(getString(R.string.TopUpViaFragment), false);
+            buyButton.setText(getString(R.string.RiseGramExchange), false);
             buyButton.setOnClickListener(v -> {
-                Browser.openUrlInSystemBrowser(getContext(), getString(R.string.TopUpViaFragmentLink));
+                presentFragment(new org.telegram.ui.RiseGramEarningsActivity());
             });
             oneButtonsLayout.addView(buyButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.FILL));
         }
@@ -348,7 +348,7 @@ public class TONIntroActivity extends GradientHeaderActivity implements Notifica
         ssb.append(getString(R.string.TonTopUp));
         topUpButton.setText(ssb, false);
         topUpButton.setOnClickListener(v -> {
-            Browser.openUrlInSystemBrowser(getContext(), getString(R.string.TopUpViaFragmentLink));
+            presentFragment(new org.telegram.ui.RiseGramEarningsActivity());
         });
         if (allowTopUp) {
             twoButtonsLayout.addView(topUpButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, Gravity.CENTER, 1, 0, 0, 8, 0));
@@ -871,9 +871,9 @@ public class TONIntroActivity extends GradientHeaderActivity implements Notifica
             footerView.addView(topUpButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, Gravity.CENTER, 20, 10, 20, 20));
 
             if (canToUpFragment || allowTopUp()) {
-                topUpButton.setText(getString(R.string.TopUpViaFragment), false);
+                topUpButton.setText(getString(R.string.RiseGramExchange), false);
                 topUpButton.setOnClickListener(v -> {
-                    Browser.openUrlInSystemBrowser(getContext(), getString(R.string.TopUpViaFragmentLink));
+                    presentFragment(new org.telegram.ui.RiseGramEarningsActivity());
                 });
             } else {
                 topUpButton.setText(getString(R.string.Close), false);

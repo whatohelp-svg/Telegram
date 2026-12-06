@@ -48,7 +48,7 @@ public final class SlotGameDrawable extends Drawable {
         if (frames != null) return;
         int[][] layers = new int[21][];
         try (DataInputStream in = new DataInputStream(resources.openRawResource(R.raw.slot_frames_index))) {
-            for (int i = 1; i < layers.length; i++) {
+            for (int i = 0; i < layers.length; i++) {
                 layers[i] = new int[in.readUnsignedShort() * 6];
                 for (int j = 0; j < layers[i].length; j++) layers[i][j] = in.readUnsignedShort();
             }
@@ -84,14 +84,15 @@ public final class SlotGameDrawable extends Drawable {
 
     @Override public void draw(Canvas canvas) {
         update();
-        int tick = (int) (((SystemClock.uptimeMillis() - start) % (value == 0 ? 3600000L : Long.MAX_VALUE)) * 60 / 1000);
-        boolean spinning = value == 0 || animate && tick < 40;
-        int stop = animate ? Math.max(0, tick - 40) : Integer.MAX_VALUE;
+        int tick = (int) Math.min(Integer.MAX_VALUE, (SystemClock.uptimeMillis() - start) * 60 / 1000);
+        boolean spinning = value == 0 || animate && tick < frames[8].length / 6;
+        int stop = animate ? Math.max(0, tick - frames[8].length / 6) : Integer.MAX_VALUE;
         Rect bounds = getBounds();
         canvas.save();
         canvas.translate(bounds.left, bounds.top);
         canvas.scale(bounds.width() / 160f, bounds.height() / 160f);
-        layer(canvas, 1, value == 64 && !spinning ? stop : 0);
+        boolean win = value == 64 && !spinning && stop >= frames[3].length / 6 - frames[1].length / 6;
+        layer(canvas, win ? 1 : 0, win ? stop - (frames[3].length / 6 - frames[1].length / 6) : 0);
         boolean finished = !spinning;
         for (int reel = 0; reel < 3; reel++) {
             int id = spinning ? 8 + 6 * reel : 3 + 6 * reel + (value == 64 ? 0 : SYMBOLS[((value - 1) >> (2 * reel)) & 3]);
