@@ -49,7 +49,7 @@ public class RLottieDiceDrawable extends RLottieDrawable {
         return nativePtr != null || loadingInBackground;
     }
 
-    public boolean setDiceNumber(File path, boolean instant) {
+    public boolean setDiceNumber(File path, boolean instant, Runnable onInvalid) {
         if (secondNativePtr != null || secondLoadingInBackground) {
             return true;
         }
@@ -72,16 +72,20 @@ public class RLottieDiceDrawable extends RLottieDrawable {
                 });
                 return;
             }
-            secondNativePtr = RLottieNative.createFromRawJson(jsonString);
-            final int framesCountToSet = secondNativePtr != null ? secondNativePtr.getFrameCount() : 0;
-            final int fpsCountToSet = secondNativePtr != null ? secondNativePtr.getFps() : 0;
+            RLottieNative result = RLottieNative.createFromRawJson(jsonString);
+            final int framesCountToSet = result != null ? result.getFrameCount() : 0;
             AndroidUtilities.runOnUIThread(() -> {
                 secondLoadingInBackground = false;
+                secondFramesCount = framesCountToSet;
+                secondNativePtr = result;
                 if (destroyAfterLoading) {
                     recycle(true);
                     return;
                 }
-                secondFramesCount = framesCountToSet;
+                if (framesCountToSet <= 0) {
+                    onInvalid.run();
+                    return;
+                }
                 scheduleNextGetFrame();
                 invalidateInternal();
             });
@@ -104,7 +108,7 @@ public class RLottieDiceDrawable extends RLottieDrawable {
         return false;
     }
 
-    public boolean setBaseDice(File path) {
+    public boolean setBaseDice(File path, Runnable onInvalid) {
         if (nativePtr != null || loadingInBackground) {
             return true;
         }
@@ -119,6 +123,10 @@ public class RLottieDiceDrawable extends RLottieDrawable {
                 loadingInBackground = false;
                 if (!secondLoadingInBackground && destroyAfterLoading) {
                     recycle(true);
+                    return;
+                }
+                if (nativePtr == null || metaData[0] <= 0) {
+                    onInvalid.run();
                     return;
                 }
                 checkChoreographer();

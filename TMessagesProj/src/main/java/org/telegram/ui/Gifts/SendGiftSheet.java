@@ -26,6 +26,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.SeekBar;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -102,6 +103,13 @@ import java.util.Collections;
 import java.util.List;
 
 public class SendGiftSheet extends BottomSheetWithRecyclerListView implements NotificationCenter.NotificationCenterDelegate, GiftAuctionController.OnAuctionUpdateListener {
+
+    private static final int QUANTITY_CONTROL_HEIGHT = 70;
+    private LinearLayout quantityContainer;
+    private TextView quantityLabel;
+    private SeekBar quantitySlider;
+    private int giftQuantity = 1;
+    private boolean sendingGiftBatch;
 
     private final boolean self;
     private final int currentAccount;
@@ -484,6 +492,37 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
         }
         valueContainerView.addView(soldTextView2, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.RIGHT, 11, 0, 11, 0));
 
+        if (getMaximumGiftQuantity() > 1) {
+            quantityContainer = new LinearLayout(context);
+            quantityContainer.setOrientation(LinearLayout.VERTICAL);
+            quantityLabel = new TextView(context);
+            quantityLabel.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+            quantityLabel.setGravity(Gravity.CENTER_VERTICAL);
+            quantityLabel.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
+            quantityContainer.addView(quantityLabel, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 20));
+
+            quantitySlider = new SeekBar(context);
+            quantitySlider.setMax(getMaximumGiftQuantity() - 1);
+            quantitySlider.setProgressTintList(android.content.res.ColorStateList.valueOf(
+                Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider)));
+            quantitySlider.setThumbTintList(quantitySlider.getProgressTintList());
+            quantitySlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                    giftQuantity = progress + 1;
+                    setButtonText(false);
+                }
+
+                @Override
+                public void onStartTrackingTouch(SeekBar seekBar) {}
+
+                @Override
+                public void onStopTrackingTouch(SeekBar seekBar) {}
+            });
+            quantityContainer.addView(quantitySlider, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 46));
+            buttonContainer.addView(quantityContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, QUANTITY_CONTROL_HEIGHT, 14, 4, 14, 0));
+        }
+
         button = new ButtonWithCounterView(context, resourcesProvider);
         button.setRound();
         setButtonText(false);
@@ -522,7 +561,7 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
         adapter.update(false);
         layoutManager.scrollToPositionWithOffset(adapter.getItemCount(), dp(200));
 
-        recyclerListView.setPadding(backgroundPaddingLeft, 0, backgroundPaddingLeft, dp(48 + 10 + 10 + (starGift != null && starGift.limited && limitContainerWrapper == null ? 30 + 10 : 0)));
+        updateFooterPadding();
         recyclerListView.addItemDecoration(new RecyclerView.ItemDecoration() {
             final PointF p = new PointF();
 
@@ -558,7 +597,7 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
         });
         recyclerListView.setOnItemClickListener((view, position) -> {
             final UItem item = adapter.getItem(reverseLayout ? position : position - 1);
-            if (item == null) return;
+            if (item == null || sendingGiftBatch) return;
             if (item.id == 1) {
                 anonymous = !anonymous;
                 if (action instanceof TLRPC.TL_messageActionStarGift) {
@@ -641,7 +680,46 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.starBalanceUpdated);
     }
 
+    private int getMaximumGiftQuantity() {
+        if (!(starGift instanceof TL_stars.TL_starGift) || starGift.auction || starGift.sold_out
+                || forceUpgrade || send_paid_messages_stars > 0) {
+            return 1;
+        }
+        int maximum = StarsController.MAX_REGULAR_GIFT_QUANTITY;
+        if (starGift.limited) {
+            maximum = Math.min(maximum, starGift.availability_remains);
+        }
+        if (starGift.limited_per_user) {
+            maximum = Math.min(maximum, starGift.per_user_remains);
+        }
+        return Math.max(1, maximum);
+    }
+
+    private int getGiftQuantity() {
+        return upgrade ? 1 : Math.min(giftQuantity, getMaximumGiftQuantity());
+    }
+
+    private void updateFooterPadding() {
+        final int stockHeight = starGift != null && starGift.limited && limitContainerWrapper == null ? 40 : 0;
+        final int quantityHeight = quantityContainer != null && quantityContainer.getVisibility() == View.VISIBLE
+            ? QUANTITY_CONTROL_HEIGHT + 4 : 0;
+        recyclerListView.setPadding(backgroundPaddingLeft, 0, backgroundPaddingLeft, dp(68 + stockHeight + quantityHeight));
+    }
+
     private void setButtonText(boolean animated) {
+        if (button == null) return;
+        final int quantity = getGiftQuantity();
+        if (quantityContainer != null) {
+            final String label = formatString(R.string.RiseGramGiftQuantity, quantity);
+            quantityLabel.setText(label);
+            quantitySlider.setContentDescription(label);
+            quantitySlider.setEnabled(!sendingGiftBatch);
+            final int visibility = !upgrade && getMaximumGiftQuantity() > 1 ? View.VISIBLE : View.GONE;
+            if (quantityContainer.getVisibility() != visibility) {
+                quantityContainer.setVisibility(visibility);
+                updateFooterPadding();
+            }
+        }
         if (auction != null) {
             final int currentTime = ConnectionsManager.getInstance(currentAccount).getCurrentTime();
             if (auction.isUpcoming(currentTime)) {
@@ -658,8 +736,12 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
             }
         } else if (starGift != null) {
             final long balance = StarsController.getInstance(currentAccount).getBalance().amount;
-            final long price = this.starGift.stars + (upgrade ? this.starGift.upgrade_stars : 0) + (TextUtils.isEmpty(messageEdit.getText()) ? 0 : send_paid_messages_stars);
-            button.setText(StarsIntroActivity.replaceStars(LocaleController.formatPluralStringComma(self ? "Gift2SendSelf" : "Gift2Send", (int) price), cachedStarSpan), animated);
+            final long price = (this.starGift.stars + (upgrade ? this.starGift.upgrade_stars : 0)
+                + (TextUtils.isEmpty(messageEdit.getText()) ? 0 : send_paid_messages_stars)) * quantity;
+            final CharSequence label = quantity > 1
+                ? formatString(R.string.RiseGramGiftSendBatch, LocaleController.formatNumber(price, ','))
+                : LocaleController.formatPluralStringComma(self ? "Gift2SendSelf" : "Gift2Send", (int) price);
+            button.setText(StarsIntroActivity.replaceStars(label, cachedStarSpan), animated);
             if (StarsController.getInstance(currentAccount).balanceAvailable() && price > balance) {
                 button.setSubText(LocaleController.formatPluralStringComma("Gift2SendYourBalance", (int) balance), animated);
             } else {
@@ -707,6 +789,11 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
     }
 
     private void buyStarGift() {
+        final int quantity = getGiftQuantity();
+        if (quantity > 1) {
+            buyGiftBatch(quantity);
+            return;
+        }
         StarsController.getInstance(currentAccount).buyStarGift(
             this.starGift,
             anonymous,
@@ -738,6 +825,29 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
                 button.setLoading(false);
             }
         );
+    }
+
+    private void buyGiftBatch(int quantity) {
+        sendingGiftBatch = true;
+        quantitySlider.setEnabled(false);
+        StarsController.getInstance(currentAccount).buyRegularGiftBatch(starGift, anonymous, dialogId, getMessage(), quantity,
+            (confirmed, error) -> {
+                sendingGiftBatch = false;
+                button.setLoading(false);
+                if (confirmed > 0 && closeParentSheet != null) {
+                    closeParentSheet.run();
+                }
+                dismiss();
+                BulletinFactory bulletin = getParentBulletinFactory();
+                if (bulletin == null) {
+                    bulletin = BulletinFactory.global();
+                }
+                final int message = error == null ? R.string.RiseGramGiftBatchComplete
+                    : "BALANCE_TOO_LOW".equals(error) && confirmed == 0 ? R.string.RiseGramGiftBatchBalance
+                    : R.string.RiseGramGiftBatchPartial;
+                bulletin.createSimpleBulletin(confirmed == quantity ? R.raw.star_reaction : R.raw.error,
+                    formatString(message, confirmed, quantity)).show();
+            });
     }
 
     @Override

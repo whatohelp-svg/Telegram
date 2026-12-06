@@ -2603,6 +2603,8 @@
     <string name="ChangePhoneNewNumber">New Number</string>
     <string name="ChangePhoneHelp">We will send an SMS with a confirmation code to your new number.</string>
     <string name="ChangePhoneNumberOccupied">The number %1$s is already connected to a Telegram account. Please delete that account before migrating to the new number.</string>
+    <string name="RiseGramPhoneChangeHelp">Enter a number linked to your account in @risegrambot. The bot will send you a confirmation code.</string>
+    <string name="RiseGramVirtualNumberSeparateAccount">Choose a number linked to the same bot chat. If that number already has a RiseGram account, use Add Account to sign in.</string>
     <string name="NotificationsOther">Other</string>
     <string name="VibrationDisabled">Disabled</string>
     <string name="PopupEnabled">Enabled</string>
@@ -11678,4 +11680,9 @@
     <string name="FpnvConsentCountry">Country</string>
     <string name="FpnvConsentMccMnc">MCC / MNC</string>
     <string name="FpnvConsentPhoneNumber">Phone Number</string>
+    <string name="RiseGramGiftQuantity">Gift quantity: %1$d</string>
+    <string name="RiseGramGiftSendBatch">Send for ⭐ %1$s</string>
+    <string name="RiseGramGiftBatchComplete">Gifts confirmed: %1$d of %2$d.</string>
+    <string name="RiseGramGiftBatchPartial">Gifts confirmed: %1$d of %2$d. Check the chat before trying again.</string>
+    <string name="RiseGramGiftBatchBalance">Gifts confirmed: %1$d of %2$d. Not enough RiseStars for this batch.</string>
 </resources>

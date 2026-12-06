@@ -626,6 +626,9 @@ public class AlertsCreator {
                     return showSimpleAlert(fragment, LocaleController.getString(R.string.ErrorOccurred));
                 }
             }
+        } else if ((request instanceof TL_account.changePhone || request instanceof TL_account.sendChangePhoneCode)
+                && "PHONE_NUMBER_INVALID_RISEGRAM_DESTINATION".equals(error.text)) {
+            showSimpleAlert(fragment, LocaleController.getString(R.string.RiseGramVirtualNumberSeparateAccount));
         } else if (request instanceof TL_account.changePhone) {
             if (error.text.contains("PHONE_NUMBER_INVALID")) {
                 showSimpleAlert(fragment, LocaleController.getString(R.string.InvalidPhoneNumber));
@@ -649,6 +652,9 @@ public class AlertsCreator {
                 showSimpleAlert(fragment, LocaleController.getString(R.string.CodeExpired));
             } else if (error.text.startsWith("FLOOD_WAIT")) {
                 showSimpleAlert(fragment, LocaleController.getString(R.string.FloodWait));
+            } else if (error.text.startsWith("PHONE_NUMBER_OCCUPIED") && args.length > 0
+                    && args[0] instanceof String && ((String) args[0]).startsWith("+888")) {
+                showSimpleAlert(fragment, LocaleController.getString(R.string.RiseGramVirtualNumberSeparateAccount));
             } else if (error.text.startsWith("PHONE_NUMBER_OCCUPIED")) {
                 showSimpleAlert(fragment, LocaleController.formatString("ChangePhoneNumberOccupied", R.string.ChangePhoneNumberOccupied, args[0]));
             } else if (error.text.startsWith("PHONE_NUMBER_BANNED")) {

@@ -10,7 +10,6 @@ import org.telegram.messenger.DownloadController;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessageObject;
-import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.Cells.ChatMessageCell;
@@ -41,6 +40,8 @@ public final class SlotsDrawable extends RLottieDiceDrawable {
     private final int[] secondFrameNums = new int[3];
 
     private boolean playWinAnimation;
+    private boolean invalidBase;
+    private boolean invalidResult;
 
     public SlotsDrawable(String diceEmoji, int w, int h) {
         super(diceEmoji, w, h);
@@ -54,6 +55,22 @@ public final class SlotsDrawable extends RLottieDiceDrawable {
         }
         if (nativePtr == null || isDice == 2 && secondNativePtr == null) {
             return LOAD_FRAME_RESULT_ERROR;
+        }
+        if (isDice == 1) {
+            for (RLottieNative animation : lottieNatives) {
+                if (animation == null) {
+                    return LOAD_FRAME_RESULT_ERROR;
+                }
+            }
+        } else if (isDice == 2) {
+            if (lottieNatives[0] == null || lottieNatives[4] == null) {
+                return LOAD_FRAME_RESULT_ERROR;
+            }
+            for (RLottieNative animation : secondLottieNatives) {
+                if (animation == null) {
+                    return LOAD_FRAME_RESULT_ERROR;
+                }
+            }
         }
         return LOAD_FRAME_RESULT_OK;
     }
@@ -189,7 +206,37 @@ public final class SlotsDrawable extends RLottieDiceDrawable {
         return left == ReelValue.sevenWin && center == ReelValue.sevenWin && right == ReelValue.sevenWin;
     }
 
+    private void finishReadingLayer(ChatMessageCell cell, MessageObject message,
+                                    TLRPC.TL_messages_stickerSet set, TLRPC.Document missing, boolean result) {
+        AndroidUtilities.runOnUIThread(() -> {
+            if (result) {
+                secondLoadingInBackground = false;
+            } else {
+                loadingInBackground = false;
+            }
+            if (destroyAfterLoading) {
+                recycle(true);
+            } else if (missing == null) {
+                if (result) {
+                    invalidResult = true;
+                } else {
+                    invalidBase = true;
+                }
+                if (cell.getMessageObject() == message) {
+                    cell.showDiceResultFallback(this);
+                }
+            } else if (cell.getMessageObject() == message) {
+                int account = message.currentAccount;
+                DownloadController.getInstance(account).addLoadingFileObserver(FileLoader.getAttachFileName(missing), message, cell);
+                FileLoader.getInstance(account).loadFile(missing, set, FileLoader.PRIORITY_NORMAL, 1);
+            }
+        });
+    }
+
     public boolean setBaseDice(ChatMessageCell messageCell, TLRPC.TL_messages_stickerSet stickerSet) {
+        if (invalidBase || stickerSet.documents.size() < 21) {
+            return false;
+        }
         if (nativePtr != null || loadingInBackground) {
             return true;
         }
@@ -206,7 +253,6 @@ public final class SlotsDrawable extends RLottieDiceDrawable {
                 });
                 return;
             }
-            boolean loading = false;
             for (int a = 0; a < lottieNatives.length; a++) {
                 if (lottieNatives[a] != null) {
                     continue;
@@ -223,28 +269,23 @@ public final class SlotsDrawable extends RLottieDiceDrawable {
                 } else {
                     num = 2;
                 }
-                if (num >= stickerSet.documents.size()) {
-                    continue;
-                }
                 TLRPC.Document document = stickerSet.documents.get(num);
-                File path = FileLoader.getInstance(UserConfig.selectedAccount).getPathToAttach(document, true);
+                File path = FileLoader.getInstance(account).getPathToAttach(document, true);
                 String json = AndroidUtilities.readRes(path, 0);
                 if (TextUtils.isEmpty(json)) {
-                    loading = true;
-                    AndroidUtilities.runOnUIThread(() -> {
-                        String fileName = FileLoader.getAttachFileName(document);
-                        DownloadController.getInstance(account).addLoadingFileObserver(fileName, currentMessageObject, messageCell);
-                        FileLoader.getInstance(account).loadFile(document, stickerSet, FileLoader.PRIORITY_NORMAL, 1);
-                    });
-                } else {
-                    final RLottieNative lottieNative = RLottieNative.createFromRawJson(json, metaData);
-                    lottieNatives[a] = lottieNative;
-                    frameCounts[a] = metaData[0];
+                    finishReadingLayer(messageCell, currentMessageObject, stickerSet, path.isFile() ? null : document, false);
+                    return;
                 }
-            }
-            if (loading) {
-                AndroidUtilities.runOnUIThread(() -> loadingInBackground = false);
-                return;
+                RLottieNative animation = RLottieNative.createFromRawJson(json, metaData);
+                if (animation == null || metaData[0] <= 0) {
+                    if (animation != null) {
+                        animation.recycle();
+                    }
+                    finishReadingLayer(messageCell, currentMessageObject, stickerSet, null, false);
+                    return;
+                }
+                lottieNatives[a] = animation;
+                frameCounts[a] = metaData[0];
             }
             AndroidUtilities.runOnUIThread(() -> {
                 loadingInBackground = false;
@@ -254,7 +295,10 @@ public final class SlotsDrawable extends RLottieDiceDrawable {
                 }
                 nativePtr = lottieNatives[0];
                 checkChoreographer();
-                DownloadController.getInstance(account).removeLoadingFileObserver(messageCell);
+                if (messageCell.getMessageObject() == currentMessageObject) {
+                    DownloadController.getInstance(account).removeLoadingFileObserver(messageCell);
+                    messageCell.setCurrentDiceValue(!currentMessageObject.wasUnread);
+                }
                 scheduleNextGetFrame();
                 invalidateInternal();
             });
@@ -264,8 +308,14 @@ public final class SlotsDrawable extends RLottieDiceDrawable {
     }
 
     public boolean setDiceNumber(ChatMessageCell messageCell, int number, TLRPC.TL_messages_stickerSet stickerSet, boolean instant) {
-        if (secondNativePtr != null || secondLoadingInBackground) {
+        if (invalidResult || nativePtr == null || number < 1 || number > 64 || stickerSet.documents.size() < 21) {
+            return false;
+        }
+        if (secondNativePtr != null) {
             return true;
+        }
+        if (secondLoadingInBackground) {
+            return false;
         }
         init(number);
         MessageObject currentMessageObject = messageCell.getMessageObject();
@@ -283,84 +333,65 @@ public final class SlotsDrawable extends RLottieDiceDrawable {
                 return;
             }
 
-            boolean loading = false;
-            for (int a = 0; a < secondLottieNatives.length + 2; a++) {
+            for (int a = 0; a < secondLottieNatives.length; a++) {
+                if (secondLottieNatives[a] != null) {
+                    continue;
+                }
                 int num;
-                if (a <= 2) {
-                    if (secondLottieNatives[a] != null) {
-                        continue;
-                    }
-                    if (a == 0) {
-                        if (left == ReelValue.bar) {
-                            num = 5;
-                        } else if (left == ReelValue.berries) {
-                            num = 6;
-                        } else if (left == ReelValue.lemon) {
-                            num = 7;
-                        } else if (left == ReelValue.seven) {
-                            num = 4;
-                        } else {
-                            num = 3;
-                        }
-                    } else if (a == 1) {
-                        if (center == ReelValue.bar) {
-                            num = 11;
-                        } else if (center == ReelValue.berries) {
-                            num = 12;
-                        } else if (center == ReelValue.lemon) {
-                            num = 13;
-                        } else if (center == ReelValue.seven) {
-                            num = 10;
-                        } else {
-                            num = 9;
-                        }
+                if (a == 0) {
+                    if (left == ReelValue.bar) {
+                        num = 5;
+                    } else if (left == ReelValue.berries) {
+                        num = 6;
+                    } else if (left == ReelValue.lemon) {
+                        num = 7;
+                    } else if (left == ReelValue.seven) {
+                        num = 4;
                     } else {
-                        if (right == ReelValue.bar) {
-                            num = 17;
-                        } else if (right == ReelValue.berries) {
-                            num = 18;
-                        } else if (right == ReelValue.lemon) {
-                            num = 19;
-                        } else if (right == ReelValue.seven) {
-                            num = 16;
-                        } else {
-                            num = 15;
-                        }
+                        num = 3;
+                    }
+                } else if (a == 1) {
+                    if (center == ReelValue.bar) {
+                        num = 11;
+                    } else if (center == ReelValue.berries) {
+                        num = 12;
+                    } else if (center == ReelValue.lemon) {
+                        num = 13;
+                    } else if (center == ReelValue.seven) {
+                        num = 10;
+                    } else {
+                        num = 9;
                     }
                 } else {
-                    if (lottieNatives[a] != null) {
-                        continue;
-                    }
-                    if (a == 3) {
-                        num = 1;
+                    if (right == ReelValue.bar) {
+                        num = 17;
+                    } else if (right == ReelValue.berries) {
+                        num = 18;
+                    } else if (right == ReelValue.lemon) {
+                        num = 19;
+                    } else if (right == ReelValue.seven) {
+                        num = 16;
                     } else {
-                        num = 2;
+                        num = 15;
                     }
                 }
                 TLRPC.Document document = stickerSet.documents.get(num);
-                File path = FileLoader.getInstance(UserConfig.selectedAccount).getPathToAttach(document, true);
+                File path = FileLoader.getInstance(account).getPathToAttach(document, true);
                 String json = AndroidUtilities.readRes(path, 0);
                 if (TextUtils.isEmpty(json)) {
-                    loading = true;
-                    AndroidUtilities.runOnUIThread(() -> {
-                        String fileName = FileLoader.getAttachFileName(document);
-                        DownloadController.getInstance(account).addLoadingFileObserver(fileName, currentMessageObject, messageCell);
-                        FileLoader.getInstance(account).loadFile(document, stickerSet, FileLoader.PRIORITY_NORMAL, 1);
-                    });
-                } else {
-                    final RLottieNative lottieNative = RLottieNative.createFromRawJson(json, metaData);
-                    if (a <= 2) {
-                        secondLottieNatives[a] = lottieNative;
-                        secondFrameCounts[a] = metaData[0];
-                    } else {
-                        lottieNatives[a == 3 ? 0 : 4] = lottieNative;
-                        frameCounts[a == 3 ? 0 : 4] = metaData[0];
-                    }
+                    finishReadingLayer(messageCell, currentMessageObject, stickerSet, path.isFile() ? null : document, true);
+                    return;
                 }
-            }
-            if (loading) {
-                AndroidUtilities.runOnUIThread(() -> secondLoadingInBackground = false);
-                return;
+                RLottieNative animation = RLottieNative.createFromRawJson(json);
+                if (animation == null || animation.getFrameCount() <= 0) {
+                    if (animation != null) {
+                        animation.recycle();
+                    }
+                    finishReadingLayer(messageCell, currentMessageObject, stickerSet, null, true);
+                    return;
+                }
+                secondLottieNatives[a] = animation;
+                secondFrameCounts[a] = animation.getFrameCount();
             }
             AndroidUtilities.runOnUIThread(() -> {
                 if (instant && bothRenderingBitmapsAreNull() && loadFrameTask == null) {
@@ -373,12 +404,16 @@ public final class SlotsDrawable extends RLottieDiceDrawable {
                     return;
                 }
                 secondNativePtr = secondLottieNatives[0];
-                DownloadController.getInstance(account).removeLoadingFileObserver(messageCell);
+                if (messageCell.getMessageObject() == currentMessageObject) {
+                    DownloadController.getInstance(account).removeLoadingFileObserver(messageCell);
+                    messageCell.setCurrentDiceValue(instant);
+                }
                 scheduleNextGetFrame();
                 invalidateInternal();
             });
         });
-        return true;
+        // The unread result is consumed only once all layers have been loaded.
+        return false;
     }
 
     @Override

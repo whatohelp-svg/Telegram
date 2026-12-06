@@ -10977,7 +10977,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (user != null && username != null) {
                     usernameRow = rowCount++;
                 }
-                if (user != null && user.verified) {
+                if (user != null && user.verified && (userInfo == null || userInfo.bot_verification == null) && user.bot_verification_icon != MAJOR_VERIFICATION_ICON) {
                     majorVerificationRow = rowCount++;
                 }
                 if (userInfo != null) {
@@ -11377,7 +11377,17 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         return premiumCrossfadeDrawable;
     }
 
+    // Document used by the Major issuer in RiseGram.
+    private static final long MAJOR_VERIFICATION_ICON = 2779375556022088708L;
+
     private Drawable getBotVerificationDrawable(long icon, boolean animated) {
+        if (icon == MAJOR_VERIFICATION_ICON) {
+            Drawable crown = ContextCompat.getDrawable(getParentActivity(), R.drawable.major_verified).mutate();
+            if (collectibleStatus != null) {
+                crown.setTint(0xffa0a0a0);
+            }
+            return crown;
+        }
         if (botVerificationDrawable == null) {
             botVerificationDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(nameTextView, AndroidUtilities.dp(17), AnimatedEmojiDrawable.CACHE_TYPE_KEYBOARD);
             botVerificationDrawable.offset(0, dp(1));
@@ -11803,16 +11813,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 description.setSpan(new DotDividerSpan(), newString2.length() + 1, newString2.length() + 2, 0);
                 photoDescriptionText = description;
             }
-            String issuerDescription = userInfo != null && userInfo.bot_verification != null && userInfo.bot_verification.description != null
-                    ? userInfo.bot_verification.description.text : null;
-            if (issuerDescription != null && issuerDescription.startsWith("Аккаунт верифицирован")) {
-                // The actual verifier issuer is authoritative, not the public username.
-                profileStatusText = issuerDescription;
-            } else if (user.verified) {
-                profileStatusText = "Аккаунт верифицирован официальной компанией «RiseGram»";
-            } else {
-                profileStatusText = newString2;
-            }
+            profileStatusText = newString2;
             updateOnlineText(true);
 
             if (previousTransitionFragment != null) {
@@ -14144,7 +14145,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             }
                             if (bot_verification != null) {
                                 sb.append("x");
-                                sb.setSpan(new AnimatedEmojiSpan(bot_verification.icon, cell.getTextView().getPaint().getFontMetricsInt()), sb.length() - 1, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                                if (bot_verification.icon == MAJOR_VERIFICATION_ICON) {
+                                    ColoredImageSpan crown = new ColoredImageSpan(R.drawable.major_verified);
+                                    crown.setOverrideColor(cell.getTextView().getCurrentTextColor());
+                                    crown.setSize(dp(16));
+                                    sb.setSpan(crown, sb.length() - 1, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                                } else {
+                                    sb.setSpan(new AnimatedEmojiSpan(bot_verification.icon, cell.getTextView().getPaint().getFontMetricsInt()), sb.length() - 1, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                                }
                                 sb.append(" ");
                                 String verificationDescription = bot_verification.description == null ? null : bot_verification.description.text;
                                 if (verificationDescription != null) {

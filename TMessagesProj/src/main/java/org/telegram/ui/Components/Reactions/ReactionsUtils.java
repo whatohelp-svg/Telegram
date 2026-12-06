@@ -3,6 +3,7 @@ package org.telegram.ui.Components.Reactions;
 import static org.telegram.ui.Components.Premium.LimitReachedBottomSheet.TYPE_BOOSTS_FOR_REACTIONS;
 
 import android.graphics.Paint;
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.SpannableString;
@@ -11,6 +12,9 @@ import android.text.Spanned;
 import android.text.TextUtils;
 
 import org.telegram.messenger.ChatObject;
+import org.telegram.messenger.Emoji;
+import org.telegram.messenger.ImageLocation;
+import org.telegram.messenger.ImageReceiver;
 import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.UserConfig;
@@ -34,6 +38,17 @@ public class ReactionsUtils {
     public static final String APPEAR_ANIMATION_FILTER = "30_30_nolimit";
     public static final String SELECT_ANIMATION_FILTER = "60_60_pcache";
     public static final String ACTIVATE_ANIMATION_FILTER = "30_30_pcache";
+
+    static void setSettledIcon(ImageReceiver receiver, TLRPC.TL_availableReaction reaction, Drawable placeholder) {
+        receiver.setAspectFit(true);
+        if (reaction.static_icon != null && reaction.static_icon.id != 0 && !(reaction.static_icon instanceof TLRPC.TL_documentEmpty)) {
+            receiver.setImage(ImageLocation.getForDocument(reaction.static_icon), "40_40", placeholder, "webp", reaction, 1);
+        } else if (reaction.center_icon != null && reaction.center_icon.id != 0) {
+            receiver.setImage(ImageLocation.getForDocument(reaction.center_icon), "40_40_lastframe", placeholder, "tgs", reaction, 1);
+        } else {
+            receiver.setImageBitmap(placeholder != null ? placeholder : Emoji.getEmojiDrawable(reaction.reaction));
+        }
+    }
 
     public static boolean compare(TLRPC.Reaction reaction, ReactionsLayoutInBubble.VisibleReaction visibleReaction) {
         if (reaction instanceof TLRPC.TL_reactionEmoji && visibleReaction.documentId == 0 && TextUtils.equals(((TLRPC.TL_reactionEmoji) reaction).emoticon, visibleReaction.emojicon)) {
