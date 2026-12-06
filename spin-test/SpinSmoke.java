@@ -69,6 +69,36 @@ public class SpinSmoke extends Instrumentation {
                 for(int i=1;i<=max;i++){bind(i,false);frame();if(!(Boolean)drawable.getClass().getMethod("isRevealed").invoke(drawable))throw new AssertionError("history "+emoji+i);}
             });
         }
+        java.util.concurrent.CountDownLatch done=new java.util.concurrent.CountDownLatch(1);
+        int[] frames={0}; long[] timestamps={0,0};
+        mainStep(()->{
+            emoji="🎰"; bind(0,true);
+            Bitmap surface=Bitmap.createBitmap(256,256,Bitmap.Config.ARGB_8888);
+            Canvas canvas=new Canvas(surface); drawable.setBounds(0,0,256,256);
+            Choreographer.getInstance().postFrameCallback(new Choreographer.FrameCallback(){
+                public void doFrame(long nanos) {
+                    if(frames[0]==0)timestamps[0]=nanos;
+                    drawable.draw(canvas);frames[0]++;timestamps[1]=nanos;
+                    if(nanos-timestamps[0]<2000000000L)Choreographer.getInstance().postFrameCallback(this);
+                    else done.countDown();
+                }
+            });
+        });
+        if(!done.await(6,java.util.concurrent.TimeUnit.SECONDS))throw new AssertionError("no vsync callbacks");
+        double fps=(frames[0]-1)*1e9/(timestamps[1]-timestamps[0]);
+        result.putString("slot_vsync_draws_per_second",String.valueOf(fps));
+        mainStep(()->{
+            Class<?> money=cls("org.telegram.ui.RiseGramMoneyActivity");
+            Object fragment=money.newInstance();
+            java.lang.reflect.Field bar=cls("org.telegram.ui.ActionBar.BaseFragment").getDeclaredField("actionBar");
+            bar.setAccessible(true);bar.set(fragment,cls("org.telegram.ui.ActionBar.ActionBar").getConstructor(Context.class).newInstance(activity));
+            ScrollView wallet=(ScrollView)money.getMethod("createView",Context.class).invoke(fragment,activity);
+            LinearLayout column=(LinearLayout)wallet.getChildAt(0);
+            if(!column.getChildAt(0).getClass().getSimpleName().equals("WalletCardComponent"))throw new AssertionError("missing Money card");
+            wallet.measure(View.MeasureSpec.makeMeasureSpec(800,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(1400,View.MeasureSpec.EXACTLY));
+            wallet.layout(0,0,800,1400);
+            if(column.getChildAt(0).getBottom()>column.getChildAt(1).getTop())throw new AssertionError("overlapping wallet actions");
+        });
         result.putString("spin_ok","true");finish(Activity.RESULT_OK,result);
     }catch(Throwable t){result.putString("failed",android.util.Log.getStackTraceString(t));finish(Activity.RESULT_CANCELED,result);}}
 }
