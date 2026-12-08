@@ -416,7 +416,8 @@ public class ChatEditTypeActivity extends BaseFragment implements NotificationCe
         linkContainer.addView(publicContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 36, 23, 7, 23, 0));
 
         editText = new EditTextBoldCursor(context);
-        editText.setText(getMessagesController().linkPrefix + "/");
+        // Keep the editable username visible even when the public server domain is long.
+        editText.setText("@");
         editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
         ThemeBind.hintTextColor(editText, Theme.key_windowBackgroundWhiteHintText);
         ThemeBind.textColor(editText, Theme.key_windowBackgroundWhiteBlackText);
@@ -457,7 +458,7 @@ public class ChatEditTypeActivity extends BaseFragment implements NotificationCe
         ThemeBind.cursorColor(usernameTextView, Theme.key_windowBackgroundWhiteBlackText);
         usernameTextView.setCursorSize(AndroidUtilities.dp(20));
         usernameTextView.setCursorWidth(1.5f);
-        publicContainer.addView(usernameTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 36));
+        publicContainer.addView(usernameTextView, new LinearLayout.LayoutParams(0, AndroidUtilities.dp(36), 1f));
         usernameTextView.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence charSequence, int i, int i2, int i3) {
