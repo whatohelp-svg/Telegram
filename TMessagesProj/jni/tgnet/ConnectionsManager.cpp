@@ -1867,7 +1867,7 @@ void ConnectionsManager::initDatacenters() {
     TcpAddress *address = datacenter->getCurrentAddress(TcpAddressFlagStatic);
     bool endpointChanged = address == nullptr ||
         address->address != risegramHost ||
-        datacenter->getCurrentPort(TcpAddressFlagStatic) != (int32_t) risegramPort;
+        address->port != risegramPort;
     if (endpointChanged) {
         datacenter->suspendConnections(true);
         datacenter->clearAuthKey(HandshakeTypeAll);
@@ -3490,16 +3490,26 @@ void ConnectionsManager::updateDcSettings(uint32_t dcNum, bool workaround, bool 
 
             if (!map.empty()) {
                 for (auto & iter : map) {
-                    Datacenter *datacenter = getDatacenterWithId(iter.first);
-                    DatacenterInfo *info = iter.second.get();
-                    if (datacenter == nullptr) {
-                        datacenter = new Datacenter(instanceNum, iter.first);
-                        datacenters[iter.first] = datacenter;
+                    // RiseGram runs a single pinned DC. help.getConfig may advertise a
+                    // resolved IP or a non-static option. Neither is a new identity.
+                    // Keep the pinned transport route without clearing any auth key.
+                    if (iter.first != 2) {
+                        continue;
                     }
-                    datacenter->replaceAddresses(info->addressesIpv4, info->isCdn ? 8 : 0);
-                    datacenter->replaceAddresses(info->addressesIpv6, info->isCdn ? 9 : 1);
-                    datacenter->replaceAddresses(info->addressesIpv4Download, info->isCdn ? 10 : 2);
-                    datacenter->replaceAddresses(info->addressesIpv6Download, info->isCdn ? 11 : 3);
+                    Datacenter *datacenter = getDatacenterWithId(2);
+                    if (datacenter == nullptr) {
+                        datacenter = new Datacenter(instanceNum, 2);
+                        datacenters[2] = datacenter;
+                    }
+                    std::vector<TcpAddress> pinned;
+                    pinned.emplace_back("hopper.proxy.rlwy.net", 55637, TcpAddressFlagStatic, "");
+                    std::vector<TcpAddress> empty;
+                    datacenter->replaceAddresses(pinned, 0);
+                    datacenter->replaceAddresses(empty, TcpAddressFlagTemp);
+                    datacenter->replaceAddresses(empty, TcpAddressFlagIpv6);
+                    datacenter->replaceAddresses(empty, TcpAddressFlagDownload);
+                    datacenter->replaceAddresses(empty, TcpAddressFlagDownload | TcpAddressFlagIpv6);
+                    datacenter->resetAddressAndPortNum();
                     if (iter.first == movingToDatacenterId) {
                         movingToDatacenterId = DEFAULT_DATACENTER_ID;
                         moveToDatacenter(iter.first);
