@@ -2,7 +2,7 @@ name: Build RiseGram APK
 
 on:
   push:
-    branches: [ master ]
+    branches: [ master, recovery/android-14.0 ]
   workflow_dispatch:
 
 concurrency:
@@ -60,7 +60,7 @@ jobs:
       - name: Upload RiseGram APK
         uses: actions/upload-artifact@v4
         with:
-          name: RiseGram-debug-APK
+          name: RiseGram-14.0-recovery-APK
           path: TMessagesProj_App/build/outputs/apk/afat/debug/app.apk
           if-no-files-found: error
           retention-days: 14
