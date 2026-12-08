@@ -1840,8 +1840,8 @@ void ConnectionsManager::initDatacenters() {
 
     // RiseGram is a single-DC self-hosted network. Do not seed Telegram's
     // public DC addresses or silently send accounts to Telegram.
-    static const std::string risegramHost = "centerbeam.proxy.rlwy.net";
-    static const uint32_t risegramPort = 59371;
+    static const std::string risegramHost = "hopper.proxy.rlwy.net";
+    static const uint32_t risegramPort = 55637;
 
     Datacenter *datacenter = nullptr;
     auto iter = datacenters.find(2);
