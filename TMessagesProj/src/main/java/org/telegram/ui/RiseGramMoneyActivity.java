@@ -24,6 +24,7 @@ import org.telegram.ui.Wallet.WalletCardComponent;
 import java.math.BigDecimal;
 
 public class RiseGramMoneyActivity extends BaseFragment {
+    private static final boolean SHOW_TESTING_NOTICE = true;
     private WalletCardComponent card;
     private LinearLayout history;
     private String address, nextOffset;
@@ -36,6 +37,11 @@ public class RiseGramMoneyActivity extends BaseFragment {
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override public void onItemClick(int id) { if (id == -1) finishFragment(); }
         });
+        if (SHOW_TESTING_NOTICE) {
+            return fragmentView = RiseGramTestingNotice.create(context,
+                    getThemedColor(Theme.key_windowBackgroundWhite),
+                    getThemedColor(Theme.key_windowBackgroundWhiteBlackText), 0);
+        }
         ScrollView scroll = new ScrollView(context);
         scroll.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
         LinearLayout column = new LinearLayout(context);
@@ -84,7 +90,7 @@ public class RiseGramMoneyActivity extends BaseFragment {
 
     @Override public void onResume() {
         super.onResume();
-        if (card == null) return;
+        if (SHOW_TESTING_NOTICE || card == null) return;
         int request = ++generation;
         int id = getConnectionsManager().sendRequestTyped(new TL_wallet.getState(), AndroidUtilities::runOnUIThread, (state, error) -> {
             if (request != generation) return;

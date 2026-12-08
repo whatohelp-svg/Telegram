@@ -20,6 +20,7 @@ import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BackDrawable;
 import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.Theme;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -33,6 +34,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 public class RiseGramEarningsActivity extends BaseFragment {
+    private static final boolean SHOW_TESTING_NOTICE = true;
     private static final String PREFS = "risegram_api_session";
     private static final String TOKEN_KEY = "session_token";
     private static final int BLUE = 0xFF229ED9;
@@ -63,6 +65,12 @@ public class RiseGramEarningsActivity extends BaseFragment {
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override public void onItemClick(int id) { if (id == -1) finishFragment(); }
         });
+        if (SHOW_TESTING_NOTICE) {
+            return fragmentView = RiseGramTestingNotice.create(context,
+                    getThemedColor(Theme.key_windowBackgroundWhite),
+                    getThemedColor(Theme.key_windowBackgroundWhiteBlackText),
+                    ActionBar.getCurrentActionBarHeight() + AndroidUtilities.statusBarHeight);
+        }
         sessionToken = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(TOKEN_KEY, null);
 
         ScrollView scroll = new ScrollView(context);
