@@ -305,6 +305,9 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         final ActionBarMenu menu = actionBar.createMenu();
         menu.addItem(1, R.drawable.ic_ab_other).setOnClickListener(v -> {
             ItemOptions options = ItemOptions.makeOptions(WalletActivity.this, v, true);
+            if (getMessagesController().config.riseGramTransfers.get()) {
+                options.add(R.drawable.ic_gram, "Перевести GRAM", () -> Browser.openUrl(context, BuildVars.RISEGRAM_API_URL + "/web/?wallet=1"));
+            }
             options.add(R.drawable.ic_gram, "Блокчейн RiseGram", () -> presentFragment(new org.telegram.ui.RiseGramMoneyActivity()));
             options.add(R.drawable.msg_sticker, "Карточка в профиле", () -> showDialog(new AlertDialog.Builder(context, getResourceProvider())
                     .setTitle("Карточка в профиле")
@@ -517,7 +520,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         card.setDiamondOnCard(true);
         card.setCardOnClickListener(v -> {
             GramWallet wallet = GramWallet.getInstance(currentAccount);
-            if (!wallet.isReady()) { wallet.invalidateState(); return; }
+            if (!wallet.ledgerReady()) { wallet.invalidateState(); return; }
             String address = wallet.getAddress();
             showDialog(new org.telegram.ui.Components.QRCodeBottomSheet(context, "Только для RiseGram", address, address, true, getResourceProvider()));
         });
@@ -3312,7 +3315,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         final GramWallet wallet = GramWallet.getInstance(currentAccount);
         updateWalletTopPanel();
 
-        if (!wallet.isReady()) {
+        if (!wallet.ledgerReady()) {
             balanceView.setText(wallet.stateFailed ? "Нет связи" : loading(0));
             usdBalanceView.setText(wallet.stateFailed ? "Нажмите для повтора" : loading(1));
             return;
@@ -3556,7 +3559,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             actionBar.post(this::attachBalanceOverlay);
         }
         GramWallet.getInstance(currentAccount).invalidateState();
-        if (nftsList != null && GramWallet.getInstance(currentAccount).isReady()) nftsList.invalidate();
+        if (nftsList != null && GramWallet.getInstance(currentAccount).ledgerReady()) nftsList.invalidate();
         update();
         if (listView != null) {
             updateHistory(true);

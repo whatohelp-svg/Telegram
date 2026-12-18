@@ -59,7 +59,7 @@ public class RiseGramEarningsActivity extends BaseFragment {
     public View createView(Context context) {
         setHasOwnBackground(true);
         simpleActionBar.setBackButtonDrawable(new BackDrawable(false));
-        simpleActionBar.setTitle(org.telegram.messenger.LocaleController.getString(org.telegram.messenger.R.string.RiseGramExchange));
+        simpleActionBar.setTitle("Обмен GRAM и RiseStars");
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override public void onItemClick(int id) { if (id == -1) finishFragment(); }
         });
@@ -76,7 +76,7 @@ public class RiseGramEarningsActivity extends BaseFragment {
         fragmentView = scroll;
 
         content.addView(label(context, "Gram", 28, Color.WHITE, true), lp());
-        content.addView(label(context, "Криптовалюта RiseGram", 14, 0xFFB8C4CF, false), top(lp(), 4));
+        content.addView(label(context, "Внутренняя валюта RiseGram", 14, 0xFFB8C4CF, false), top(lp(), 4));
         content.addView(label(context, "Фиксированный курс: 1 Gram = 100 RiseStars", 14, 0xFFE5B44A, true), top(lp(), 10));
 
         LinearLayout card = new LinearLayout(context);
@@ -87,17 +87,6 @@ public class RiseGramEarningsActivity extends BaseFragment {
         cardBg.setCornerRadius(AndroidUtilities.dp(16));
         card.setBackground(cardBg);
         content.addView(card, top(lp(), 18));
-
-        Button giftDrops = button(context, "🎁 NFT-подарки и дропы");
-        content.addView(giftDrops, top(lp(), 12));
-        giftDrops.setOnClickListener(v -> {
-            if (sessionToken == null || sessionToken.isEmpty()) {
-                loginPanel.setVisibility(View.VISIBLE);
-                setStatus("Сначала подключи аккаунт RiseGram, чтобы открыть дропы");
-            } else {
-                presentFragment(new RiseGramGiftsActivity());
-            }
-        });
 
         card.addView(label(context, "КОЛИЧЕСТВО GRAM", 12, 0xFF9BAEBC, true), lp());
         gramBalanceView = label(context, "— Gram", 30, Color.WHITE, true);
@@ -235,6 +224,8 @@ public class RiseGramEarningsActivity extends BaseFragment {
             connection.setConnectTimeout(10000);
             connection.setReadTimeout(15000);
             connection.setUseCaches(false);
+            connection.setInstanceFollowRedirects(false);
+            if ("/api/exchange".equals(path)) connection.setRequestProperty("Idempotency-Key", java.util.UUID.randomUUID().toString());
             connection.setRequestProperty("Accept", "application/json");
             if (token != null && !token.isEmpty()) connection.setRequestProperty("Authorization", "Bearer " + token);
             if (body != null) {
@@ -311,7 +302,11 @@ public class RiseGramEarningsActivity extends BaseFragment {
         runApi("Обновляем баланс…", () -> apiRequest("GET", "/api/me", token, null), response -> {
             JSONObject user = response.optJSONObject("user");
             if (user == null) { setStatus("Сервер не вернул профиль RiseGram"); return; }
-            updateBalances(user.optDouble("gram_balance", 0), user.optDouble("risestars", 0));
+            if (user.isNull("gram_balance") || user.isNull("risestars")) {
+                setStatus("Нет связи с кошельком. Обновите баланс перед обменом.");
+                return;
+            }
+            updateBalances(user.optDouble("gram_balance"), user.optDouble("risestars"));
             setStatus("Баланс загружен с сервера RiseGram");
         });
     }
@@ -330,7 +325,7 @@ public class RiseGramEarningsActivity extends BaseFragment {
         final String token = sessionToken;
         runApi("Проводим обмен…", () -> {
             JSONObject body = new JSONObject();
-            body.put("amount", amount.doubleValue());
+            body.put("amount", amount.toPlainString());
             body.put("direction", direction);
             return apiRequest("POST", "/api/exchange", token, body);
         }, response -> {

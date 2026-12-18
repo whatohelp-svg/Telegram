@@ -213,11 +213,16 @@ public class GramWallet implements GramWalletStreaming.IGramWalletStreamingSubsc
         loadPrefs();
         currencies = new CurrenciesController(this);
         requestState();
-        requestGaslessInfo();
-        requestWaltBalance();
+
         tonConnect = new GramWalletTonConnect(this);
         GramWalletStorage.addChangeListener(onLocalWalletsChanged);
         refreshPreviousWallets();
+    }
+
+    // RiseGram reads its ledger through MTProto. The stable native libraries
+    // do not provide Telegram's external TON signing engine.
+    boolean ledgerReady() {
+        return !stateFailed && !TextUtils.isEmpty(getAddress());
     }
 
     public boolean isReady() {
@@ -1009,7 +1014,7 @@ public class GramWallet implements GramWalletStreaming.IGramWalletStreamingSubsc
             log("creating wallet-engine for " + address);
             try {
                 engine = new WalletEngine2(currentAccount, engineAddress = address, public_key);
-            } catch (Exception e) {
+            } catch (Exception | LinkageError e) {
                 err("failed to create engine!", e);
                 engineAddress = null;
             }
@@ -3185,8 +3190,7 @@ public class GramWallet implements GramWalletStreaming.IGramWalletStreamingSubsc
                     }
 
                     lastOffset = result.next_offset;
-                    if (result.transactions.size() < req.limit)
-                        endReached = true;
+                    endReached = TextUtils.isEmpty(lastOffset) || lastOffset.equals(req.offset);
                 } else {
                     endReached = true;
                 }

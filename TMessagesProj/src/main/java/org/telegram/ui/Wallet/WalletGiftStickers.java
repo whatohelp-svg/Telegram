@@ -232,7 +232,7 @@ final class WalletGiftStickers extends View {
         this.host = host;
         sheenPaint.setShader(sheen);
         sheenPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP));
-        prefs = readOnly ? null : getContext().getSharedPreferences("wallet_card_stickers_" + fragment.getCurrentAccount() + "_" + GramWallet.getInstance(fragment.getCurrentAccount()).getAddress(), Context.MODE_PRIVATE);
+        prefs = readOnly ? null : getContext().getSharedPreferences("wallet_card_stickers_" + fragment.getCurrentAccount() + "_" + UserConfig.getInstance(fragment.getCurrentAccount()).getClientUserId(), Context.MODE_PRIVATE);
         styleKey = readOnly ? null : prefs.getString("style", null);
         hintOn = !readOnly && !MessagesController.getGlobalMainSettings().getBoolean("walletcardstickerhint", false);
         outlinePaint.setStyle(Paint.Style.STROKE);
