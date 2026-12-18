@@ -19,10 +19,20 @@ public final class FlyWinterActivity extends BaseFragment {
     private LinearLayout column;
     private boolean ru;
 
+    // The Android bundle filters local translations and the server language
+    // packs do not have custom FlyGram keys.
+    private static boolean russian() {
+        return "ru".equals(org.telegram.messenger.LocaleController.getInstance().getCurrentLocale().getLanguage());
+    }
+
+    static String titleForLocale() {
+        return russian() ? "Новый год" : "New Year";
+    }
+
     @Override public View createView(Context context) {
         prefs = context.getSharedPreferences(FlySnow.PREFS, Context.MODE_PRIVATE);
-        ru = org.telegram.messenger.LocaleController.getInstance().getCurrentLocale().getLanguage().equals("ru");
-        actionBar.setTitle(ru ? "Новый год" : "New Year");
+        ru = russian();
+        actionBar.setTitle(titleForLocale());
         actionBar.setBackButtonDrawable(new BackDrawable(false));
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override public void onItemClick(int id) { if (id == -1) finishFragment(); }
