@@ -2016,6 +2016,13 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         private boolean ignoreOnTextChange = false;
         private boolean ignoreOnPhoneChange = false;
         private boolean ignoreOnPhoneChangePaste = false;
+        private int loginAttempt;
+        private Runnable loginTimeout;
+        private void endAttempt() {
+            loginAttempt++;
+            if (loginTimeout != null) AndroidUtilities.cancelRunOnUIThread(loginTimeout);
+            loginTimeout = null;
+        }
         private boolean nextPressed = false;
         private boolean confirmedNumber = false;
 
@@ -2511,28 +2518,6 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 });
             }
 
-            final boolean allowTestBackend = (BuildVars.DEBUG_VERSION || TEST_BACKEND_IN_STORE && !BuildConfig.BUNDLE) || getConnectionsManager().isTestBackend();
-            if (allowTestBackend && activityMode == MODE_LOGIN) {
-                testBackendCheckBox = new CheckBoxCell(context, 2);
-                testBackendCheckBox.setText(getString(R.string.DebugTestBackend), "", testBackend = getConnectionsManager().isTestBackend(), false);
-                addView(testBackendCheckBox, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.LEFT | Gravity.TOP, 16, 0, 16 + (LocaleController.isRTL && AndroidUtilities.isSmallScreen() ? 56 : 0), 0));
-                bottomMargin -= 24;
-                testBackendCheckBox.setOnClickListener(v -> {
-                    if (getParentActivity() == null) {
-                        return;
-                    }
-                    CheckBoxCell cell = (CheckBoxCell) v;
-                    testBackend = !testBackend;
-                    cell.setChecked(testBackend, true);
-
-                    boolean testBackend = allowTestBackend && getConnectionsManager().isTestBackend();
-                    if (testBackend != LoginActivity.this.testBackend) {
-                        getConnectionsManager().switchBackend(false);
-                    }
-                    loadCountries();
-                });
-            }
-
             if (bottomMargin > 0 && !AndroidUtilities.isSmallScreen()) {
                 Space bottomSpacer = new Space(context);
                 bottomSpacer.setMinimumHeight(AndroidUtilities.dp(bottomMargin));
@@ -2825,7 +2810,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 }
 
                 if (wasCountryHintIndex != index) {
-                    String hint = phoneFormatMap.get(code).get(index);
+                    String hint = "888".equals(code) ? null : phoneFormatMap.get(code).get(index);
                     int ss = phoneField.getSelectionStart(), se = phoneField.getSelectionEnd();
                     phoneField.setHintText(hint != null ? hint.replace('X', '0') : null);
                     phoneField.setSelection(
@@ -2871,6 +2856,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
         @Override
         public void onCancelPressed() {
+            endAttempt();
             nextPressed = false;
         }
 
@@ -3215,7 +3201,10 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             phoneInputData.phoneNumber = "+" + codeField.getText() + " " + phoneField.getText();
             phoneInputData.country = currentCountry;
             phoneInputData.patterns = phoneFormatMap.get(codeField.getText().toString());
+            final int attempt = ++loginAttempt;
             int reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+                if (attempt != loginAttempt) return;
+                endAttempt();
                 nextPressed = false;
                 if (error == null) {
                     if (response instanceof TLRPC.TL_auth_sentCodeSuccess) {
@@ -3281,6 +3270,18 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 }
             }), ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin | ConnectionsManager.RequestFlagTryDifferentDc | ConnectionsManager.RequestFlagEnableUnauthorized);
             needShowProgress(reqId);
+            if (activityMode == MODE_LOGIN && attempt == loginAttempt) {
+                loginTimeout = () -> {
+                    if (attempt != loginAttempt || progressRequestId != reqId) return;
+                    endAttempt();
+                    nextPressed = false;
+                    needHideProgress(true);
+                    if (getParentActivity() != null && currentViewNum == VIEW_PHONE_INPUT) {
+                        needShowAlert("FlyGram", "Сервер не ответил. Проверьте подключение и повторите попытку. Для получения кода запустите @flygramauthbot.");
+                    }
+                };
+                AndroidUtilities.runOnUIThread(loginTimeout, 25000);
+            }
         }
 
         private boolean numberFilled;
@@ -3436,6 +3437,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
         @Override
         public void onDestroyActivity() {
+            endAttempt();
             super.onDestroyActivity();
             if (cancelRequestingPasskey != null) {
                 cancelRequestingPasskey.run();

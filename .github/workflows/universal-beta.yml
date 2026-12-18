@@ -20,12 +20,16 @@ jobs:
       with:
         fetch-depth: 1
 
-    - name: Prepare universal native libraries from the stable APK
+    - name: Verify recovered DC2 libraries from the native Android build
+      env:
+        GH_TOKEN: ${{ github.token }}
       run: |
         set -euo pipefail
         git submodule update --init --recursive --depth=1 -- TMessagesProj/lib/jlatexmath TMessagesProj_Modules/media
-        curl --fail --location --retry 3 --output stable.apk https://github.com/whatohelp-svg/BR_TEST/releases/download/13.2.1-test/base.apk
-        echo '5ee3b34a0387a86d023126a7882cff71d8696b97f21770cf94570ca40999b194  stable.apk' | sha256sum --check
+        gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16194342537/zip" > recovery.zip
+        echo 'c3f00ccbb36e2bf91484b644c3bb1a5c5f15d853b6b0aa75a48ca8c566432e3a  recovery.zip' | sha256sum --check
+        unzip -p recovery.zip app.apk > stable.apk
+        sha256sum stable.apk
         python3 - <<'PY2'
         from pathlib import Path
         from zipfile import ZipFile
@@ -35,7 +39,10 @@ jobs:
                 lib = f'{abi}/libtmessages.49.so'
                 dest = Path('TMessagesProj/src/main/jniLibs') / lib
                 dest.parent.mkdir(parents=True, exist_ok=True)
-                dest.write_bytes(package.read('lib/' + lib))
+                data = package.read('lib/' + lib)
+                assert b'hopper.proxy.rlwy.net' in data and b'centerbeam.proxy.rlwy.net' not in data
+                assert b'MIIBCgKCAQEAyPeCEiYAG+reHrd66kn8enTPbmfztB5pf' in data
+                dest.write_bytes(data)
                 for entry in package.namelist():
                     if entry.startswith(f'lib/{abi}/') and entry.endswith('.so'):
                         package.extract(entry, 'stable-native')
@@ -89,13 +96,13 @@ jobs:
             assert libs == {n for n in apk.namelist() if n.startswith('lib/') and n.endswith('.so')}
             for lib in libs:
                 assert apk.read(lib) == stable.read(lib), lib
-        binaries[0].rename('FlyGram-Android-14.2.2-universal.apk')
+        binaries[0].rename('FlyGram-Android-14.2.3-universal.apk')
         PY2
 
     - uses: actions/upload-artifact@v4
       with:
-        name: FlyGram-Android-14.2.2-universal
-        path: FlyGram-Android-14.2.2-universal.apk
+        name: FlyGram-Android-14.2.3-universal
+        path: FlyGram-Android-14.2.3-universal.apk
         if-no-files-found: error
 
   publish:
@@ -107,13 +114,13 @@ jobs:
     steps:
     - uses: actions/download-artifact@v4
       with:
-        name: FlyGram-Android-14.2.2-universal
+        name: FlyGram-Android-14.2.3-universal
     - name: Publish signed Android test
       env:
         GH_TOKEN: ${{ github.token }}
       run: |
         set -euo pipefail
-        apk=FlyGram-Android-14.2.2-universal.apk
+        apk=FlyGram-Android-14.2.3-universal.apk
         sdk=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -type d -name '[0-9]*' | sort -V | tail -1)
         "$sdk/apksigner" verify "$apk"
-        gh release create android-v14.2.2 "$apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title 'FlyGram Android 14.2.2' --notes 'Тестовая сборка FlyGram. Новые меню обмена и зимних эффектов, обновлённые ссылки FlyGram и вход через @flygramauthbot.'
+        gh release create android-v14.2.3 "$apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title 'FlyGram Android 14.2.3' --notes 'Тестовая сборка FlyGram. Восстановлен маршрут входа, убран переключатель тестового сервера.'
