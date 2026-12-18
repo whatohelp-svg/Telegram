@@ -31,7 +31,7 @@ public class BuildVars {
     // Public HTTP API host; no private token is embedded in the client.
     public static final String RISEGRAM_LINK_HOST = "risegram.up.railway.app";
     public static final String RISEGRAM_API_URL = "https://" + RISEGRAM_LINK_HOST;
-    public static final String RISEGRAM_APP_NAME = "RiseGram";
+    public static final String RISEGRAM_APP_NAME = "FlyGram";
 
     // SafetyNet key for Google Identity SDK, set it to empty to disable
     public static String SAFETYNET_KEY = "AIzaSyDqt8P-7F7CPCseMkOiVRgb1LY8RN1bvH8";

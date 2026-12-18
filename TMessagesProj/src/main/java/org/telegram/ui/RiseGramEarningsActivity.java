@@ -76,7 +76,7 @@ public class RiseGramEarningsActivity extends BaseFragment {
         fragmentView = scroll;
 
         content.addView(label(context, "Gram", 28, Color.WHITE, true), lp());
-        content.addView(label(context, "Внутренняя валюта RiseGram", 14, 0xFFB8C4CF, false), top(lp(), 4));
+        content.addView(label(context, "Внутренняя валюта FlyGram", 14, 0xFFB8C4CF, false), top(lp(), 4));
         content.addView(label(context, "Фиксированный курс: 1 Gram = 100 RiseStars", 14, 0xFFE5B44A, true), top(lp(), 10));
 
         LinearLayout card = new LinearLayout(context);
@@ -117,11 +117,11 @@ public class RiseGramEarningsActivity extends BaseFragment {
         loginPanel.setBackground(loginBg);
         content.addView(loginPanel, top(lp(), 22));
         loginPanel.addView(label(context, "Доступ к балансу Gram", 16, Color.WHITE, true), lp());
-        loginPanel.addView(label(context, "Подтверди номер RiseGram, чтобы получить доступ к своему балансу Gram и RiseStars. Это не меняет основную Telegram-сессию.", 13, 0xFF9BAEBC, false), top(lp(), 5));
-        phoneInput = input(context, "Номер аккаунта RiseGram", InputType.TYPE_CLASS_PHONE);
+        loginPanel.addView(label(context, "Подтверди номер FlyGram, чтобы получить доступ к своему балансу Gram и RiseStars. Это не меняет основную Telegram-сессию.", 13, 0xFF9BAEBC, false), top(lp(), 5));
+        phoneInput = input(context, "Номер аккаунта FlyGram", InputType.TYPE_CLASS_PHONE);
         phoneInput.setText(UserConfig.getInstance(currentAccount).getClientPhone());
         loginPanel.addView(phoneInput, top(lp(), 9));
-        codeInput = input(context, "Код из бота RiseGram", InputType.TYPE_CLASS_NUMBER);
+        codeInput = input(context, "Код из бота FlyGram", InputType.TYPE_CLASS_NUMBER);
         loginPanel.addView(codeInput, top(lp(), 8));
         Button request = button(context, "Получить код");
         loginPanel.addView(request, top(lp(), 9));
@@ -147,7 +147,7 @@ public class RiseGramEarningsActivity extends BaseFragment {
         content.addView(statusView, top(lp(), 14));
 
         if (sessionToken != null && !sessionToken.isEmpty()) loadBalances();
-        else setStatus("Подтверди доступ к балансу RiseGram");
+        else setStatus("Подтверди доступ к балансу FlyGram");
         return fragmentView;
     }
 
@@ -208,7 +208,7 @@ public class RiseGramEarningsActivity extends BaseFragment {
                 busy = false;
                 if (finalFailure != null) {
                     if (finalFailure instanceof ApiException && ((ApiException) finalFailure).status == 401) clearSession();
-                    setStatus(finalFailure.getMessage() == null ? "Ошибка запроса к серверу RiseGram" : finalFailure.getMessage());
+                    setStatus(finalFailure.getMessage() == null ? "Ошибка запроса к серверу FlyGram" : finalFailure.getMessage());
                     return;
                 }
                 result.onResult(finalResponse == null ? new JSONObject() : finalResponse);
@@ -260,18 +260,18 @@ public class RiseGramEarningsActivity extends BaseFragment {
 
     private void requestCode() {
         String phone = phoneInput == null ? "" : phoneInput.getText().toString().trim();
-        if (phone.isEmpty()) { setStatus("Введи номер аккаунта RiseGram"); return; }
+        if (phone.isEmpty()) { setStatus("Введи номер аккаунта FlyGram"); return; }
         runApi("Отправляем код…", () -> {
             JSONObject body = new JSONObject();
             body.put("phone", phone);
             return apiRequest("POST", "/api/auth/request", null, body);
-        }, response -> setStatus("Запрос принят. Проверь чат бота RiseGram — код действует 5 минут"));
+        }, response -> setStatus("Запрос принят. Проверь чат бота FlyGram — код действует 5 минут"));
     }
 
     private void verifyCode() {
         String phone = phoneInput == null ? "" : phoneInput.getText().toString().trim();
         String code = codeInput == null ? "" : codeInput.getText().toString().trim();
-        if (phone.isEmpty() || code.isEmpty()) { setStatus("Введи номер и код из бота RiseGram"); return; }
+        if (phone.isEmpty() || code.isEmpty()) { setStatus("Введи номер и код из бота FlyGram"); return; }
         runApi("Проверяем код…", () -> {
             JSONObject body = new JSONObject();
             body.put("phone", phone);
@@ -283,7 +283,7 @@ public class RiseGramEarningsActivity extends BaseFragment {
             getParentActivity().getSharedPreferences(PREFS + "_" + getUserConfig().getClientUserId(), Context.MODE_PRIVATE).edit().putString(TOKEN_KEY, sessionToken).apply();
             loginPanel.setVisibility(View.GONE);
             connectButton.setText("Другой аккаунт");
-            setStatus("Аккаунт RiseGram подключён. Загружаем баланс…");
+            setStatus("Аккаунт FlyGram подключён. Загружаем баланс…");
             loadBalances();
         });
     }
@@ -293,7 +293,7 @@ public class RiseGramEarningsActivity extends BaseFragment {
         if (getParentActivity() != null) getParentActivity().getSharedPreferences(PREFS + "_" + getUserConfig().getClientUserId(), Context.MODE_PRIVATE).edit().remove(TOKEN_KEY).apply();
         if (loginPanel != null) loginPanel.setVisibility(View.VISIBLE);
         if (connectButton != null) connectButton.setText("Подтвердить доступ");
-        setStatus("Сессия RiseGram истекла. Подключи аккаунт заново");
+        setStatus("Сессия FlyGram истекла. Подключи аккаунт заново");
     }
 
     private void loadBalances() {
@@ -301,18 +301,18 @@ public class RiseGramEarningsActivity extends BaseFragment {
         final String token = sessionToken;
         runApi("Обновляем баланс…", () -> apiRequest("GET", "/api/me", token, null), response -> {
             JSONObject user = response.optJSONObject("user");
-            if (user == null) { setStatus("Сервер не вернул профиль RiseGram"); return; }
+            if (user == null) { setStatus("Сервер не вернул профиль FlyGram"); return; }
             if (user.isNull("gram_balance") || user.isNull("risestars")) {
                 setStatus("Нет связи с кошельком. Обновите баланс перед обменом.");
                 return;
             }
             updateBalances(user.optDouble("gram_balance"), user.optDouble("risestars"));
-            setStatus("Баланс загружен с сервера RiseGram");
+            setStatus("Баланс загружен с сервера FlyGram");
         });
     }
 
     private void exchange(String direction) {
-        if (sessionToken == null || sessionToken.isEmpty()) { setStatus("Сначала подключи аккаунт RiseGram"); return; }
+        if (sessionToken == null || sessionToken.isEmpty()) { setStatus("Сначала подключи аккаунт FlyGram"); return; }
         String value = amountInput == null ? "" : amountInput.getText().toString().trim().replace(',', '.');
         final BigDecimal amount;
         try {

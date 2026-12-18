@@ -73,7 +73,7 @@ public class RiseGramGiftsActivity extends BaseFragment {
         scroll.addView(content, new ScrollView.LayoutParams(-1, -2));
         fragmentView = scroll;
 
-        content.addView(label(context, "Коллекционные подарки RiseGram", 22, Color.WHITE, true), lp());
+        content.addView(label(context, "Коллекционные подарки FlyGram", 22, Color.WHITE, true), lp());
         content.addView(label(context,
                 "Ограниченные NFT-дропы. Покупка списывает RiseStars с общего баланса аккаунта, а подарок отправляется в связанный Telegram.",
                 14, 0xFFB8C4CF, false), top(lp(), 6));
@@ -101,7 +101,7 @@ public class RiseGramGiftsActivity extends BaseFragment {
         inventoryContainer.setOrientation(LinearLayout.VERTICAL);
         content.addView(inventoryContainer, top(lp(), 8));
         if (sessionToken == null || sessionToken.isEmpty()) {
-            setStatus("Сначала подключи аккаунт RiseGram в разделе Gram");
+            setStatus("Сначала подключи аккаунт FlyGram в разделе Gram");
             Button back = button(context, "Вернуться к балансу Gram");
             content.addView(back, top(lp(), 10));
             back.setOnClickListener(v -> finishFragment());
@@ -173,7 +173,7 @@ public class RiseGramGiftsActivity extends BaseFragment {
                         clearSession();
                     }
                     setStatus(finalFailure.getMessage() == null
-                            ? "Ошибка запроса к серверу RiseGram" : finalFailure.getMessage());
+                            ? "Ошибка запроса к серверу FlyGram" : finalFailure.getMessage());
                     // A delivery timeout can mean Telegram accepted the gift while
                     // the HTTP response was lost. Never retry the purchase here:
                     // refresh the server-owned inventory so its pending state is visible.
@@ -245,7 +245,7 @@ public class RiseGramGiftsActivity extends BaseFragment {
 
     private void loadGifts(boolean checkingPurchase) {
         if (sessionToken == null || sessionToken.isEmpty()) {
-            setStatus("Сначала подключи аккаунт RiseGram в разделе Gram");
+            setStatus("Сначала подключи аккаунт FlyGram в разделе Gram");
             return;
         }
         runApi(checkingPurchase ? "Проверяем статус покупки…" : "Загружаем NFT-дропы…",

@@ -214,7 +214,7 @@ public class ProfileWalletCardDialog extends Dialog {
         card.setProfileCard(fragment.getCurrentAccount(), user, profileCard);
         card.setCardOnClickListener(v -> {
             if (isSelf && !dismissing) {
-                new org.telegram.ui.Components.QRCodeBottomSheet(getContext(), "Только для RiseGram", profileCard.address, profileCard.address, true, fragment.getResourceProvider()).show();
+                new org.telegram.ui.Components.QRCodeBottomSheet(getContext(), "Только для FlyGram", profileCard.address, profileCard.address, true, fragment.getResourceProvider()).show();
             }
         });
         card.setOnClickListener(v -> { });
@@ -277,7 +277,7 @@ public class ProfileWalletCardDialog extends Dialog {
             publicNote.setText(profileCard.stickers.isEmpty() ? "Карточка видна только вам" : "Карточка и баланс видны в профиле");
         } else if (user != null) {
             final String name = UserObject.getFirstName(user);
-            final String text = name + " · " + WalletCardComponent.formatBalance(profileCard.balance) + " GRAM в RiseGram";
+            final String text = name + " · " + WalletCardComponent.formatBalance(profileCard.balance) + " GRAM в FlyGram";
             publicNote.setText(HintView2.cutInFancyHalfText(text, publicNote.getPaint()));
         }
         publicNote.setVisibility(user != null ? View.VISIBLE : View.GONE);

@@ -12279,7 +12279,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
                 editColorItem = otherItem.addSubItem(edit_color, R.drawable.menu_profile_colors, LocaleController.getString(R.string.ProfileColorEdit));
                 updateEditColorIcon();
-                otherItem.addSubItem(risegram_profile_music, R.drawable.msg_edit, "🎵 Музыка профиля RiseGram");
+                otherItem.addSubItem(risegram_profile_music, R.drawable.msg_edit, "🎵 Музыка профиля FlyGram");
                 if (myProfile) {
                     setUsernameItem = otherItem.addSubItem(set_username, R.drawable.menu_username_change, getString(R.string.ProfileUsernameEdit));
                     linkItem = otherItem.addSubItem(copy_link_profile, R.drawable.msg_link2, getString(R.string.ProfileCopyLink));
@@ -13822,13 +13822,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                                 majorAccount = markDescription != null && markDescription.contains("Major");
                                 description = majorAccount
                                         ? "Аккаунт верифицирован организацией «Major»"
-                                        : "Аккаунт верифицирован официальной компанией «RiseGram»";
+                                        : "Аккаунт верифицирован официальной компанией «FlyGram»";
                             } else {
                                 majorAccount = false;
                                 boolean group = !ChatObject.isChannel(profileChat) || profileChat.megagroup;
                                 description = group
-                                        ? "Группа верифицирована официальной компанией «RiseGram»"
-                                        : "Канал верифицирован официальной компанией «RiseGram»";
+                                        ? "Группа верифицирована официальной компанией «FlyGram»"
+                                        : "Канал верифицирован официальной компанией «FlyGram»";
                             }
                             textView.setText(description);
                             Drawable verifiedIcon = ContextCompat.getDrawable(

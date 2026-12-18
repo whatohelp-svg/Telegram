@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="AppName">RiseGram</string>
-    <string name="AppNameBeta">RiseGram Beta</string>
+    <string name="FlyNewYear">New Year</string>
+    <string name="AppName">FlyGram</string>
+    <string name="AppNameBeta">FlyGram</string>
     <string name="LanguageName">English</string>
     <string name="English">English</string>
     <string name="LanguageNameInEnglish">English</string>
@@ -2604,7 +2605,7 @@
     <string name="ChangePhoneHelp">We will send an SMS with a confirmation code to your new number.</string>
     <string name="ChangePhoneNumberOccupied">The number %1$s is already connected to a Telegram account. Please delete that account before migrating to the new number.</string>
     <string name="RiseGramPhoneChangeHelp">Enter a number linked to your account in @risegrambot. The bot will send you a confirmation code.</string>
-    <string name="RiseGramVirtualNumberSeparateAccount">Choose a number linked to the same bot chat. If that number already has a RiseGram account, use Add Account to sign in.</string>
+    <string name="RiseGramVirtualNumberSeparateAccount">Choose a number linked to the same bot chat. If that number already has a FlyGram account, use Add Account to sign in.</string>
     <string name="NotificationsOther">Other</string>
     <string name="VibrationDisabled">Disabled</string>
     <string name="PopupEnabled">Enabled</string>
@@ -11685,5 +11686,5 @@
     <string name="RiseGramGiftBatchComplete">Gifts confirmed: %1$d of %2$d.</string>
     <string name="RiseGramGiftBatchPartial">Gifts confirmed: %1$d of %2$d. Check the chat before trying again.</string>
     <string name="RiseGramGiftBatchBalance">Gifts confirmed: %1$d of %2$d. Not enough RiseStars for this batch.</string>
-    <string name="RiseGramExchange">RiseGram exchange</string>
+    <string name="RiseGramExchange">FlyGram exchange</string>
 </resources>

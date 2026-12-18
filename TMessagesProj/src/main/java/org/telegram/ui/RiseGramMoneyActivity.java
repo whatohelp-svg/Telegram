@@ -26,7 +26,7 @@ public class RiseGramMoneyActivity extends BaseFragment {
 
     @Override public View createView(Context context) {
         actionBar.setBackButtonDrawable(new BackDrawable(false));
-        actionBar.setTitle("Блокчейн RiseGram");
+        actionBar.setTitle("Блокчейн FlyGram");
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override public void onItemClick(int id) { if (id == -1) finishFragment(); }
         });
@@ -39,7 +39,7 @@ public class RiseGramMoneyActivity extends BaseFragment {
         scroll.addView(column);
         anchors = context.getSharedPreferences("risegram_chain_" + getUserConfig().getClientUserId(), Context.MODE_PRIVATE);
         row(column, "Внутренний реестр GRAM", null).setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        row(column, "Каждая операция связана с предыдущей через SHA-256. Нажмите на блок, чтобы увидеть оба хеша. Это история вашего счёта в RiseGram. Сеть TON не используется.", null);
+        row(column, "Каждая операция связана с предыдущей через SHA-256. Нажмите на блок, чтобы увидеть оба хеша. Это история вашего счёта в FlyGram. Сеть TON не используется.", null);
         history = new LinearLayout(context);
         history.setOrientation(LinearLayout.VERTICAL);
         column.addView(history);

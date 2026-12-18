@@ -798,6 +798,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         items.add(SettingCell.Factory.of(10, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_language, getString(R.string.SettingsLanguage), LocaleController.getCurrentLanguageName()));
 
         items.add(UItem.asShadow(null));
+        items.add(SettingCell.Factory.of(51, 0xFF52D6FC, 0xFF297AF5, R.drawable.fly_snow, getString(R.string.FlyNewYear)));
         items.add(SettingCell.Factory.of(25, 0, 0, Theme.isCurrentThemeDark() ? R.drawable.settings_wallet_dark : R.drawable.settings_wallet,
             getString(R.string.WalletAttachMoney)));
         items.add(UItem.asShadow(null));
@@ -931,6 +932,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 break;
             case 12:
                 presentSettingFragment(new StarsIntroActivity());
+                break;
+            case 51:
+                presentSettingFragment(new FlyWinterActivity());
                 break;
             case 25:
                 presentSettingFragment(new WalletActivity());

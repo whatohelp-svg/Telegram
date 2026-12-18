@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="AppName">RiseGram</string>
-    <string name="AppNameBeta">RiseGram Beta</string>
+    <string name="FlyNewYear">Новый год</string>
+    <string name="AppName">FlyGram</string>
+    <string name="AppNameBeta">FlyGram</string>
     <string name="LanguageName">Русский</string>
     <string name="English">Английский</string>
     <string name="LanguageNameInEnglish">Russian</string>
@@ -10,7 +11,7 @@
     <!--signin view-->
     <string name="YourPhone">Ваш телефон</string>
     <string name="RiseGramPhoneChangeHelp">Введите номер, привязанный в @risegrambot. Бот отправит код подтверждения.</string>
-    <string name="RiseGramVirtualNumberSeparateAccount">Выберите номер, привязанный в том же чате с ботом. Если у номера уже есть аккаунт RiseGram, войдите в него через «Добавить аккаунт».</string>
+    <string name="RiseGramVirtualNumberSeparateAccount">Выберите номер, привязанный в том же чате с ботом. Если у номера уже есть аккаунт FlyGram, войдите в него через «Добавить аккаунт».</string>
     <string name="StartText">Проверьте код страны и введите свой номер телефона.</string>
     <string name="Country">Страна</string>
     <string name="YourNumber">Номер телефона</string>
@@ -271,5 +272,5 @@
     <string name="RiseGramGiftBatchComplete">Подтверждено подарков: %1$d из %2$d.</string>
     <string name="RiseGramGiftBatchPartial">Подтверждено подарков: %1$d из %2$d. Проверьте чат перед повторной отправкой.</string>
     <string name="RiseGramGiftBatchBalance">Подтверждено подарков: %1$d из %2$d. Не хватает RiseStars для всей серии.</string>
-    <string name="RiseGramExchange">Обмен RiseGram</string>
+    <string name="RiseGramExchange">Обмен FlyGram</string>
 </resources>

@@ -712,7 +712,7 @@ public class WalletCardComponent extends FrameLayout implements NotificationCent
             setCardNumber(formatAddress(profileCard.address.toUpperCase(Locale.ROOT)));
         }
         setCardBalance(account, profileCard.balance);
-        usdBalanceView.setText("RiseGram", false);
+        usdBalanceView.setText("FlyGram", false);
     }
 
     private void setWalletBalance(GramWallet wallet, long nanotons) {

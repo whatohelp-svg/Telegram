@@ -1,0 +1,95 @@
+package org.telegram.ui;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.view.View;
+import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.ActionBar.BackDrawable;
+import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Cells.TextCheckCell;
+import org.telegram.ui.Components.SeekBarView;
+import static org.telegram.messenger.AndroidUtilities.dp;
+
+public final class FlyWinterActivity extends BaseFragment {
+    private SharedPreferences prefs;
+    private LinearLayout column;
+    private boolean ru;
+
+    @Override public View createView(Context context) {
+        prefs = context.getSharedPreferences(FlySnow.PREFS, Context.MODE_PRIVATE);
+        ru = org.telegram.messenger.LocaleController.getInstance().getCurrentLocale().getLanguage().equals("ru");
+        actionBar.setTitle(ru ? "Новый год" : "New Year");
+        actionBar.setBackButtonDrawable(new BackDrawable(false));
+        actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
+            @Override public void onItemClick(int id) { if (id == -1) finishFragment(); }
+        });
+        ScrollView scroll = new ScrollView(context);
+        scroll.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
+        column = new LinearLayout(context);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.setPadding(dp(14), dp(18), dp(14), dp(32));
+        scroll.addView(column);
+        group();
+        toggle("enabled", ru ? "Снег в приложении" : "Snow in FlyGram", false);
+        slider("density", ru ? "Количество снежинок" : "Snowfall", 45);
+        slider("speed", ru ? "Скорость падения" : "Fall speed", 35);
+        group();
+        toggle("wind", ru ? "Ветер" : "Wind", true);
+        slider("drift", ru ? "Направление и сила" : "Direction and strength", 65);
+        TextView note = new TextView(context);
+        note.setText(ru ? "Снег виден только вам. Настройки сохраняются на этом устройстве." : "Only you see the snow. Settings are saved on this device.");
+        note.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
+        note.setPadding(dp(15), dp(12), dp(15), dp(12));
+        column.addView(note);
+        return fragmentView = scroll;
+    }
+    private LinearLayout section;
+    private void group() {
+        section = new LinearLayout(column.getContext());
+        section.setOrientation(LinearLayout.VERTICAL);
+        section.setBackground(Theme.createRoundRectDrawable(dp(18), getThemedColor(Theme.key_windowBackgroundWhite)));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(10);
+        column.addView(section, lp);
+    }
+    private void toggle(String key, String label, boolean def) {
+        TextCheckCell cell = new TextCheckCell(column.getContext(), getResourceProvider());
+        cell.setTextAndCheck(label, prefs.getBoolean(key, def), true);
+        cell.setOnClickListener(v -> {
+            boolean value = !prefs.getBoolean(key, def);
+            cell.setChecked(value);
+            prefs.edit().putBoolean(key, value).apply();
+        });
+        section.addView(cell, -1, -2);
+    }
+    private void slider(String key, String label, int def) {
+        TextView value = new TextView(column.getContext());
+        value.setPadding(dp(21), dp(14), dp(18), 0);
+        value.setTextSize(15);
+        value.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+        section.addView(value);
+        SeekBarView bar = new SeekBarView(column.getContext(), getResourceProvider());
+        bar.setReportChanges(true);
+        int initial = prefs.getInt(key, def);
+        value.setText(label + "   " + format(key, initial));
+        bar.setProgress(initial / 100f);
+        bar.setDelegate(new SeekBarView.SeekBarViewDelegate() {
+            @Override public void onSeekBarDrag(boolean stop, float progress) {
+                int n = Math.max(0, Math.min(100, Math.round(progress * 100)));
+                value.setText(label + "   " + format(key, n));
+                if (prefs.getInt(key, def) != n) prefs.edit().putInt(key, n).apply();
+            }
+            @Override public CharSequence getContentDescription() { return value.getText(); }
+        });
+        section.addView(bar, -1, dp(48));
+    }
+    private String format(String key, int n) {
+        if (!key.equals("drift")) return n + "%";
+        if (n == 50) return ru ? "Штиль" : "Calm";
+        return (n < 50 ? "← " : "→ ") + Math.abs(n - 50) * 2 + "%";
+    }
+}

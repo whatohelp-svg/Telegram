@@ -308,10 +308,10 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             if (getMessagesController().config.riseGramTransfers.get()) {
                 options.add(R.drawable.ic_gram, "Перевести GRAM", () -> Browser.openUrl(context, BuildVars.RISEGRAM_API_URL + "/web/?wallet=1"));
             }
-            options.add(R.drawable.ic_gram, "Блокчейн RiseGram", () -> presentFragment(new org.telegram.ui.RiseGramMoneyActivity()));
+            options.add(R.drawable.ic_gram, "Блокчейн FlyGram", () -> presentFragment(new org.telegram.ui.RiseGramMoneyActivity()));
             options.add(R.drawable.msg_sticker, "Карточка в профиле", () -> showDialog(new AlertDialog.Builder(context, getResourceProvider())
                     .setTitle("Карточка в профиле")
-                    .setMessage("Перетащите коллекционный подарок на карту. С первой наклейкой карта и баланс GRAM станут видны в профиле. Чтобы скрыть карту, уберите все наклейки. Доступны только открытые подарки RiseGram.")
+                    .setMessage("Перетащите коллекционный подарок на карту. С первой наклейкой карта и баланс GRAM станут видны в профиле. Чтобы скрыть карту, уберите все наклейки. Доступны только открытые подарки FlyGram.")
                     .setPositiveButton("Понятно", null).create()));
             options.add(R.drawable.wallet_help, "Обновить баланс", () -> GramWallet.getInstance(currentAccount).invalidateState());
             options.show();
@@ -372,7 +372,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         ThemeBind.textColor(tosText, Theme.key_windowBackgroundWhiteGrayText2, resourceProvider);
         tosText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         tosText.setGravity(Gravity.CENTER);
-        tosText.setText("GRAM действует только внутри RiseGram");
+        tosText.setText("GRAM действует только внутри FlyGram");
         tosText.setVisibility(View.INVISIBLE);
         if (content instanceof FrameLayout) {
             ((FrameLayout) content).addView(tosText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 12, 0, 12, 24));
@@ -522,7 +522,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             GramWallet wallet = GramWallet.getInstance(currentAccount);
             if (!wallet.ledgerReady()) { wallet.invalidateState(); return; }
             String address = wallet.getAddress();
-            showDialog(new org.telegram.ui.Components.QRCodeBottomSheet(context, "Только для RiseGram", address, address, true, getResourceProvider()));
+            showDialog(new org.telegram.ui.Components.QRCodeBottomSheet(context, "Только для FlyGram", address, address, true, getResourceProvider()));
         });
         listView.addEdgeEffectListener(cardOverscrollListener);
         cardShadowView = new View(context) {
@@ -3381,7 +3381,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         sb.setSpan(balanceGramLabelSpan, from, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         balanceView.setText(sb);
 
-        usdBalanceView.setText("RiseGram");
+        usdBalanceView.setText("FlyGram");
         updateBalanceTransitionColors(balanceTransitionProgress);
     }
 
@@ -3469,7 +3469,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         items.add(UItem.asCustomShadow(buttonsContainer));
         showingLearnCells = shouldShowLearnCells();
         if (showingLearnCells) {
-            items.add(LearnCell.Factory.of(R.drawable.wallet_learn_instant, "Внутренний баланс", "Обменивайте GRAM и RiseStars в RiseGram. Переводы из сети TON не поддерживаются."));
+            items.add(LearnCell.Factory.of(R.drawable.wallet_learn_instant, "Внутренний баланс", "Обменивайте GRAM и RiseStars в FlyGram. Переводы из сети TON не поддерживаются."));
             items.add(LearnCell.Factory.of(R.drawable.wallet_learn_verified, "Подарки на карточке", "Откройте коллекционный подарок в профиле, чтобы он появился в Money. Перетащите его на карту."));
             items.add(UItem.asCustomShadow(tosSpacer));
         } else if (historyLayout != null) {
