@@ -484,13 +484,16 @@ public class GramWallet implements GramWalletStreaming.IGramWalletStreamingSubsc
         return false;
     }
 
+    boolean stateFailed;
     private int requestingStateId = -1;
 
     private void requestState() {
         log("requesting state");
         requestingStateId = getConnectionsManager().sendRequestTyped(new TL_wallet.getState(), AndroidUtilities::runOnUIThread, (state, err) -> {
             requestingStateId = -1;
-            if (state == null) {
+            stateFailed = !(state instanceof TL_wallet.TL_walletState);
+            if (stateFailed) {
+                notifyUpdate();
                 err("requesting gasless info: " + (err != null ? err.text : "NULL_ERROR"));
                 return;
             }

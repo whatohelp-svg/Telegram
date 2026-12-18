@@ -269,7 +269,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
 
     @Override
     protected CharSequence getTitle() {
-        return LocaleController.getString(R.string.WalletTitle);
+        return "Money";
     }
 
     @Override
@@ -303,125 +303,15 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         actionBar.setClipToPadding(false);
 
         final ActionBarMenu menu = actionBar.createMenu();
-        scanItem = menu.addItem(2, R.drawable.scan_qr);
-        scanItem.setOnClickListener(v -> {
-            openWalletQrScanner();
-        });
         menu.addItem(1, R.drawable.ic_ab_other).setOnClickListener(v -> {
-            final GramWallet wallet = GramWallet.getInstance(currentAccount);
-            final ItemOptions o = ItemOptions.makeOptions(WalletActivity.this, v, true);
-            o.translate(0, -dp(48));
-            o.setDimAlpha(0);
-            o.setGravity(Gravity.RIGHT);
-
-            final ItemOptions oc = o.makeSwipeback();
-
-            oc.add(R.drawable.ic_ab_back, LocaleController.getString(R.string.WalletBack), o::closeSwipeback);
-            oc.addGap();
-
-            final ScrollView scrollView = new ScrollView(context);
-            final LinearLayout currenciesLayout = new LinearLayout(context);
-            currenciesLayout.setOrientation(LinearLayout.VERTICAL);
-            scrollView.addView(currenciesLayout);
-            final Runnable layoutCurrencies = () -> {
-                currenciesLayout.removeAllViews();
-                final String currency = wallet.currencies.getCurrency();
-                final TL_wallet.currencyRates rates = wallet.currencies.getCurrencies();
-                if (rates == null) {
-                    for (int i = 0; i < 3; ++i) {
-                        final FlickerLoadingView flickerView = new FlickerLoadingView(getContext(), getResourceProvider());
-                        flickerView.setIsSingleCell(true);
-                        flickerView.setViewType(FlickerLoadingView.STAR_TIER);
-                        currenciesLayout.addView(flickerView, LayoutHelper.createLinear(200, LayoutHelper.WRAP_CONTENT));
-                    }
-                    return;
-                }
-
-                final Utilities.Callback<TL_wallet.currencyRate> addCurrency = rate -> {
-                    if (rate == null) return;
-                    final ActionBarMenuSubItem button = new ActionBarMenuSubItem(getContext(), 2, false, false, resourceProvider);
-                    button.setPadding(dp(18), 0, dp(18), 0);
-                    button.setText(rate.currency);
-                    button.setSubtext(!TextUtils.isEmpty(rate.translatedTitle) ? rate.translatedTitle : rate.title);
-                    final boolean checked = TextUtils.equals(currency, rate.currency);
-                    button.subtextView.setPadding(0, 0, dp(checked ? 42 : 0), 0);
-                    button.setChecked(checked);
-                    button.setOnClickListener(b -> {
-                        wallet.currencies.setCurrency(rate.currency);
-                        o.dismiss();
-                    });
-                    currenciesLayout.addView(button, LayoutHelper.createLinear(200, LayoutHelper.WRAP_CONTENT));
-                };
-
-                final ArrayList<TL_wallet.currencyRate> hintCurrencies = wallet.currencies.getHintCurrencies();
-                final HashSet<String> hintedCurrencyCodes = new HashSet<>();
-                for (int i = 0; i < hintCurrencies.size(); ++i) {
-                    final TL_wallet.currencyRate rate = hintCurrencies.get(i);
-                    if (rate != null && hintedCurrencyCodes.add(rate.currency)) {
-                        addCurrency.run(rate);
-                    }
-                }
-
-                if (!hintedCurrencyCodes.isEmpty() && !rates.rates.isEmpty()) {
-                    currenciesLayout.addView(
-                            new ActionBarPopupWindow.GapView(getContext(), resourceProvider),
-                            LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8)
-                    );
-                }
-
-                for (int i = 0; i < rates.rates.size(); ++i) {
-                    final TL_wallet.currencyRate rate = rates.rates.get(i);
-                    if (rate != null && !hintedCurrencyCodes.contains(rate.currency)) {
-                        addCurrency.run(rate);
-                    }
-                }
-            };
-            oc.addView(scrollView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 350));
-
-            final ActionBarMenuSubItem currencyItem = o.add(R.drawable.wallet_globe, LocaleController.getString(R.string.WalletCurrency), () -> {
-                layoutCurrencies.run();
-                o.openSwipeback(oc);
-            }).getLast();
-            CharSequence currencyTitle = wallet.currencies.getCurrencyTitle();
-            if (TextUtils.isEmpty(currencyTitle)) {
-                currencyItem.setSubtext("USD");
-                SpannableStringBuilder ssb = new SpannableStringBuilder(getString(R.string.Loading));
-                ssb.setSpan(new LoadingSpan(currencyItem.subtextView, dp(75)), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                currencyTitle = ssb;
-            }
-            currencyItem.setSubtext(currencyTitle);
-            final boolean[] loaded = new boolean[] { wallet.currencies.getCurrencies() != null };
-            final Runnable currenciesLoaded = () -> {
-                final TL_wallet.currencyRates rates = wallet.currencies.getCurrencies();
-                if (rates == null || loaded[0]) return;
-                currencyItem.setSubtext(wallet.currencies.getCurrencyTitle());
-                layoutCurrencies.run();
-                loaded[0] = true;
-            };
-            updateRunnables.add(currenciesLoaded);
-            layoutCurrencies.run();
-            o.add(R.drawable.wallet_lock, getString(R.string.Passcode), () -> {
-                o.dismiss();
-                presentFragment(PasscodeActivity.determineOpenFragment());
-            })
-            .add(R.drawable.wallet_key, LocaleController.getString(R.string.WalletKeysAndBackup), () -> {
-                o.dismiss();
-                presentFragment(new WalletKeysBackupFragment());
-            })
-            .addIf(!wallet.tonConnect.sessions.isEmpty(), R.drawable.wallet_apps, LocaleController.getString(R.string.WalletConnectedApps), () -> {
-                o.dismiss();
-                presentFragment(new WalletTonConnectSessionsFragment());
-            })
-            .addGap()
-            .add(R.drawable.wallet_help, LocaleController.getString(R.string.WalletWhatIsWallet), () -> {
-                o.dismiss();
-                openWalletHowItWorksAlert(getContext(), getResourceProvider());
-            });
-
-            o.setOnDismiss(() -> {
-                updateRunnables.remove(currenciesLoaded);
-            });
-            o.show();
+            ItemOptions options = ItemOptions.makeOptions(WalletActivity.this, v, true);
+            options.add(R.drawable.ic_gram, "Блокчейн RiseGram", () -> presentFragment(new org.telegram.ui.RiseGramMoneyActivity()));
+            options.add(R.drawable.msg_sticker, "Карточка в профиле", () -> showDialog(new AlertDialog.Builder(context, getResourceProvider())
+                    .setTitle("Карточка в профиле")
+                    .setMessage("Перетащите коллекционный подарок на карту. С первой наклейкой карта и баланс GRAM станут видны в профиле. Чтобы скрыть карту, уберите все наклейки. Доступны только открытые подарки RiseGram.")
+                    .setPositiveButton("Понятно", null).create()));
+            options.add(R.drawable.wallet_help, "Обновить баланс", () -> GramWallet.getInstance(currentAccount).invalidateState());
+            options.show();
         });
 
         walletTopPanelContainer = new FrameLayout(context) {
@@ -479,9 +369,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         ThemeBind.textColor(tosText, Theme.key_windowBackgroundWhiteGrayText2, resourceProvider);
         tosText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         tosText.setGravity(Gravity.CENTER);
-        tosText.setText(themedSingleLink(LocaleController.getString(R.string.WalletTermsOfService), Theme.key_chat_messageLinkIn, resourceProvider, () -> {
-            Browser.openUrlInSystemBrowser(context, getString(R.string.TermsOfServiceUrl));
-        }));
+        tosText.setText("GRAM действует только внутри RiseGram");
         tosText.setVisibility(View.INVISIBLE);
         if (content instanceof FrameLayout) {
             ((FrameLayout) content).addView(tosText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 12, 0, 12, 24));
@@ -627,7 +515,12 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             }
         };
         card.setDiamondOnCard(true);
-        card.setCardOnClickListener(v -> openWalletQRAlert(getContext(), currentAccount, getResourceProvider()));
+        card.setCardOnClickListener(v -> {
+            GramWallet wallet = GramWallet.getInstance(currentAccount);
+            if (!wallet.isReady()) { wallet.invalidateState(); return; }
+            String address = wallet.getAddress();
+            showDialog(new org.telegram.ui.Components.QRCodeBottomSheet(context, "Только для RiseGram", address, address, true, getResourceProvider()));
+        });
         listView.addEdgeEffectListener(cardOverscrollListener);
         cardShadowView = new View(context) {
             @Override
@@ -699,31 +592,12 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         buttonsContainer.setPadding(dp(16), 0, dp(16), dp(12));
 
         addFundsButton = new ButtonWithCounterView(context, resourceProvider).setRound();
-        addFundsButton.setText(LocaleController.getString(R.string.WalletAddFunds));
+        addFundsButton.setText("Обмен");
         buttonsContainer.addView(addFundsButton, LayoutHelper.createLinear(0, 48, 1.0f, 0, 0, 4, 0));
-        addFundsButton.setOnClickListener(v -> {
-            openWalletQRAlert(getContext(), currentAccount, getResourceProvider());
-        });
-
+        addFundsButton.setOnClickListener(v -> presentFragment(new org.telegram.ui.RiseGramEarningsActivity()));
         sendButton = new ButtonWithCounterView(context, resourceProvider).setRound();
-        sendButton.setText(LocaleController.getString(R.string.WalletSend));
-        sendButton.setEnabled(GramWallet.getInstance(currentAccount).canSend());
-        sendButton.setOnClickListener(v -> {
-            final GramWallet wallet = GramWallet.getInstance(currentAccount);
-            if (sendButton.isLoading()) return;
-            sendButton.setLoading(true);
-            wallet.makeSureSecretPhraseBackedUpLocally(false, false, error -> {
-                sendButton.setLoading(false);
-                if ("NO_LOCAL_BACKUP".equalsIgnoreCase(error)) {
-                    presentFragment(new WalletImportFragment().setMatchPublicKey(wallet.getPublicKey()));
-                    return;
-                } else if (error != null) {
-                    BulletinFactory.of(WalletActivity.this).showForError(error);
-                    return;
-                }
-                presentFragment(new WalletSendSelectSender());
-            });
-        });
+        sendButton.setText("Fragment");
+        sendButton.setOnClickListener(v -> Browser.openUrl(context, BuildVars.RISEGRAM_API_URL + "/market/"));
         buttonsContainer.addView(sendButton, LayoutHelper.createLinear(0, 48, 1.0f, 4, 0, 0, 0));
         updateButtonColors(card.getStickerStyle());
 
@@ -3437,10 +3311,10 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
     private void update() {
         final GramWallet wallet = GramWallet.getInstance(currentAccount);
         updateWalletTopPanel();
-        sendButton.setEnabled(wallet.isReady() && wallet.canSend());
+
         if (!wallet.isReady()) {
-            balanceView.setText(loading(0));
-            usdBalanceView.setText(loading(1));
+            balanceView.setText(wallet.stateFailed ? "Нет связи" : loading(0));
+            usdBalanceView.setText(wallet.stateFailed ? "Нажмите для повтора" : loading(1));
             return;
         }
 
@@ -3504,13 +3378,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         sb.setSpan(balanceGramLabelSpan, from, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         balanceView.setText(sb);
 
-        final CharSequence currencyText = GramWallet.getInstance(currentAccount).formatCurrency(nanotons);
-        if (TextUtils.isEmpty(currencyText)) {
-            usdBalanceView.setText(loading(1));
-        } else {
-            usdBalanceView.setText(currencyText);
-        }
-
+        usdBalanceView.setText("RiseGram");
         updateBalanceTransitionColors(balanceTransitionProgress);
     }
 
@@ -3581,19 +3449,9 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         if (walletTopPanel == null) return;
         final GramWallet wallet = GramWallet.getInstance(currentAccount);
         final boolean animated = walletTopPanel.isAttachedToWindow() && walletTopPanel.isLaidOut();
-        walletTopPanel.setViewVisible(waltButton, wallet.hasWaltBalance(), animated);
-        final long previousWalletsBalance = wallet.getBalanceOfPreviousWallets();
-        final boolean showOldWallets = previousWalletsBalance > 500_000_000L;
-        if (showOldWallets) {
-            oldWalletsButtonText.setText(formatWalletNoticeBalance(previousWalletsBalance, R.string.WalletOldWalletsBalance));
-        }
-        walletTopPanel.setViewVisible(oldWalletsButton, showOldWallets, animated);
-        final long earningsBalance = StarsController.getTonInstance(currentAccount).getBalance().amount;
-        final boolean showEarnings = earningsBalance > 500_000_000L;
-        if (showEarnings) {
-            gramEarningsButtonText.setText(formatWalletNoticeBalance(earningsBalance, R.string.WalletGramEarningsBalance));
-        }
-        walletTopPanel.setViewVisible(gramEarningsButton, showEarnings, animated);
+        walletTopPanel.setViewVisible(waltButton, false, animated);
+        walletTopPanel.setViewVisible(oldWalletsButton, false, animated);
+        walletTopPanel.setViewVisible(gramEarningsButton, false, animated);
     }
 
     @Override
@@ -3608,9 +3466,8 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         items.add(UItem.asCustomShadow(buttonsContainer));
         showingLearnCells = shouldShowLearnCells();
         if (showingLearnCells) {
-            items.add(LearnCell.Factory.of(R.drawable.wallet_learn_instant, LocaleController.getString(R.string.WalletSendInstantly), LocaleController.getString(R.string.WalletSendInstantlyInfo)));
-            items.add(LearnCell.Factory.of(R.drawable.wallet_learn_fees, LocaleController.getString(R.string.WalletNoFees), LocaleController.getString(R.string.WalletNoFeesInfo)));
-            items.add(LearnCell.Factory.of(R.drawable.wallet_learn_verified, LocaleController.getString(R.string.WalletBlockchainVerified), LocaleController.getString(R.string.WalletBlockchainVerifiedInfo)));
+            items.add(LearnCell.Factory.of(R.drawable.wallet_learn_instant, "Внутренний баланс", "Обменивайте GRAM и RiseStars в RiseGram. Переводы из сети TON не поддерживаются."));
+            items.add(LearnCell.Factory.of(R.drawable.wallet_learn_verified, "Подарки на карточке", "Откройте коллекционный подарок в профиле, чтобы он появился в Money. Перетащите его на карту."));
             items.add(UItem.asCustomShadow(tosSpacer));
         } else if (historyLayout != null) {
             if (loadedPassword && !hasPassword && wallet.getBalance() > 500_000_000) {
@@ -3719,7 +3576,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         nftsList = wallet.getCollectibles();
         nftsList.subscribe(onNftsChanged);
         if (cancelListen != null) cancelListen.run();
-        cancelListen = wallet.listen();
+        cancelListen = null;
         requestPassword();
         return super.onFragmentCreate();
     }

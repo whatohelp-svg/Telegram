@@ -63,7 +63,7 @@ public class RiseGramEarningsActivity extends BaseFragment {
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override public void onItemClick(int id) { if (id == -1) finishFragment(); }
         });
-        sessionToken = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(TOKEN_KEY, null);
+        sessionToken = context.getSharedPreferences(PREFS + "_" + getUserConfig().getClientUserId(), Context.MODE_PRIVATE).getString(TOKEN_KEY, null);
 
         ScrollView scroll = new ScrollView(context);
         scroll.setBackgroundColor(0xFF101820);
@@ -289,7 +289,7 @@ public class RiseGramEarningsActivity extends BaseFragment {
         }, response -> {
             sessionToken = response.optString("token", "");
             if (sessionToken.isEmpty()) { setStatus("Сервер не выдал сессию"); return; }
-            getParentActivity().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(TOKEN_KEY, sessionToken).apply();
+            getParentActivity().getSharedPreferences(PREFS + "_" + getUserConfig().getClientUserId(), Context.MODE_PRIVATE).edit().putString(TOKEN_KEY, sessionToken).apply();
             loginPanel.setVisibility(View.GONE);
             connectButton.setText("Другой аккаунт");
             setStatus("Аккаунт RiseGram подключён. Загружаем баланс…");
@@ -299,7 +299,7 @@ public class RiseGramEarningsActivity extends BaseFragment {
 
     private void clearSession() {
         sessionToken = null;
-        if (getParentActivity() != null) getParentActivity().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(TOKEN_KEY).apply();
+        if (getParentActivity() != null) getParentActivity().getSharedPreferences(PREFS + "_" + getUserConfig().getClientUserId(), Context.MODE_PRIVATE).edit().remove(TOKEN_KEY).apply();
         if (loginPanel != null) loginPanel.setVisibility(View.VISIBLE);
         if (connectButton != null) connectButton.setText("Подтвердить доступ");
         setStatus("Сессия RiseGram истекла. Подключи аккаунт заново");

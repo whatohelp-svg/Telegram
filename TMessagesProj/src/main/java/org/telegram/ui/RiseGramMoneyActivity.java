@@ -1,7 +1,6 @@
 package org.telegram.ui;
 
 import android.content.Context;
-import android.graphics.Color;
 import android.graphics.Typeface;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -9,30 +8,25 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.LocaleController;
-import org.telegram.messenger.UserObject;
-import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.tl.TL_wallet;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BackDrawable;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.Components.QRCodeBottomSheet;
-import org.telegram.ui.Wallet.WalletCardComponent;
 
 import java.math.BigDecimal;
 
 public class RiseGramMoneyActivity extends BaseFragment {
-    private WalletCardComponent card;
     private LinearLayout history;
-    private String address, nextOffset;
+    private String nextOffset, expected, checkpoint;
     private int generation;
     private boolean loadingHistory;
+    private android.content.SharedPreferences anchors;
 
     @Override public View createView(Context context) {
         actionBar.setBackButtonDrawable(new BackDrawable(false));
-        actionBar.setTitle("Money");
+        actionBar.setTitle("Блокчейн RiseGram");
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override public void onItemClick(int id) { if (id == -1) finishFragment(); }
         });
@@ -43,20 +37,9 @@ public class RiseGramMoneyActivity extends BaseFragment {
         int pad = AndroidUtilities.dp(16);
         column.setPadding(pad, pad, pad, pad);
         scroll.addView(column);
-        card = new WalletCardComponent(context, true);
-        card.setDiamondOnCard(true);
-        card.setCardHolder(UserObject.getUserName(getUserConfig().getCurrentUser()));
-        card.getBalanceView().setText("— GRAM", false);
-        card.getUsdBalanceView().setText("RiseGram", false);
-        card.setCardOnClickListener(v -> {
-            if (address != null) showDialog(new QRCodeBottomSheet(context, "Адрес кошелька", address, address, true, getResourceProvider()));
-        });
-        column.addView(card, -1, AndroidUtilities.dp(236));
-        row(column, "Перевести GRAM", () -> Browser.openUrl(context, BuildVars.RISEGRAM_API_URL + "/web/?wallet=1"));
-        row(column, "Обмен GRAM и RiseStars", () -> presentFragment(new RiseGramEarningsActivity()));
-        row(column, "Fragment · Маркет RiseGram", () -> Browser.openUrl(context, BuildVars.RISEGRAM_API_URL + "/market/"));
-        TextView heading = row(column, "Реестр операций", null);
-        heading.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        anchors = context.getSharedPreferences("risegram_chain_" + getUserConfig().getClientUserId(), Context.MODE_PRIVATE);
+        row(column, "Внутренний реестр GRAM", null).setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        row(column, "Каждая операция связана с предыдущей через SHA-256. Нажмите на блок, чтобы увидеть оба хеша. Это история вашего счёта в RiseGram. Сеть TON не используется.", null);
         history = new LinearLayout(context);
         history.setOrientation(LinearLayout.VERTICAL);
         column.addView(history);
@@ -84,29 +67,26 @@ public class RiseGramMoneyActivity extends BaseFragment {
 
     @Override public void onResume() {
         super.onResume();
-        if (card == null) return;
-        int request = ++generation;
-        int id = getConnectionsManager().sendRequestTyped(new TL_wallet.getState(), AndroidUtilities::runOnUIThread, (state, error) -> {
-            if (request != generation) return;
-            if (state instanceof TL_wallet.TL_walletState) {
-                TL_wallet.TL_walletState wallet = (TL_wallet.TL_walletState) state;
-                address = wallet.address;
-                card.getBalanceView().setText(grams(wallet.balance), true);
-                card.getUsdBalanceView().setText("RiseGram", false);
-            } else {
-                address = null;
-                card.getBalanceView().setText("— GRAM", false);
-                card.getUsdBalanceView().setText("Кошелёк недоступен", false);
-            }
-        });
-        getConnectionsManager().bindRequestToGuid(id, classGuid);
+        if (history == null) return;
+        generation++;
         history.removeAllViews();
         loadingHistory = false;
-        nextOffset = "";
+        nextOffset = "rg1:0";
+        expected = null;
+        checkpoint = anchors.getString("hash", null);
         loadHistory();
     }
 
-    private void loadHistory() {
+    private String digest(TL_wallet.walletTransaction tx) throws Exception {
+        String input = "RG1|" + getUserConfig().getClientUserId() + "|" + tx.id + "|" + tx.date + "|" + tx.amount + "|" + tx.comment;
+        byte[] hash = java.security.MessageDigest.getInstance("SHA-256").digest(input.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        StringBuilder hex = new StringBuilder();
+        for (byte b : hash) hex.append(Integer.toHexString((b & 255) | 256).substring(1));
+        return hex.toString();
+    }
+
+    private String head;
+    private void loadHistory()    private void loadHistory() {
         if (loadingHistory || nextOffset == null) return;
         loadingHistory = true;
         int request = generation;
@@ -123,13 +103,44 @@ public class RiseGramMoneyActivity extends BaseFragment {
                 pageButton("Не удалось загрузить · Повторить");
                 return;
             }
+            String prior = expected;
+            boolean matched = false;
+            try {
+                for (TL_wallet.walletTransaction tx : result.transactions) {
+                    if (tx.comment == null || !digest(tx).equals(tx.tx_hash) || prior != null && !prior.equals(tx.tx_hash)) {
+                        throw new IllegalArgumentException();
+                    }
+                    if (tx.tx_hash.equals(checkpoint)) matched = true;
+                    prior = tx.comment;
+                }
+                if (result.transactions.isEmpty() && (expected != null || checkpoint != null)) throw new IllegalArgumentException();
+                if (android.text.TextUtils.isEmpty(result.next_offset) && prior != null && !"0".equals(prior)) throw new IllegalArgumentException();
+            } catch (Exception invalid) {
+                row(history, "Связь блоков не подтверждена. Сохранённый хеш не изменён.", null);
+                return;
+            }
+            if (result.transactions.isEmpty()) { row(history, "Операций пока нет", null); return; }
+            if (expected == null) head = result.transactions.get(0).tx_hash;
+            expected = prior;
+            nextOffset = result.next_offset;
+            if (matched || checkpoint == null && "0".equals(expected)) {
+                anchors.edit().putString("hash", head).apply();
+                checkpoint = null;
+                row(history, "Цепочка проверена на устройстве", null);
+            } else if ("0".equals(expected) && checkpoint != null) {
+                row(history, "История отличается от сохранённой на устройстве", null);
+            }
             for (TL_wallet.walletTransaction tx : result.transactions) {
                 String amount = (tx.amount > 0 ? "+" : "") + grams(tx.amount);
-                row(history, amount + (tx.failed ? " · Отклонено" : "") + "\n" + LocaleController.formatDateTime(tx.date, true) + "\n" + tx.id, null);
+                String title = amount + "  ·  №" + tx.id + "\n" + LocaleController.formatDateTime(tx.date, true);
+                TextView block = row(history, title + "\n" + tx.tx_hash.substring(0, 16) + "…", null);
+                block.setOnClickListener(v -> {
+                    boolean expanded = !v.isSelected();
+                    v.setSelected(expanded);
+                    block.setText(title + (expanded ? "\nSHA-256\n" + tx.tx_hash + "\nПредыдущий блок\n" + tx.comment : "\n" + tx.tx_hash.substring(0, 16) + "…"));
+                });
             }
-            if (query.offset.isEmpty() && result.transactions.isEmpty()) row(history, "Операций пока нет", null);
-            nextOffset = result.next_offset;
-            if (nextOffset != null && !nextOffset.isEmpty() && !nextOffset.equals(query.offset)) pageButton("Показать ещё");
+            if (!android.text.TextUtils.isEmpty(nextOffset) && !nextOffset.equals(query.offset)) pageButton("Проверить предыдущие блоки");
         });
         getConnectionsManager().bindRequestToGuid(id, classGuid);
     }

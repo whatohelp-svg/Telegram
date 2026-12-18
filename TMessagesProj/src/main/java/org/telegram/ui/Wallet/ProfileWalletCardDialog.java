@@ -99,7 +99,7 @@ public class ProfileWalletCardDialog extends Dialog {
         this.anchor = anchor;
         this.profileCard = profileCard;
         isSelf = user != null && user.id == UserConfig.getInstance(fragment.getCurrentAccount()).getClientUserId();
-        showSendMoney = user != null && !isSelf && MessagesController.getInstance(fragment.getCurrentAccount()).config.walletAvailable.get();
+        showSendMoney = false;
         showHowItWorks = user != null && !isSelf && !showSendMoney;
         anchor.getButtonBoundsOnScreen(source);
         AndroidUtilities.enableEdgeToEdge(getWindow());
@@ -214,7 +214,7 @@ public class ProfileWalletCardDialog extends Dialog {
         card.setProfileCard(fragment.getCurrentAccount(), user, profileCard);
         card.setCardOnClickListener(v -> {
             if (isSelf && !dismissing) {
-                WalletActivity.openWalletQRAlert(getContext(), fragment.getCurrentAccount(), fragment.getResourceProvider());
+                new org.telegram.ui.Components.QRCodeBottomSheet(getContext(), "Только для RiseGram", profileCard.address, profileCard.address, true, fragment.getResourceProvider()).show();
             }
         });
         card.setOnClickListener(v -> { });
@@ -236,7 +236,7 @@ public class ProfileWalletCardDialog extends Dialog {
         send.setUseWrapContent(true);
         send.setPadding(dp(16), 0, dp(16), 0);
         send.setRoundRadius(19);
-        final String buttonText = getString(isSelf ? R.string.WalletOpenMyMoney : showSendMoney ? R.string.WalletSendMoney : R.string.HowDoesItWork);
+        final String buttonText = "Открыть Money";
         if (!showSendMoney) {
             send.setText(buttonText, false);
         } else {
@@ -255,7 +255,7 @@ public class ProfileWalletCardDialog extends Dialog {
             if (isSelf) {
                 afterDismiss = () -> fragment.presentFragment(new WalletActivity());
             } else if (showHowItWorks) {
-                afterDismiss = () -> WalletActivity.openWalletHowItWorksAlert(fragment.getContext(), fragment.getResourceProvider());
+                afterDismiss = () -> fragment.presentFragment(new WalletActivity());
             } else {
                 if (!showSendMoney || TextUtils.isEmpty(profileCard.address)) return;
                 afterDismiss = () -> fragment.presentFragment(new WalletSendEnterAmount(fragment.getCurrentAccount(), profileCard.address));
@@ -274,14 +274,10 @@ public class ProfileWalletCardDialog extends Dialog {
         updateNoteColor();
         publicNote.setAlpha(0);
         if (isSelf) {
-            publicNote.setText(getString(R.string.WalletPublicBalanceNote));
+            publicNote.setText(profileCard.stickers.isEmpty() ? "Карточка видна только вам" : "Карточка и баланс видны в профиле");
         } else if (user != null) {
             final String name = UserObject.getFirstName(user);
-            final boolean empty = new BigDecimal(GramWallet.formatGramsBalance(profileCard.balance, false)).signum() == 0;
-            final String text = empty ?
-                    LocaleController.formatString(R.string.WalletProfileOwnsNoGrams, name) :
-                    LocaleController.formatString(R.string.WalletProfileOwnsGrams, name,
-                            GramWallet.formatGramsWithUnit(WalletCardComponent.formatBalance(profileCard.balance).toString()).toString().replace(' ', '\u00A0'));
+            final String text = name + " · " + WalletCardComponent.formatBalance(profileCard.balance) + " GRAM в RiseGram";
             publicNote.setText(HintView2.cutInFancyHalfText(text, publicNote.getPaint()));
         }
         publicNote.setVisibility(user != null ? View.VISIBLE : View.GONE);

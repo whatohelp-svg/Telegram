@@ -1307,6 +1307,7 @@ final class WalletGiftStickers extends View {
         AndroidUtilities.runOnUIThread(sendCard, 1500);
     }
 
+    private boolean confirming, approved;
     private void sendCard() {
         if (!dirty) return;
         if (syncRequestId != 0) return; // resent from the response
@@ -1328,6 +1329,25 @@ final class WalletGiftStickers extends View {
             req.stickers.add(input);
             if (s.key.equals(styleKey) && colorAllowed(s)) req.bg_nft_address = s.key;
         }
+        if (!approved && !req.stickers.isEmpty() && (serverCard == null || serverCard.stickers.isEmpty())) {
+            if (disposed || confirming) return;
+            confirming = true;
+            org.telegram.ui.ActionBar.AlertDialog dialog = new org.telegram.ui.ActionBar.AlertDialog.Builder(getContext(), fragment.getResourceProvider())
+                .setTitle("Показать карточку в профиле?")
+                .setMessage("Другие увидят наклейки и баланс GRAM. Уберите все наклейки, чтобы скрыть карточку.")
+                .setPositiveButton("Показать", (d, which) -> { approved = true; sendCard(); })
+                .setNegativeButton("Отмена", null).create();
+            dialog.setOnDismissListener(d -> {
+                confirming = false;
+                if (!approved && !disposed) {
+                    dirty = false;
+                    applyCard(serverCard == null ? new TL_wallet.card() : serverCard);
+                }
+            });
+            dialog.show();
+            return;
+        }
+        if (req.stickers.isEmpty()) approved = false;
         dirty = false;
         final int account = fragment.getCurrentAccount();
         final TL_wallet.card previous = serverCard;
