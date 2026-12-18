@@ -86,7 +86,7 @@ public class RiseGramMoneyActivity extends BaseFragment {
     }
 
     private String head;
-    private void loadHistory()    private void loadHistory() {
+    private void loadHistory() {
         if (loadingHistory || nextOffset == null) return;
         loadingHistory = true;
         int request = generation;
