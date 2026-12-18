@@ -274,10 +274,13 @@ public class ProfileWalletCardDialog extends Dialog {
         updateNoteColor();
         publicNote.setAlpha(0);
         if (isSelf) {
-            publicNote.setText(profileCard.stickers.isEmpty() ? "Карточка видна только вам" : "Карточка и баланс видны в профиле");
+            publicNote.setText(profileCard.stickers.isEmpty() ? "Карточка видна только вам"
+                    : profileCard.balance < 0 ? "Карточка видна в профиле, баланс скрыт"
+                    : "Карточка и баланс видны в профиле");
         } else if (user != null) {
             final String name = UserObject.getFirstName(user);
-            final String text = name + " · " + WalletCardComponent.formatBalance(profileCard.balance) + " GRAM в FlyGram";
+            final String text = profileCard.balance < 0 ? name + " · Баланс скрыт"
+                    : name + " · " + WalletCardComponent.formatBalance(profileCard.balance) + " GRAM в FlyGram";
             publicNote.setText(HintView2.cutInFancyHalfText(text, publicNote.getPaint()));
         }
         publicNote.setVisibility(user != null ? View.VISIBLE : View.GONE);

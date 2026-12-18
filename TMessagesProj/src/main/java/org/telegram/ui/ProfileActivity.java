@@ -272,6 +272,7 @@ import org.telegram.ui.Components.ProfileGooeyView;
 import org.telegram.ui.Components.ProfileMusicView;
 import org.telegram.ui.Components.ProfileBalanceView;
 import org.telegram.ui.Wallet.ProfileWalletCardDialog;
+import org.telegram.ui.Wallet.WalletActivity;
 import org.telegram.ui.Components.RLottieDrawable;
 import org.telegram.ui.Components.RLottieImageView;
 import org.telegram.ui.Components.RadialProgressView;
@@ -697,7 +698,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int premiumSectionsRow;
     private int botAppRow;
     private int unofficialSecurityRiskRow;
-    private int majorVerificationRow;
     private int unofficialSecurityRiskDividerRow;
 
     private int linkedCommunityRow;
@@ -3823,9 +3823,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 musicView.setGlassFactory(buttonsGlass.actionsFactory);
             }
             balanceView.setOnClickListener(v -> {
-                if (userInfo != null && userInfo.wallet_card != null && getParentActivity() != null) {
+                if (getParentActivity() == null) {
+                    return;
+                }
+                if (userInfo != null && userInfo.wallet_card != null) {
                     showDialog(new ProfileWalletCardDialog(this, balanceView,
                             getMessagesController().getUser(userId), userInfo.wallet_card));
+                } else if (userId != 0 && userId == getUserConfig().getClientUserId()) {
+                    presentFragment(new WalletActivity());
                 }
             });
             musicView.setColor(peerColor);
@@ -10762,7 +10767,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         botPermissionLocation = -1;
         botPermissionsDivider = -1;
         unofficialSecurityRiskRow = -1;
-        majorVerificationRow = -1;
         unofficialSecurityRiskDividerRow = -1;
         linkedCommunityRow = -1;
         linkedCommunityDividerRow = -1;
@@ -10818,8 +10822,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         channelBalanceRow = -1;
         balanceDividerRow = -1;
         hasMusic = false;
-        hasBalance = userId != 0 && userInfo != null && userInfo.wallet_card != null
-                && (imageUpdater == null || myProfile);
+        hasBalance = userId != 0 && (imageUpdater == null || myProfile)
+                && (userId == getUserConfig().getClientUserId()
+                    || userInfo != null && userInfo.wallet_card != null);
 
         unblockRow = -1;
         joinRow = -1;
@@ -10976,9 +10981,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
                 if (user != null && username != null) {
                     usernameRow = rowCount++;
-                }
-                if (user != null && user.verified && (userInfo == null || userInfo.bot_verification == null) && user.bot_verification_icon != MAJOR_VERIFICATION_ICON) {
-                    majorVerificationRow = rowCount++;
                 }
                 if (userInfo != null) {
                     if (userInfo.birthday != null) {
@@ -11155,13 +11157,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (rowCount > 0) {
                 infoSectionRow = rowCount++;
             }
-            // A platform-verified chat without a bot mark still needs a
-            // correctly gendered verification explanation in its profile.
-            if (currentChat != null && currentChat.verified
-                    && (chatInfo == null || chatInfo.bot_verification == null)) {
-                majorVerificationRow = rowCount++;
-            }
-
             if (currentChat != null && currentChat.linked_community_id != 0) {
                 linkedCommunityRow = rowCount++;
                 linkedCommunityDividerRow = rowCount++;
@@ -11327,7 +11322,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
             musicView.setVisibility(hasMusic ? View.VISIBLE : View.GONE);
             if (hasBalance) {
-                balanceView.setBalance(userInfo.wallet_card.balance);
+                // A missing or privacy-redacted balance is not a zero balance.
+                balanceView.setBalance(userInfo != null && userInfo.wallet_card != null
+                        ? userInfo.wallet_card.balance : -1);
             }
             balanceView.setVisibility(hasBalance ? View.VISIBLE : View.GONE);
             musicView.invalidate();
@@ -13805,46 +13802,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         sb.append(" ");
                         sb.append(formatString(R.string.ProfileUnofficialSecurityRisk, UserObject.getForcedFirstName(getMessagesController().getUser(userId))));
                         textView.setText(sb);
-                    } else if (position == majorVerificationRow) {
-                        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-                        textView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, resourcesProvider));
-                        textView.setGravity(Gravity.CENTER_VERTICAL);
-                        TLRPC.User profileUser = userId != 0 ? getMessagesController().getUser(userId) : null;
-                        TLRPC.Chat profileChat = chatId != 0 ? getMessagesController().getChat(chatId) : null;
-                        boolean userVerified = profileUser != null && profileUser.verified;
-                        boolean chatVerified = profileChat != null && profileChat.verified;
-                        if (userVerified || chatVerified) {
-                            final String description;
-                            final boolean majorAccount;
-                            if (userVerified) {
-                                String markDescription = userInfo != null && userInfo.bot_verification != null && userInfo.bot_verification.description != null
-                                        ? userInfo.bot_verification.description.text : "";
-                                majorAccount = markDescription != null && markDescription.contains("Major");
-                                description = majorAccount
-                                        ? "Аккаунт верифицирован организацией «Major»"
-                                        : "Аккаунт верифицирован официальной компанией «FlyGram»";
-                            } else {
-                                majorAccount = false;
-                                boolean group = !ChatObject.isChannel(profileChat) || profileChat.megagroup;
-                                description = group
-                                        ? "Группа верифицирована официальной компанией «FlyGram»"
-                                        : "Канал верифицирован официальной компанией «FlyGram»";
-                            }
-                            textView.setText(description);
-                            Drawable verifiedIcon = ContextCompat.getDrawable(
-                                    mContext,
-                                    majorAccount ? R.drawable.major_badge : R.drawable.risegram_verified
-                            );
-                            if (verifiedIcon != null) {
-                                verifiedIcon.setBounds(0, 0, dp(20), dp(20));
-                                textView.setCompoundDrawablesRelative(verifiedIcon, null, null, null);
-                                textView.setCompoundDrawablePadding(dp(8));
-                            }
-                        } else {
-                            textView.setText("");
-                            textView.setCompoundDrawablesRelative(null, null, null, null);
-                            textView.setCompoundDrawablePadding(0);
-                        }
                     }
                     break;
                 case VIEW_TYPE_PREMIUM_TEXT_CELL:
@@ -14560,7 +14517,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 return VIEW_TYPE_BOT_APP;
             } else if (position == infoSectionRow || position == infoAffiliateRow) {
                 return VIEW_TYPE_SHADOW_TEXT;
-            } else if (position == unofficialSecurityRiskRow || position == majorVerificationRow) {
+            } else if (position == unofficialSecurityRiskRow) {
                 return VIEW_TYPE_TEXT2;
             } else if (position == linkedCommunityRow) {
                 return VIEW_TYPE_LINKED_COMMUNITY;
@@ -15818,7 +15775,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             put(++pointer, userInfoRow, sparseIntArray);
             put(++pointer, channelInfoRow, sparseIntArray);
             put(++pointer, usernameRow, sparseIntArray);
-            put(++pointer, majorVerificationRow, sparseIntArray);
             put(++pointer, notificationsDividerRow, sparseIntArray);
             put(++pointer, reportDividerRow, sparseIntArray);
             put(++pointer, notificationsRow, sparseIntArray);

@@ -13,6 +13,8 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.drawable.ShapeDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.SpannableStringBuilder;
@@ -384,7 +386,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsViewBackground = iBlur3FactoryGlass.create(tabsView, BlurredBackgroundProviderImpl.mainTabs(resourceProvider));
         tabsViewBackground.setRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));
         tabsViewBackground.setPadding(dp(DialogsActivity.MAIN_TABS_MARGIN - 0.334f));
-        tabsView.setBackground(tabsViewBackground);
+        updateTabsBackground();
 
         BlurredBackgroundDrawableViewFactory iBlur3FactoryFade = new BlurredBackgroundDrawableViewFactory(iBlur3SourceColor);
         iBlur3FactoryFade.setSourceRootView(viewPositionWatcher, contentView);
@@ -1279,7 +1281,26 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
     }
 
+    private void updateTabsBackground() {
+        if (tabsView == null || tabsViewBackground == null) {
+            return;
+        }
+        if (Theme.isCurrentThemeDark()) {
+            final GradientDrawable background = new GradientDrawable();
+            background.setCornerRadius(dp(DialogsActivity.MAIN_TABS_HEIGHT / 2f));
+            final int surface = getThemedColor(Theme.key_windowBackgroundWhite);
+            background.setColor(ColorUtils.calculateLuminance(surface) < 0.35
+                    ? ColorUtils.blendARGB(surface | 0xFF000000, 0xFF253346, 0.40f) : 0xFF202A36);
+            tabsView.setBackground(new InsetDrawable(background, dp(DialogsActivity.MAIN_TABS_MARGIN - 0.334f)));
+        } else if (tabsView.getBackground() != tabsViewBackground) {
+            tabsView.setBackground(tabsViewBackground);
+        }
+        final int inset = dp(DialogsActivity.MAIN_TABS_MARGIN + 4);
+        tabsView.setPadding(inset, inset, inset, inset);
+    }
+
     private void blur3_updateColors() {
+        updateTabsBackground();
         blur3_updateFadeColors();
         if (tabsViewBackground != null) {
             tabsViewBackground.updateColors();

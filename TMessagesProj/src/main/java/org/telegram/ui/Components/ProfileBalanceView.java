@@ -47,7 +47,7 @@ public class ProfileBalanceView extends ProfileMusicView {
     }
 
     public void setBalance(long nanograms) {
-        final String formatted = balanceFormat.format(new BigDecimal(GramWallet.formatGramsBalance(nanograms, false)));
+        final String formatted = nanograms < 0 ? "—" : balanceFormat.format(new BigDecimal(GramWallet.formatGramsBalance(nanograms, false)));
         amount = new Text(formatted, 11, AndroidUtilities.bold());
         setContentDescription(getString(R.string.StarsBalance) + ": " + formatted);
         invalidate();

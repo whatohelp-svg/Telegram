@@ -1,12 +1,9 @@
-name: Package FlyGram Android test
+name: Verify FlyGram profile and settings APK
 
 on:
+  push:
+    branches: [dot/flygram-profile-settings]
   workflow_dispatch:
-    inputs:
-      publish_beta:
-        type: boolean
-        default: false
-        description: Publish the verified APK as a GitHub prerelease
 
 permissions:
   actions: read
@@ -96,31 +93,17 @@ jobs:
             assert libs == {n for n in apk.namelist() if n.startswith('lib/') and n.endswith('.so')}
             for lib in libs:
                 assert apk.read(lib) == stable.read(lib), lib
-        binaries[0].rename('FlyGram-Android-14.2.3-universal.apk')
+        binaries[0].rename('FlyGram-Android-14.2.4-profile-test.apk')
         PY2
+
+    - name: Verify Android signature
+      run: |
+        set -euo pipefail
+        sdk=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -type d -name '[0-9]*' | sort -V | tail -1)
+        "$sdk/apksigner" verify FlyGram-Android-14.2.4-profile-test.apk
 
     - uses: actions/upload-artifact@v4
       with:
-        name: FlyGram-Android-14.2.3-universal
-        path: FlyGram-Android-14.2.3-universal.apk
+        name: FlyGram-Android-14.2.4-profile-test
+        path: FlyGram-Android-14.2.4-profile-test.apk
         if-no-files-found: error
-
-  publish:
-    if: inputs.publish_beta
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-    - uses: actions/download-artifact@v4
-      with:
-        name: FlyGram-Android-14.2.3-universal
-    - name: Publish signed Android test
-      env:
-        GH_TOKEN: ${{ github.token }}
-      run: |
-        set -euo pipefail
-        apk=FlyGram-Android-14.2.3-universal.apk
-        sdk=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -type d -name '[0-9]*' | sort -V | tail -1)
-        "$sdk/apksigner" verify "$apk"
-        gh release create android-v14.2.3 "$apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title 'FlyGram Android 14.2.3' --notes 'Тестовая сборка FlyGram. Восстановлен маршрут входа, убран переключатель тестового сервера.'
