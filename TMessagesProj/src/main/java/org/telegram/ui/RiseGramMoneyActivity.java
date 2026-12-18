@@ -1,6 +1,8 @@
 package org.telegram.ui;
 
 import android.content.Context;
+import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.Cells.TextDetailSettingsCell;
 import android.graphics.Typeface;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -38,8 +40,11 @@ public class RiseGramMoneyActivity extends BaseFragment {
         column.setPadding(pad, pad, pad, pad);
         scroll.addView(column);
         anchors = context.getSharedPreferences("risegram_chain_" + getUserConfig().getClientUserId(), Context.MODE_PRIVATE);
-        row(column, "Внутренний реестр GRAM", null).setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        row(column, "Каждая операция связана с предыдущей через SHA-256. Нажмите на блок, чтобы увидеть оба хеша. Это история вашего счёта в FlyGram. Сеть TON не используется.", null);
+        TextView hint = new TextView(context);
+        hint.setText("Внутренний реестр GRAM. Нажмите на операцию, чтобы увидеть связь с предыдущим блоком. Сеть TON не используется.");
+        hint.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
+        hint.setPadding(pad, 0, pad, pad);
+        column.addView(hint);
         history = new LinearLayout(context);
         history.setOrientation(LinearLayout.VERTICAL);
         column.addView(history);
@@ -130,15 +135,24 @@ public class RiseGramMoneyActivity extends BaseFragment {
             } else if ("0".equals(expected) && checkpoint != null) {
                 row(history, "История отличается от сохранённой на устройстве", null);
             }
+            LinearLayout list = new LinearLayout(history.getContext());
+            list.setOrientation(LinearLayout.VERTICAL);
+            list.setClipToOutline(true);
+            list.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(16), getThemedColor(Theme.key_windowBackgroundWhite)));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+            params.bottomMargin = AndroidUtilities.dp(10);
+            history.addView(list, params);
             for (TL_wallet.walletTransaction tx : result.transactions) {
                 String amount = (tx.amount > 0 ? "+" : "") + grams(tx.amount);
-                String title = amount + "  ·  №" + tx.id + "\n" + LocaleController.formatDateTime(tx.date, true);
-                TextView block = row(history, title + "\n" + tx.tx_hash.substring(0, 16) + "…", null);
-                block.setOnClickListener(v -> {
-                    boolean expanded = !v.isSelected();
-                    v.setSelected(expanded);
-                    block.setText(title + (expanded ? "\nSHA-256\n" + tx.tx_hash + "\nПредыдущий блок\n" + tx.comment : "\n" + tx.tx_hash.substring(0, 16) + "…"));
-                });
+                String info = LocaleController.formatDateTime(tx.date, true) + "  ·  №" + tx.id;
+                TextDetailSettingsCell block = new TextDetailSettingsCell(history.getContext());
+                block.setTextAndValue(amount, info, list.getChildCount() + 1 < result.transactions.size());
+                block.setBackground(Theme.getSelectorDrawable(false));
+                block.setOnClickListener(v -> showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider())
+                        .setTitle(amount)
+                        .setMessage(info + "\n\nSHA-256\n" + tx.tx_hash + "\n\nПредыдущий блок\n" + tx.comment)
+                        .setPositiveButton("Закрыть", null).create()));
+                list.addView(block, -1, -2);
             }
             if (!android.text.TextUtils.isEmpty(nextOffset) && !nextOffset.equals(query.offset)) pageButton("Проверить предыдущие блоки");
         });
@@ -147,6 +161,7 @@ public class RiseGramMoneyActivity extends BaseFragment {
 
     private void pageButton(String title) {
         TextView button = row(history, title, null);
+        button.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueText));
         button.setOnClickListener(v -> { history.removeView(button); loadHistory(); });
     }
 }

@@ -9,7 +9,7 @@
     <string name="ContinueOnThisLanguage">Продолжить на русском</string>
     <!--signin view-->
     <string name="YourPhone">Ваш телефон</string>
-    <string name="RiseGramPhoneChangeHelp">Введите номер, привязанный в @risegrambot. Бот отправит код подтверждения.</string>
+    <string name="RiseGramPhoneChangeHelp">Введите номер, привязанный в @flygramauthbot. Бот отправит код подтверждения.</string>
     <string name="RiseGramVirtualNumberSeparateAccount">Выберите номер, привязанный в том же чате с ботом. Если у номера уже есть аккаунт FlyGram, войдите в него через «Добавить аккаунт».</string>
     <string name="StartText">Проверьте код страны и введите свой номер телефона.</string>
     <string name="Country">Страна</string>

@@ -48,8 +48,10 @@ public final class FlyWinterActivity extends BaseFragment {
         slider("density", ru ? "Количество снежинок" : "Snowfall", 45);
         slider("speed", ru ? "Скорость падения" : "Fall speed", 35);
         group();
+        windGroup = section;
         toggle("wind", ru ? "Ветер" : "Wind", true);
         slider("drift", ru ? "Направление и сила" : "Direction and strength", 65);
+        refresh();
         TextView note = new TextView(context);
         note.setText(ru ? "Снег виден только вам. Настройки сохраняются на этом устройстве." : "Only you see the snow. Settings are saved on this device.");
         note.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
@@ -57,7 +59,19 @@ public final class FlyWinterActivity extends BaseFragment {
         column.addView(note);
         return fragmentView = scroll;
     }
-    private LinearLayout section;
+    private LinearLayout section, snowGroup, windGroup;
+    private void refresh() {
+        boolean enabled = prefs.getBoolean("enabled", false);
+        windGroup.setVisibility(enabled ? View.VISIBLE : View.GONE);
+        expand(snowGroup, enabled);
+        expand(windGroup, prefs.getBoolean("wind", true));
+    }
+    private void expand(LinearLayout group, boolean open) {
+        ((TextCheckCell) group.getChildAt(0)).setDivider(open);
+        for (int i = 1; i < group.getChildCount(); i++) {
+            group.getChildAt(i).setVisibility(open ? View.VISIBLE : View.GONE);
+        }
+    }
     private void group() {
         section = new LinearLayout(column.getContext());
         section.setOrientation(LinearLayout.VERTICAL);
@@ -68,11 +82,15 @@ public final class FlyWinterActivity extends BaseFragment {
     }
     private void toggle(String key, String label, boolean def) {
         TextCheckCell cell = new TextCheckCell(column.getContext(), getResourceProvider());
+        if (key.equals("enabled")) snowGroup = section;
+        section.setClipToOutline(true);
+        cell.setBackground(Theme.getSelectorDrawable(false));
         cell.setTextAndCheck(label, prefs.getBoolean(key, def), true);
         cell.setOnClickListener(v -> {
             boolean value = !prefs.getBoolean(key, def);
             cell.setChecked(value);
             prefs.edit().putBoolean(key, value).apply();
+            refresh();
         });
         section.addView(cell, -1, -2);
     }
@@ -88,10 +106,12 @@ public final class FlyWinterActivity extends BaseFragment {
         value.setText(label + "   " + format(key, initial));
         bar.setProgress(initial / 100f);
         bar.setDelegate(new SeekBarView.SeekBarViewDelegate() {
+            private int last = initial;
             @Override public void onSeekBarDrag(boolean stop, float progress) {
                 int n = Math.max(0, Math.min(100, Math.round(progress * 100)));
-                value.setText(label + "   " + format(key, n));
-                if (prefs.getInt(key, def) != n) prefs.edit().putInt(key, n).apply();
+                if (n != last) value.setText(label + "   " + format(key, n));
+                last = n;
+                if (stop && prefs.getInt(key, def) != n) prefs.edit().putInt(key, n).apply();
             }
             @Override public CharSequence getContentDescription() { return value.getText(); }
         });

@@ -17,6 +17,7 @@ final class FlySnow extends View implements SharedPreferences.OnSharedPreference
     private final Random random = new Random();
     private final float[] x = new float[160], y = new float[160], depth = new float[160];
     private final float dp;
+    private final float[] sway = new float[12];
     private long last;
     private float speed, wind, phase;
     private int count;
@@ -61,11 +62,12 @@ final class FlySnow extends View implements SharedPreferences.OnSharedPreference
         last = now;
         phase += dt;
         float breeze = wind * (1 + .32f * (float)Math.sin(phase * 1.8f));
+        for (int j = 0; j < sway.length; j++) sway[j] = 9 * (float)Math.sin(phase * (.4f + j * .05f) + j * 2.4f);
         paint.setColor(Theme.isCurrentThemeDark() ? 0xffe7f7ff : 0xff78b6df);
         for (int i = 0; i < count; i++) {
             float d = depth[i], radius = dp * (0.45f + 1.65f * d * d);
             y[i] += dt * dp * speed * d;
-            x[i] += dt * dp * d * (breeze + 9 * (float)Math.sin(phase * d + i));
+            x[i] += dt * dp * d * (breeze + sway[i % sway.length]);
             if (y[i] > getHeight() + radius) { y[i] = -radius; x[i] = random.nextFloat() * getWidth(); }
             if (x[i] > getWidth() + radius) x[i] = -radius;
             if (x[i] < -radius) x[i] = getWidth() + radius;

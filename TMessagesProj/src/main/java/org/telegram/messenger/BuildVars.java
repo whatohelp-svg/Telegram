@@ -29,7 +29,7 @@ public class BuildVars {
     public static int APP_ID = BuildConfig.RISEGRAM_API_ID;
     public static String APP_HASH = BuildConfig.RISEGRAM_API_HASH;
     // Public HTTP API host; no private token is embedded in the client.
-    public static final String RISEGRAM_LINK_HOST = "risegram.up.railway.app";
+    public static final String RISEGRAM_LINK_HOST = "flygram.up.railway.app";
     public static final String RISEGRAM_API_URL = "https://" + RISEGRAM_LINK_HOST;
     public static final String RISEGRAM_APP_NAME = "FlyGram";
 

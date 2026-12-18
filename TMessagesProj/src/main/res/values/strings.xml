@@ -2603,7 +2603,7 @@
     <string name="ChangePhoneNewNumber">New Number</string>
     <string name="ChangePhoneHelp">We will send an SMS with a confirmation code to your new number.</string>
     <string name="ChangePhoneNumberOccupied">The number %1$s is already connected to a Telegram account. Please delete that account before migrating to the new number.</string>
-    <string name="RiseGramPhoneChangeHelp">Enter a number linked to your account in @risegrambot. The bot will send you a confirmation code.</string>
+    <string name="RiseGramPhoneChangeHelp">Enter a number linked to your account in @flygramauthbot. The bot will send you a confirmation code.</string>
     <string name="RiseGramVirtualNumberSeparateAccount">Choose a number linked to the same bot chat. If that number already has a FlyGram account, use Add Account to sign in.</string>
     <string name="NotificationsOther">Other</string>
     <string name="VibrationDisabled">Disabled</string>
