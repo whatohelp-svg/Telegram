@@ -18,7 +18,7 @@ import org.telegram.ui.ActionBar.BaseFragment;
 
 /** In-app RiseGram profile music: uses the same authenticated account API as desktop. */
 public class RiseGramProfileMusicActivity extends BaseFragment {
-    private static final String URL = "https://risegram-risegram.up.railway.app/desktop#music";
+    private static final String URL = "https://risegram.up.railway.app/desktop#music";
     private static final int PICK_AUDIO_REQUEST = 5091;
     private WebView browser;
     private ValueCallback<Uri[]> fileCallback;
@@ -47,7 +47,7 @@ public class RiseGramProfileMusicActivity extends BaseFragment {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
                 if ("https".equals(uri.getScheme())
-                    && "risegram-risegram.up.railway.app".equals(uri.getHost())
+                    && "risegram.up.railway.app".equals(uri.getHost())
                     && "/desktop".equals(uri.getPath())) return false;
                 if ("https".equals(uri.getScheme())) {
                     try { context.startActivity(new Intent(Intent.ACTION_VIEW, uri)); }

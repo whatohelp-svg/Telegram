@@ -1587,7 +1587,7 @@ public class MessagesController extends BaseController implements NotificationCe
         maxFaveStickersCount = mainPreferences.getInt("maxFaveStickersCount", 5);
         maxEditTime = mainPreferences.getInt("maxEditTime", 3600);
         ratingDecay = mainPreferences.getInt("ratingDecay", 2419200);
-        linkPrefix = mainPreferences.getString("linkPrefix", "t.me");
+        linkPrefix = BuildVars.RISEGRAM_LINK_HOST;
         callReceiveTimeout = mainPreferences.getInt("callReceiveTimeout", 20000);
         callRingTimeout = mainPreferences.getInt("callRingTimeout", 90000);
         callConnectTimeout = mainPreferences.getInt("callConnectTimeout", 30000);
@@ -5666,16 +5666,8 @@ public class MessagesController extends BaseController implements NotificationCe
             revokeTimePmLimit = config.revoke_pm_time_limit;
             canRevokePmInbox = config.revoke_pm_inbox;
             fpnvAllowed = config.fpnv_allowed;
-            linkPrefix = config.me_url_prefix;
+            linkPrefix = BuildVars.RISEGRAM_LINK_HOST;
             boolean forceTryIpV6 = config.force_try_ipv6;
-            if (linkPrefix.endsWith("/")) {
-                linkPrefix = linkPrefix.substring(0, linkPrefix.length() - 1);
-            }
-            if (linkPrefix.startsWith("https://")) {
-                linkPrefix = linkPrefix.substring(8);
-            } else if (linkPrefix.startsWith("http://")) {
-                linkPrefix = linkPrefix.substring(7);
-            }
             callReceiveTimeout = config.call_receive_timeout_ms;
             callRingTimeout = config.call_ring_timeout_ms;
             callConnectTimeout = config.call_connect_timeout_ms;

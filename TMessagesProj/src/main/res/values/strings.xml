@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="AppName">Risegram</string>
-    <string name="AppNameBeta">Risegram Beta</string>
+    <string name="AppName">RiseGram</string>
+    <string name="AppNameBeta">RiseGram Beta</string>
     <string name="LanguageName">English</string>
     <string name="English">English</string>
     <string name="LanguageNameInEnglish">English</string>
