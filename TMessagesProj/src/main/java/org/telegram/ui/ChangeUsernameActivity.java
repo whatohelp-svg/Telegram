@@ -783,6 +783,7 @@ public class ChangeUsernameActivity extends BaseFragment {
 
             LinearLayout content = new LinearLayout(getContext());
             content.setOrientation(LinearLayout.HORIZONTAL);
+            content.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
             field = new EditTextBoldCursor(getContext());
             field.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
             ThemeBind.hintTextColor(field, Theme.key_windowBackgroundWhiteHintText);
@@ -793,8 +794,10 @@ public class ChangeUsernameActivity extends BaseFragment {
             field.setLines(1);
             field.setPadding(0, 0, 0, 0);
             field.setSingleLine(true);
-            field.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
-            field.setInputType(InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT);
+            field.setGravity(Gravity.LEFT | Gravity.TOP);
+            field.setTextDirection(View.TEXT_DIRECTION_LTR);
+            field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            field.setFilters(new android.text.InputFilter[]{FlyUsernameInput.filter(getMessagesController().linkPrefix)});
             field.setImeOptions(EditorInfo.IME_ACTION_DONE);
             field.setHint(LocaleController.getString(R.string.UsernameLinkPlaceholder));
             ThemeBind.cursorColor(field, Theme.key_windowBackgroundWhiteBlackText);
@@ -811,16 +814,14 @@ public class ChangeUsernameActivity extends BaseFragment {
             field.addTextChangedListener(new TextWatcher() {
                 @Override
                 public void beforeTextChanged(CharSequence charSequence, int i, int i2, int i3) {
-                    String wasUsername = username;
-                    username = charSequence == null ? "" : charSequence.toString();
-                    updateUsernameCell(wasUsername);
                 }
 
                 @Override
                 public void onTextChanged(CharSequence charSequence, int i, int i2, int i3) {
-                    String wasUsername = username;
                     username = charSequence == null ? "" : charSequence.toString();
-                    updateUsernameCell(wasUsername);
+                    if (editableUsernameCell != null) {
+                        editableUsernameCell.updateUsername(username);
+                    }
                     if (ignoreCheck) {
                         return;
                     }
@@ -829,27 +830,6 @@ public class ChangeUsernameActivity extends BaseFragment {
 
                 @Override
                 public void afterTextChanged(Editable editable) {
-                    if (username.startsWith("@")) {
-                        username = username.substring(1);
-                    }
-                    if (username.length() > 0) {
-                        String url = "https://" + MessagesController.getInstance(currentAccount).linkPrefix + "/" + username;
-                        String text = LocaleController.formatString("UsernameHelpLink", R.string.UsernameHelpLink, url);
-                        int index = text.indexOf(url);
-                        SpannableStringBuilder textSpan = new SpannableStringBuilder(text);
-                        if (index >= 0) {
-                            textSpan.setSpan(new LinkSpan(url), index, index + url.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                        }
-//                        helpTextView.setText(TextUtils.concat(infoText, "\n\n", textSpan));
-                    } else {
-//                        helpTextView.setText(infoText);
-                    }
-                }
-
-                private void updateUsernameCell(String was) {
-                    if (editableUsernameCell != null && was != null) {
-                        editableUsernameCell.updateUsername(username);
-                    }
                 }
             });
             if (botId != 0) {
@@ -860,10 +840,11 @@ public class ChangeUsernameActivity extends BaseFragment {
             tme.setLines(1);
             tme.setPadding(0, 0, 0, 0);
             tme.setSingleLine(true);
-            tme.setText(getMessagesController().linkPrefix + "/");
+            tme.setText("@");
+            tme.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             tme.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
             ThemeBind.textColor(tme, Theme.key_windowBackgroundWhiteBlackText);
-            tme.setGravity((LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP);
+            tme.setGravity(Gravity.LEFT | Gravity.TOP);
             tme.setTranslationY(-dp(3));
             content.addView(tme, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, Gravity.CENTER_VERTICAL, 21, 15, 0, 15));
             content.addView(field, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 1, Gravity.CENTER_VERTICAL, 0, 15, 21, 15));
@@ -1228,9 +1209,6 @@ public class ChangeUsernameActivity extends BaseFragment {
     }
 
     private boolean checkUserName(String name, boolean alert) {
-        if (name != null && name.startsWith("@")) {
-            name = name.substring(1);
-        }
         if (statusTextView != null) {
             statusTextView.setVisibility(!TextUtils.isEmpty(name) ? View.VISIBLE : View.GONE);
             if (helpCell != null) {
@@ -1406,9 +1384,6 @@ public class ChangeUsernameActivity extends BaseFragment {
         if (botId != 0) {
             finishFragment();
             return;
-        }
-        if (username.startsWith("@")) {
-            username = username.substring(1);
         }
         if (!username.isEmpty() && !checkUserName(username, false)) {
             shakeIfOff();

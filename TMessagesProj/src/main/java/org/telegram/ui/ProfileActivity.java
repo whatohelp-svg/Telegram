@@ -11718,9 +11718,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     // The native verifier mark carries the actual issuer.
                     nameTextView.setLeftDrawableOutside(true);
                     leftIcon = getBotVerificationDrawable(userIssuerIcon, false);
-                } else if (leftIcon == null && currentEncryptedChat == null && user.verified) {
-                    nameTextView.setLeftDrawableOutside(true);
-                    leftIcon = ContextCompat.getDrawable(getParentActivity(), R.drawable.risegram_verified).mutate();
                 } else {
                     nameTextView.setLeftDrawableOutside(false);
                 }
@@ -11994,7 +11991,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
                 // Some supergroup responses expose the issuer badge only in
                 // ChatFull.bot_verification, not Chat.bot_verification_icon.
-                // Respect the actual mark from either source (Major or RiseGram).
+                // Keep the actual bot issuer's mark, separately from the native verified check.
                 long chatIssuerIcon = chat.bot_verification_icon;
                 if (chatIssuerIcon == 0 && chatInfo != null && chatInfo.bot_verification != null) {
                     chatIssuerIcon = chatInfo.bot_verification.icon;
@@ -12002,11 +11999,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (chatIssuerIcon != 0) {
                     nameTextView.setLeftDrawableOutside(true);
                     nameTextView.setLeftDrawable(getBotVerificationDrawable(chatIssuerIcon, false));
-                } else if (chat.verified) {
-                    // Officially verified channels AND supergroups need the RiseGram icon,
-                    // even when no separate third-party bot mark was issued.
-                    nameTextView.setLeftDrawableOutside(true);
-                    nameTextView.setLeftDrawable(ContextCompat.getDrawable(getParentActivity(), R.drawable.risegram_verified).mutate());
                 } else {
                     nameTextView.setLeftDrawableOutside(false);
                     nameTextView.setLeftDrawable(null);
