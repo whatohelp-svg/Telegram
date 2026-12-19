@@ -1,0 +1,36 @@
+name: Verify signed FlyGram winter status on offline Android
+on:
+  push:
+    branches: [dot/flygram-145-winter-emulator]
+    paths: ['.github/flygram-winter-emulator-input.json']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  winter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify exact signed artifact archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 .github/flygram-winter-emulator/fetch.py
+          sdk=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -type d -name '[0-9]*' | sort -V | tail -1)
+          "$sdk/apksigner" verify winter-candidate.apk
+      - name: Compile and sign the test-only instrumentation APK
+        run: bash .github/flygram-winter-emulator/build.sh
+      - name: Require hardware acceleration
+        run: |
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - name: Verify Android and FlyGram saver listeners and actual nonempty offline frame
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 32
+          arch: x86_64
+          disable-animations: true
+          script: bash .github/flygram-winter-emulator/run.sh
