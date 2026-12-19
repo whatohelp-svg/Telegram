@@ -101,6 +101,19 @@ jobs:
         set -euo pipefail
         sdk=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -type d -name '[0-9]*' | sort -V | tail -1)
         "$sdk/apksigner" verify FlyGram-Android-14.5-test.apk
+        for f in stable.apk FlyGram-Android-14.5-test.apk; do
+          "$sdk/apksigner" verify --print-certs "$f" | grep "certificate SHA-256 digest" > "$f.digest"
+          "$sdk/aapt" dump badging "$f" | head -n 1 > "$f.identity" || test -s "$f.identity"
+        done
+        diff stable.apk.digest FlyGram-Android-14.5-test.apk.digest
+        python3 - <<'PY'
+        import re, pathlib
+        def apk(name):
+            return re.search(r"package: name='([^']+)' versionCode='(\d+)'", pathlib.Path(name+".identity").read_text()).groups()
+        old, before = apk("stable.apk")
+        new, after = apk("FlyGram-Android-14.5-test.apk")
+        assert old == new and int(after) > int(before)
+        PY
 
     - uses: actions/upload-artifact@v4
       with:

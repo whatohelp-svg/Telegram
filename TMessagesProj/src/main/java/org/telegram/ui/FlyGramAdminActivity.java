@@ -292,7 +292,7 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
         final BackupImageView preview = new BackupImageView(context);
         preview.getImageReceiver().setCurrentAccount(currentAccount);
         if (gift != null && gift.sticker != null) {
-            preview.setImage(ImageLocation.getForDocument(gift.sticker), "80_80", null, gift);
+            preview.setImage(ImageLocation.getForDocument(gift.sticker), "80_80", (android.graphics.drawable.Drawable) null, gift);
         } else {
             preview.setImageResource(R.drawable.wallet_nft, getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
         }
