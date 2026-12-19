@@ -1,6 +1,10 @@
 package org.telegram.ui;
 
 import android.content.Context;
+import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.tgnet.tl.TL_account;
+import org.json.JSONObject;
+import org.json.JSONArray;
 import android.graphics.PorterDuff;
 import android.view.Gravity;
 import android.view.View;
@@ -26,7 +30,7 @@ import java.util.ArrayList;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
 
-/** Read-only native admin view. All authority remains with the FlyGram server. */
+/** Native admin view. All authority remains with the FlyGram server. */
 public final class FlyGramAdminActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
     private static final int TIMEOUT_MS = 8_000;
     private FlyGramAdminCapabilityGate access;
@@ -218,6 +222,11 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
                     new LinearLayout.LayoutParams(0, -2, 1));
         }
         column.addView(tabs, -1, -2);
+        if (grant.canReadDrops && !showDrops) {
+            appendAction(context, R.string.FlyMyDrops, () -> history("drafts", ""));
+            appendAction(context, R.string.FlyDropAudit, () -> history("audit", ""));
+            appendAction(context, R.string.FlyTestTrades, () -> history("trades", ""));
+        }
         if (showDrops && !dropRows.isEmpty()) {
             for (FlyGramAdminTransport.Drop drop : dropRows) {
                 showDrop(context, drop);
@@ -379,5 +388,102 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
             renderAuthorizedContent();
         });
         return view;
+    }
+    private void notice(String message) {
+        if (canReadDrops() && getParentActivity() != null) {
+            showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(title()).setMessage(message)
+                    .setPositiveButton("OK", null).create());
+        }
+    }
+
+    private void history(String action, String cursor) {
+        if (!canReadDrops()) return;
+        FlyActions.send(currentAccount, action, cursor, 0, null, data -> {
+            if (!canReadDrops() || getParentActivity() == null) return;
+            JSONArray rows = data == null ? null : data.optJSONArray("items");
+            if (rows == null || rows.length() == 0) {
+                notice(rows == null ? "Сервис недоступен. Повторите позже." : "Записей пока нет.");
+                return;
+            }
+            String[] choices = new String[rows.length() + (data.has("next") ? 1 : 0)];
+            for (int i = 0; i < rows.length(); i++) choices[i] = rows.optJSONObject(i).optString("label");
+            if (data.has("next")) choices[rows.length()] = "Ещё";
+            showDialog(new AlertDialog.Builder(getParentActivity())
+                    .setTitle("audit".equals(action) ? "Журнал действий" : "trades".equals(action) ? "Тестовые сделки" : "Мои дропы")
+                    .setItems(choices, (dialog, which) -> {
+                        if (which == rows.length()) history(action, data.optString("next"));
+                        else if ("trades".equals(action)) trade(rows.optJSONObject(which).optString("id"));
+                        else review(rows.optJSONObject(which));
+                    }).create());
+        });
+    }
+
+    private void review(JSONObject row) {
+        if (!canReadDrops() || getParentActivity() == null) return;
+        final String action = row.optString("command");
+        final AlertDialog.Builder confirm = new AlertDialog.Builder(getParentActivity())
+                .setTitle(row.optString("label")).setMessage(row.optString("summary"))
+                .setNegativeButton("Закрыть", null);
+        if ("publish".equals(action) || "pause".equals(action)) {
+            confirm.setPositiveButton("pause".equals(action) ? "Приостановить" : "Подтвердить публикацию", (d, i) -> {
+                if (!canReadDrops()) return;
+                FlyActions.send(currentAccount, action, row.optString("id"), row.optInt("version"), null, result -> {
+                    if (!canReadDrops()) return;
+                    if (result != null && dropsSelected) loadDrops(0);
+                    notice(result == null ? "Проверьте статус в журнале перед повтором." : result.optString("status"));
+                });
+            });
+        }
+        showDialog(confirm.create());
+    }
+
+    private void trade(String id) {
+        FlyActions.send(currentAccount, "trade", id, 0, null, data -> {
+            if (!canReadDrops() || getParentActivity() == null) return;
+            if (data == null) {
+                notice("Сделка недоступна. Обновите список.");
+                return;
+            }
+            final int version = data.optInt("version");
+            AlertDialog.Builder sheet = new AlertDialog.Builder(getParentActivity())
+                    .setTitle("Условия сделки · №" + version).setMessage(data.optString("summary"))
+                    .setNegativeButton("Закрыть", null);
+            if (data.optBoolean("open")) {
+                sheet.setNeutralButton("Отклонить", (d, i) -> submitTrade("reject", id, version, null));
+            }
+            if (data.optBoolean("confirm")) {
+                sheet.setPositiveButton("Подтверждаю обмен", (d, i) -> {
+                    if (!data.optBoolean("payment")) {
+                        submitTrade("approve", id, version, null);
+                        return;
+                    }
+                    final long user = FlyGramAdminTransport.currentUser(currentAccount);
+                    final TwoStepVerificationActivity passwordPage = new TwoStepVerificationActivity();
+                    passwordPage.setCurrentAccount(currentAccount);
+                    passwordPage.setDelegate(0, password -> {
+                        if (user <= 0 || user != FlyGramAdminTransport.currentUser(currentAccount)) return;
+                        TL_account.getTmpPassword req = new TL_account.getTmpPassword();
+                        req.password = password;
+                        req.period = 60;
+                        getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+                            if (passwordPage.getParentActivity() == null || user != FlyGramAdminTransport.currentUser(currentAccount)) return;
+                            passwordPage.finishFragment();
+                            String token = response instanceof TL_account.tmpPassword
+                                    ? android.util.Base64.encodeToString(((TL_account.tmpPassword)response).tmp_password, android.util.Base64.NO_WRAP) : null;
+                            if (token != null) submitTrade("approve", id, version, token);
+                            else android.widget.Toast.makeText(ApplicationLoader.applicationContext, "Платёж не подтверждён", 0).show();
+                        }));
+                    });
+                    passwordPage.preload(() -> { if (canReadDrops()) presentFragment(passwordPage); });
+                });
+            }
+            showDialog(sheet.create());
+        });
+    }
+
+    private void submitTrade(String action, String id, int version, String token) {
+        FlyActions.send(currentAccount, action, id, version, token, result ->
+                android.widget.Toast.makeText(ApplicationLoader.applicationContext,
+                        result == null ? "Обновите сделку и проверьте статус." : result.optString("status"), 1).show());
     }
 }

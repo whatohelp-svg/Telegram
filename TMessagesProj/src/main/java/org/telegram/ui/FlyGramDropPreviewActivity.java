@@ -227,6 +227,21 @@ final class FlyGramDropPreviewActivity extends BaseFragment {
                     : java.text.DateFormat.getDateTimeInstance().format(new Date(startsAt * 1000L));
             showMessage(localLabel(R.string.FlyGramAdminPreviewResult, title, count, starPrice, timing,
                     label(upgradeAllowed ? R.string.FlyGramAdminPreviewUpgradeOn : R.string.FlyGramAdminPreviewUpgradeOff)));
+            final String draft = selected.id + "/" + count + "/" + starPrice + "/" +
+                    (upgradeAllowed ? "1" : "0") + "/" + startsAt + "/" + checkedRevision;
+            if (getParentActivity() == null) return;
+            showDialog(new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
+                    .setTitle("Сохранить черновик?").setMessage(message.getText())
+                    .setNegativeButton("Изменить", null)
+                    .setPositiveButton("Сохранить", (dialog, index) -> {
+                        if (!canPreview() || requestGeneration != request + 1) return;
+                        final long generation = ++requestGeneration;
+                        FlyActions.send(currentAccount, "draft", draft, 0, null, result -> {
+                            if (generation != requestGeneration || !canPreview()) return;
+                            showMessage(result == null ? "Проверьте список черновиков и доступ к серверу."
+                                    : result.optString("status"));
+                        });
+                    }).create());
         };
         final Source source = previewSource();
         try {
