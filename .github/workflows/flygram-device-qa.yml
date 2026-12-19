@@ -10,6 +10,19 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools/flygram
+            TMessagesProj/src/main/java/org/telegram/ui/FlyGramAdminCapabilityGate.java
+            TMessagesProj/src/main/java/org/telegram/ui/FlyGramDropPreviewDraft.java
+          sparse-checkout-cone-mode: false
+      - name: Check account changes and draft validation
+        run: |
+          src=TMessagesProj/src/main/java/org/telegram/ui
+          javac -d /tmp/gate tools/flygram/FlyGateCheck.java "$src/FlyGramAdminCapabilityGate.java" "$src/FlyGramDropPreviewDraft.java"
+          java -ea -cp /tmp/gate org.telegram.ui.FlyGateCheck
       - name: Verify 14.4 and 14.5 artifacts
         env:
           GH_TOKEN: ${{ github.token }}
@@ -21,7 +34,15 @@ jobs:
             unzip -p package.zip '*.apk' > "$3.apk"
           }
           fetch_apk 17296650345 c373115d78b5b57699abe3e6a8ce3d48a4ef6c5bbef39428e3a3b9d9d6f33a94 old
-          fetch_apk 17297434326 1540405f35a82b4c6ba4482cf1d7912dc1906860e513336f34f54d1dbd9d1c13 new
+          repo="repos/$GITHUB_REPOSITORY/actions/runs/50459892954"
+          [[ $(gh api "$repo" --jq .head_sha) == 9114a75d03e7fb2dc0c744bb2b744bf1ba35fca5 ]]
+          for attempt in {1..24}; do
+            if [[ $(gh api "$repo" --jq .status) == completed ]]; then break; fi
+            sleep 12
+          done
+          [[ $(gh api "$repo" --jq .conclusion) == success ]]
+          read -r artifact digest < <(gh api "$repo/artifacts" --jq '.artifacts[] | select(.name=="FlyGram-Android-14.5-test") | [.id,.digest] | @tsv')
+          fetch_apk "$artifact" "${digest#sha256:}" new
       - name: Boot disposable Android 34 without network access for apps
         run: |
           set -eu
@@ -31,10 +52,17 @@ jobs:
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
           image='system-images;android-34;default;x86_64'
           "$sdk/sdkmanager" "emulator" "platform-tools" "$image" > /tmp/sdk.log
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$sdk/avdmanager" create avd --force --name flytest --package "$image"
+          folder=$(find "$HOME" -name flytest.ini -print -quit 2>/dev/null || true)
+          test -n "$folder"
+          export ANDROID_AVD_HOME=$(dirname "$folder")
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx flytest
+          adb start-server
           nohup "$ANDROID_HOME/emulator/emulator" -avd flytest -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 3072 > /tmp/boot.log 2>&1 &
-          timeout 150 adb wait-for-device || { tail /tmp/boot.log; exit 1; }
-          timeout 180 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done'
+          timeout 100 adb wait-for-device || { tail -55 /tmp/boot.log; exit 1; }
+          timeout 180 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done' || { tail -55 /tmp/boot.log; exit 1; }
           adb shell cmd connectivity airplane-mode enable
           adb shell svc wifi disable
           adb shell svc data disable
