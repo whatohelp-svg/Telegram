@@ -79,9 +79,9 @@ public final class FlyWinterActivity extends BaseFragment {
     }
     private void holidayRow(Context context, int labelRes, Runnable open, boolean divider) {
         TextCell row = new TextCell(context, getResourceProvider());
-        String label = org.telegram.messenger.LocaleController.getString(labelRes);
+        String label = org.telegram.messenger.ApplicationLoader.applicationContext.getString(labelRes);
         if (open == null) {
-            row.setTextAndValue(label, org.telegram.messenger.LocaleController.getString(
+            row.setTextAndValue(label, org.telegram.messenger.ApplicationLoader.applicationContext.getString(
                     org.telegram.messenger.R.string.FlyWinterNotConnected), divider);
             row.setEnabled(false);
         } else {

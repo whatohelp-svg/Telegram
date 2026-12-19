@@ -1905,7 +1905,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         scroll.addView(layout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         final TextView title = new TextView(context);
-        title.setText(getString(R.string.FlyGramWalletQrOnly));
+        title.setText(ApplicationLoader.applicationContext.getString(R.string.FlyGramWalletQrOnly));
         title.setTextColor(Color.WHITE);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
         title.setTypeface(AndroidUtilities.bold());
@@ -1932,7 +1932,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         qrImage.setAdjustViewBounds(true);
         qrImage.setMaxHeight(dp(240));
         qrImage.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        qrImage.setContentDescription(getString(R.string.WalletAddress));
+        qrImage.setContentDescription(ApplicationLoader.applicationContext.getString(R.string.FlyGramWalletQrAddress));
         qrPanel.addView(qrImage, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
 
         final TextView addressView = new TextView(context);
@@ -1946,7 +1946,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
                 Gravity.CENTER_HORIZONTAL, 8, 0, 8, 10));
 
         final TextView copy = new TextView(context);
-        copy.setText(getString(R.string.WalletCopyAddress));
+        copy.setText(ApplicationLoader.applicationContext.getString(R.string.FlyGramWalletQrCopy));
         copy.setTextColor(0xFF075DA5);
         copy.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         copy.setTypeface(AndroidUtilities.bold());
@@ -1974,7 +1974,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         copy.setOnClickListener(v -> {
             AndroidUtilities.addToClipboard(walletAddress);
             BulletinFactory.of(sheet.topBulletinContainer, resourcesProvider)
-                    .createSimpleBulletin(R.raw.copy, getString(R.string.WalletAddressCopiedBulletin)).show(false);
+                    .createSimpleBulletin(R.raw.copy, ApplicationLoader.applicationContext.getString(R.string.FlyGramWalletQrCopied)).show(false);
         });
         return sheet;
     }

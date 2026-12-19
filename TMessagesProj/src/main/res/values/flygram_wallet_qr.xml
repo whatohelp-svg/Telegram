@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="FlyGramWalletQrOnly">For FlyGram only</string>
+    <string name="FlyGramWalletQrAddress">Wallet address</string>
+    <string name="FlyGramWalletQrCopy">Copy address</string>
+    <string name="FlyGramWalletQrCopied">Address copied</string>
 </resources>
