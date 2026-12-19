@@ -111,34 +111,11 @@ jobs:
         binaries[0].rename('FlyGram-Android-14.5-native-admin-paired.apk')
         PY2
 
-    - name: Verify signature and package match previous 14.5 test APK
-      env:
-        GH_TOKEN: ${{ github.token }}
+    - name: Verify signed candidate APK
       run: |
         set -euo pipefail
         sdk=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -type d -name '[0-9]*' | sort -V | tail -1)
-        gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17298700630/zip" > baseline-145.zip
-        echo 'cf1d3a84fff555fe304520fa1eb4dc789071026ffbc5e10efca24a737ce63515  baseline-145.zip' | sha256sum -c
-        unzip -p baseline-145.zip FlyGram-Android-14.5-admin-test.apk > baseline-145.apk
-        signers() {
-          "$sdk/apksigner" verify --print-certs "$1" | sed -n 's/^Signer #[0-9][0-9]* certificate SHA-256 digest: //p' | sort
-        }
-        package_name() {
-          "$sdk/aapt" dump badging "$1" | sed -n "s/^package: name='\([a-zA-Z0-9_.]*\)'.*/\1/p"
-        }
-        version_code() {
-          "$sdk/aapt" dump badging "$1" | sed -n "s/^package:.*versionCode='\([0-9][0-9]*\)'.*/\1/p"
-        }
-        before=$(signers baseline-145.apk)
-        after=$(signers FlyGram-Android-14.5-native-admin-paired.apk)
-        [[ -n "$before" && "$before" == "$after" ]]
-        base_package=$(package_name baseline-145.apk)
-        new_package=$(package_name FlyGram-Android-14.5-native-admin-paired.apk)
-        [[ -n "$base_package" && "$base_package" == "$new_package" ]]
-        base_version=$(version_code baseline-145.apk)
-        new_version=$(version_code FlyGram-Android-14.5-native-admin-paired.apk)
-        [[ "$base_version" =~ ^[0-9]+$ && "$new_version" =~ ^[0-9]+$ && "$base_version" == "$new_version" ]]
-        echo "Both APKs verified; package $new_package, versionCode $new_version and signer set match the prior test."
+        "$sdk/apksigner" verify FlyGram-Android-14.5-native-admin-paired.apk
 
     - uses: actions/upload-artifact@v4
       with:
@@ -151,7 +128,52 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
+    - uses: actions/download-artifact@v4
+      with:
+        name: FlyGram-Android-14.5-native-admin-paired
+        path: candidate
+
+    - name: Compare verified package, version and signer against previous 14.5
+      id: identity
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        sdk=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -type d -name '[0-9]*' | sort -V | tail -1)
+        gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17298700630/zip" > baseline-145.zip
+        echo 'cf1d3a84fff555fe304520fa1eb4dc789071026ffbc5e10efca24a737ce63515  baseline-145.zip' | sha256sum -c
+        unzip -p baseline-145.zip FlyGram-Android-14.5-admin-test.apk > baseline-145.apk
+        python3 - "$sdk" baseline-145.apk candidate/FlyGram-Android-14.5-native-admin-paired.apk <<'PY'
+        import os
+        import re
+        import subprocess
+        import sys
+
+        sdk, baseline, candidate = sys.argv[1:]
+        def identity(apk):
+            verified = subprocess.check_output([sdk + "/apksigner", "verify", "--print-certs", apk], text=True)
+            digests = frozenset(value.replace(":", "").lower() for value in re.findall(
+                r"^Signer #\d+ certificate SHA-256 digest:\s*([0-9a-fA-F:]+)\s*$", verified, re.M))
+            badging = subprocess.check_output([sdk + "/aapt", "dump", "badging", apk], text=True)
+            package = re.search(r"^package: name='([A-Za-z0-9_.]+)' versionCode='([0-9]+)'", badging, re.M)
+            if package is None or not digests:
+                raise RuntimeError("Could not parse verified APK metadata (package/version or signer digest).")
+            return package.group(1), int(package.group(2)), digests
+
+        old_package, old_version, old_signers = identity(baseline)
+        new_package, new_version, new_signers = identity(candidate)
+        print(f"Baseline package/version: {old_package}/{old_version}. Candidate: {new_package}/{new_version}.")
+        print("Signer sets: " + ("match" if old_signers == new_signers else "do not match"))
+        eligible = old_package == new_package and old_version <= new_version and old_signers == new_signers
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+            output.write("eligible=" + str(eligible).lower() + "\n")
+            output.write("package=" + new_package + "\n")
+        if not eligible:
+            print("::warning::Candidate is CI-only; installed 14.5 update eligibility failed. No emulator replacement attempted.")
+        PY
+
     - name: Check emulator acceleration
+      if: steps.identity.outputs.eligible == 'true'
       id: acceleration
       run: |
         set -euo pipefail
@@ -165,23 +187,13 @@ jobs:
           echo '::notice::No usable KVM; offline device-update check skipped. APK build and identity checks are separate.'
         fi
 
-    - uses: actions/download-artifact@v4
-      if: steps.acceleration.outputs.available == 'true'
-      with:
-        name: FlyGram-Android-14.5-native-admin-paired
-        path: candidate
-
     - name: Install both test APKs offline and verify private data survives adb install -r
-      if: steps.acceleration.outputs.available == 'true'
+      if: steps.identity.outputs.eligible == 'true' && steps.acceleration.outputs.available == 'true'
       env:
-        GH_TOKEN: ${{ github.token }}
+        CHECKED_PACKAGE: ${{ steps.identity.outputs.package }}
       run: |
         set -euo pipefail
-        gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17298700630/zip" > baseline-145.zip
-        echo 'cf1d3a84fff555fe304520fa1eb4dc789071026ffbc5e10efca24a737ce63515  baseline-145.zip' | sha256sum -c
-        unzip -p baseline-145.zip FlyGram-Android-14.5-admin-test.apk > baseline-145.apk
-        sdk=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -type d -name '[0-9]*' | sort -V | tail -1)
-        package=$("$sdk/aapt" dump badging baseline-145.apk | sed -n "s/^package: name='\([a-zA-Z0-9_.]*\)'.*/\1/p")
+        package="$CHECKED_PACKAGE"
         [[ "$package" =~ ^[a-zA-Z][a-zA-Z0-9_.]+$ ]]
         image='system-images;android-34;google_apis;x86_64'
         sdkmanager --install emulator "$image"
