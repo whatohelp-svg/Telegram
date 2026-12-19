@@ -154,6 +154,7 @@ import java.util.HashSet;
 public class SettingsActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate, ImageUpdater.ImageUpdaterDelegate, MainTabsActivity.TabFragmentDelegate, FactorAnimator.Target {
 
     private static final int ANIMATOR_ID_SEARCH_PAGE_VISIBLE = 0;
+    private static final int FLYGRAM_ADMIN_ROW = 52;
 
     private final BoolAnimator animatorSearchPageVisible = new BoolAnimator(ANIMATOR_ID_SEARCH_PAGE_VISIBLE,
             this, CubicBezierInterpolator.EASE_OUT_QUINT, 350);
@@ -191,6 +192,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
     private int versionViewPressCount = 0;
     private boolean showDeveloperRows;
+    private FlyGramAdminCapabilityGate flyGramAdminAccess;
 
     public SettingsActivity() {
         this(null);
@@ -503,6 +505,10 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
     @Override
     public void onFragmentDestroy() {
+        if (flyGramAdminAccess != null) {
+            flyGramAdminAccess.invalidate();
+            flyGramAdminAccess = null;
+        }
         super.onFragmentDestroy();
         if (observersGroup != null) {
             observersGroup.removeAllObservers();
@@ -618,7 +624,23 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     @Override
     public void onResume() {
         super.onResume();
-        if (listView.adapter != null) {
+        if (flyGramAdminAccess != null) {
+            flyGramAdminAccess.invalidate();
+        }
+        flyGramAdminAccess = FlyGramAdminActivity.createAccessGate(currentAccount);
+        flyGramAdminAccess.refresh(this::refreshAdminRow);
+    }
+
+    @Override
+    public void onPause() {
+        if (flyGramAdminAccess != null) {
+            flyGramAdminAccess.invalidate();
+        }
+        super.onPause();
+    }
+
+    private void refreshAdminRow() {
+        if (listView != null && listView.adapter != null) {
             listView.adapter.update(false);
         }
     }
@@ -829,6 +851,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         if (items.get(items.size() - 1).viewType != UniversalAdapter.VIEW_TYPE_SHADOW)
             items.add(UItem.asShadow(null));
 
+        if (flyGramAdminAccess != null && flyGramAdminAccess.getGrant() != null) {
+            items.add(SettingCell.Factory.of(FLYGRAM_ADMIN_ROW, IconBackgroundColors.PURPLE.top,
+                    IconBackgroundColors.PURPLE.bottom, R.drawable.settings_privacy, FlyGramAdminActivity.title()));
+            items.add(UItem.asShadow(null));
+        }
         items.add(UItem.asHeader(getString(R.string.SettingsHelp)));
         items.add(SettingCell.Factory.of(17, IconBackgroundColors.ORANGE.top, IconBackgroundColors.ORANGE.bottom, R.drawable.settings_ask, getString(R.string.AskAQuestion)));
         items.add(SettingCell.Factory.of(18, IconBackgroundColors.BLUE_LIGHT.top, IconBackgroundColors.BLUE_LIGHT.bottom, R.drawable.settings_faq, getString(R.string.TelegramFAQ).replace("RiseGram", "FlyGram")));
@@ -910,6 +937,22 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             return;
         }
         switch (item.id) {
+            case FLYGRAM_ADMIN_ROW:
+                final FlyGramAdminCapabilityGate access = flyGramAdminAccess;
+                if (access != null && access.getGrant() != null) {
+                    final int account = currentAccount;
+                    access.refresh(() -> {
+                        if (access == flyGramAdminAccess && currentAccount == account
+                                && access.getGrant() != null && getParentActivity() != null) {
+                            final FlyGramAdminActivity admin = new FlyGramAdminActivity();
+                            admin.setCurrentAccount(account);
+                            presentSettingFragment(admin);
+                        } else {
+                            refreshAdminRow();
+                        }
+                    });
+                }
+                break;
             case 1:
                 presentSettingFragment(new UserInfoActivity());
                 break;
