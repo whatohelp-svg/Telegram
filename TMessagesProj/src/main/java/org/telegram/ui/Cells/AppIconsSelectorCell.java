@@ -81,6 +81,7 @@ public class AppIconsSelectorCell extends RecyclerListView implements Notificati
                 LauncherIconController.LauncherIcon icon = availableIcons.get(position);
                 holderView.bind(icon);
                 ThemeBind.selectorBackground(holderView.iconView, Theme.createSimpleSelectorRoundRectDrawable(AndroidUtilities.dp(ICONS_ROUND_RADIUS), Color.TRANSPARENT, Theme.getColor(Theme.key_listSelector), Color.BLACK), null, ThemeBind.of(Theme.key_listSelector));
+                holderView.iconView.setOuterPadding(icon == LauncherIconController.LauncherIcon.DEFAULT ? 0 : AndroidUtilities.dp(5));
                 holderView.iconView.setForeground(icon.foreground);
             }
 
