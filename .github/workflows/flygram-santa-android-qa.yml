@@ -1,0 +1,26 @@
+name: Validate Android Santa QA entry
+on:
+  push:
+    branches: [dot/flygram-santa-android-gate]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+jobs:
+  qa-entry-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Test the isolated Java capability and verify the Android entry syntax
+        run: |
+          ui=TMessagesProj/src/main/java/org/telegram/ui
+          javac -d "$RUNNER_TEMP" "$ui/FlySantaEntryContract.java" tools/flygram-santa/FlySantaEntryContractTest.java
+          java -cp "$RUNNER_TEMP" org.telegram.ui.FlySantaEntryContractTest
+          java tools/flygram-santa/ParseFlySantaJava.java "$ui/FlyWinterActivity.java" "$ui/FlySantaEntryContract.java"

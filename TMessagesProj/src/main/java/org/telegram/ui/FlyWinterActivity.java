@@ -7,7 +7,14 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.view.View;
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.BuildVars;
+import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
+import org.telegram.tgnet.TLRPC;
+
+import java.util.HashMap;
+import java.util.Map;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.Cells.TextCell;
@@ -22,6 +29,8 @@ public final class FlyWinterActivity extends BaseFragment {
     private SharedPreferences prefs;
     private LinearLayout column;
     private boolean ru;
+    private TextCell santaRow;
+    private int santaRequestVersion;
 
     // The Android bundle filters local translations and the server language
     // packs do not have custom FlyGram keys.
@@ -73,12 +82,179 @@ public final class FlyWinterActivity extends BaseFragment {
         column.addView(note);
         group();
         section.setClipToOutline(true);
-        holidayRow(context, org.telegram.messenger.R.string.FlyWinterSecretSanta, null, true);
+        addSantaRow(context);
         holidayRow(context, org.telegram.messenger.R.string.FlyWinterTrades, null, true);
         holidayRow(context, org.telegram.messenger.R.string.FlyWinterGramExchange,
                 () -> presentFragment(new RiseGramEarningsActivity()), false);
         return fragmentView = scroll;
     }
+    private void addSantaRow(Context context) {
+        ++santaRequestVersion;
+        santaRow = null;
+        if (!FlySantaEntryContract.isQaRoute(context.getPackageName(), BuildVars.RISEGRAM_LINK_HOST)) {
+            return;
+        }
+        santaRow = new TextCell(context, getResourceProvider());
+        santaRow.setText(context.getString(R.string.FlyWinterSecretSanta), true);
+        santaRow.setBackground(Theme.getSelectorDrawable(false));
+        santaRow.setVisibility(View.GONE);
+        santaRow.setOnClickListener(v -> showSantaInstructions());
+        section.addView(santaRow, -1, -2);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (santaRow != null) {
+            santaRow.setVisibility(View.GONE);
+            requestSanta(false);
+        }
+    }
+
+    @Override
+    public void onPause() {
+        ++santaRequestVersion;
+        super.onPause();
+    }
+
+    @Override
+    public void onFragmentDestroy() {
+        ++santaRequestVersion;
+        santaRow = null;
+        super.onFragmentDestroy();
+    }
+
+    private void showSantaInstructions() {
+        if (getParentActivity() == null || santaRow == null || santaRow.getVisibility() != View.VISIBLE) {
+            return;
+        }
+        String message = ru
+                ? "В личном чате бота отправьте /santa_ready. Затем в тестовой супергруппе отправьте /santa_join.\n\n"
+                  + "Администратор создаёт мероприятие командой /santa_create с бюджетом и датами UTC и запускает /santa_draw. "
+                  + "Результат можно проверить в личке: /santa_my НОМЕР. Бот не списывает GRAM."
+                : "Send /santa_ready in the bot's private chat, then /santa_join in the test supergroup.\n\n"
+                  + "An admin creates the event with /santa_create (budget and UTC dates) and runs /santa_draw. "
+                  + "Check your assignment privately with /santa_my NUMBER. The bot does not debit GRAM.";
+        showDialog(new AlertDialog.Builder(getParentActivity())
+                .setTitle(getParentActivity().getString(R.string.FlyWinterSecretSanta))
+                .setMessage(message)
+                .setPositiveButton(ru ? "Открыть бота" : "Open bot", (dialog, which) -> requestSanta(true))
+                .setNegativeButton(ru ? "Отмена" : "Cancel", null)
+                .create());
+    }
+
+    private void requestSanta(boolean open) {
+        if (santaRow == null || getParentActivity() == null
+                || !FlySantaEntryContract.isQaRoute(santaRow.getContext().getPackageName(), BuildVars.RISEGRAM_LINK_HOST)) {
+            return;
+        }
+        final int epoch = ++santaRequestVersion;
+        final long activeUser = getUserConfig().getClientUserId();
+        if (activeUser <= 0) {
+            santaRow.setVisibility(View.GONE);
+            return;
+        }
+        final TLRPC.TL_help_getAppConfig config = new TLRPC.TL_help_getAppConfig();
+        config.hash = 0; // ask the current backend for a full response, never use a persisted capability
+        int reqId = getConnectionsManager().sendRequest(config, (result, error) -> AndroidUtilities.runOnUIThread(() -> {
+            if (!isCurrentSantaRequest(epoch, activeUser)) {
+                return;
+            }
+            FlySantaEntryContract.Ticket ticket = error == null && result instanceof TLRPC.TL_help_appConfig
+                    ? readSantaTicket((TLRPC.TL_help_appConfig) result, activeUser) : null;
+            if (ticket == null) {
+                santaUnavailable(open);
+                return;
+            }
+            resolveSantaBot(ticket, epoch, open);
+        }));
+        getConnectionsManager().bindRequestToGuid(reqId, classGuid);
+    }
+
+    private static FlySantaEntryContract.Ticket readSantaTicket(TLRPC.TL_help_appConfig response, long activeUser) {
+        if (!(response.config instanceof TLRPC.TL_jsonObject)) {
+            return null;
+        }
+        TLRPC.TL_jsonObject capability = null;
+        for (TLRPC.TL_jsonObjectValue item : ((TLRPC.TL_jsonObject) response.config).value) {
+            if (FlySantaEntryContract.CONFIG_KEY.equals(item.key)) {
+                if (capability != null || !(item.value instanceof TLRPC.TL_jsonObject)) {
+                    return null;
+                }
+                capability = (TLRPC.TL_jsonObject) item.value;
+            }
+        }
+        if (capability == null) {
+            return null;
+        }
+        Map<String, Object> fields = new HashMap<>();
+        for (TLRPC.TL_jsonObjectValue item : capability.value) {
+            if (item.key == null || fields.containsKey(item.key)) {
+                return null;
+            }
+            if (item.value instanceof TLRPC.TL_jsonString) {
+                fields.put(item.key, ((TLRPC.TL_jsonString) item.value).value);
+            } else if (item.value instanceof TLRPC.TL_jsonBool) {
+                fields.put(item.key, ((TLRPC.TL_jsonBool) item.value).value);
+            } else {
+                return null;
+            }
+        }
+        return FlySantaEntryContract.parse(fields, activeUser);
+    }
+
+    private boolean isCurrentSantaRequest(int epoch, long activeUser) {
+        return epoch == santaRequestVersion && santaRow != null && getParentActivity() != null
+                && getUserConfig().getClientUserId() == activeUser;
+    }
+
+    private void santaUnavailable(boolean open) {
+        santaRow.setVisibility(View.GONE);
+        if (open && getParentActivity() != null) {
+            showDialog(new AlertDialog.Builder(getParentActivity())
+                    .setTitle(getParentActivity().getString(R.string.FlyWinterSecretSanta))
+                    .setMessage(ru ? "Тестовый сервер пока не подтвердил доступность бота." : "The test server has not confirmed that the bot is available.")
+                    .setPositiveButton("OK", null)
+                    .create());
+        }
+    }
+
+    private void resolveSantaBot(FlySantaEntryContract.Ticket ticket, int epoch, boolean open) {
+        final TLRPC.TL_contacts_resolveUsername request = new TLRPC.TL_contacts_resolveUsername();
+        request.username = ticket.username;
+        int reqId = getConnectionsManager().sendRequest(request, (result, error) -> AndroidUtilities.runOnUIThread(() -> {
+            if (!isCurrentSantaRequest(epoch, ticket.userId)) {
+                return;
+            }
+            if (error != null || !(result instanceof TLRPC.TL_contacts_resolvedPeer)) {
+                santaUnavailable(open);
+                return;
+            }
+            TLRPC.TL_contacts_resolvedPeer resolved = (TLRPC.TL_contacts_resolvedPeer) result;
+            long peerId = resolved.peer instanceof TLRPC.TL_peerUser ? ((TLRPC.TL_peerUser) resolved.peer).user_id : 0;
+            for (TLRPC.User user : resolved.users) {
+                if (!FlySantaEntryContract.matchesPeer(ticket, getUserConfig().getClientUserId(), peerId, user.id,
+                        user.bot, user.deleted, user.min)) {
+                    continue;
+                }
+                getMessagesController().putUser(user, false);
+                santaRow.setVisibility(View.VISIBLE);
+                if (open) {
+                    Bundle args = new Bundle();
+                    args.putLong("user_id", user.id);
+                    if (getMessagesController().checkCanOpenChat(args, this)) {
+                        ChatActivity chat = new ChatActivity(args);
+                        chat.setCurrentAccount(currentAccount);
+                        presentFragment(chat);
+                    }
+                }
+                return;
+            }
+            santaUnavailable(open);
+        }));
+        getConnectionsManager().bindRequestToGuid(reqId, classGuid);
+    }
+
     private void holidayRow(Context context, int labelRes, Runnable open, boolean divider) {
         TextCell row = new TextCell(context, getResourceProvider());
         String label = org.telegram.messenger.ApplicationLoader.applicationContext.getString(labelRes);
