@@ -25,10 +25,12 @@ jobs:
       - name: Boot disposable Android 34 without network access for apps
         run: |
           set -eu
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           sudo chmod 666 /dev/kvm
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
           image='system-images;android-34;default;x86_64'
-          "$sdk/sdkmanager" "emulator" "$image" > /tmp/sdk.log
+          "$sdk/sdkmanager" "emulator" "platform-tools" "$image" > /tmp/sdk.log
           echo no | "$sdk/avdmanager" create avd --force --name flytest --package "$image"
           nohup "$ANDROID_HOME/emulator/emulator" -avd flytest -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 3072 > /tmp/boot.log 2>&1 &
           timeout 150 adb wait-for-device || { tail /tmp/boot.log; exit 1; }
