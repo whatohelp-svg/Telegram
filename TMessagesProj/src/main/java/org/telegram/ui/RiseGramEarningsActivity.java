@@ -1,6 +1,7 @@
 package org.telegram.ui;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.Cells.TextSettingsCell;
@@ -35,6 +36,7 @@ import java.nio.charset.StandardCharsets;
 public class RiseGramEarningsActivity extends BaseFragment {
     private static final String PREFS = "risegram_api_session";
     private static final String TOKEN_KEY = "session_token";
+    private static final String SESSION_GENERATION_KEY = "session_generation";
     private static final java.util.concurrent.Executor NETWORK = java.util.concurrent.Executors.newSingleThreadExecutor();
     private EditText phoneInput, codeInput, amountInput;
     private TextView statusView;
@@ -43,6 +45,8 @@ public class RiseGramEarningsActivity extends BaseFragment {
     private ButtonWithCounterView submit;
     private boolean reverse, ready, disposed, confirming;
     private String sessionToken;
+    private long sessionOwner;
+    private SharedPreferences sessionPreferences;
     private boolean busy;
 
     private interface ApiCall { JSONObject run() throws Exception; }
@@ -50,7 +54,12 @@ public class RiseGramEarningsActivity extends BaseFragment {
 
     private static final class ApiException extends IOException {
         final int status;
-        ApiException(int status, String message) { super(message); this.status = status; }
+        final String code;
+        ApiException(int status, String code, String message) {
+            super(message);
+            this.status = status;
+            this.code = code;
+        }
     }
 
     @Override public View createView(Context context) {
@@ -59,7 +68,9 @@ public class RiseGramEarningsActivity extends BaseFragment {
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override public void onItemClick(int id) { if (id == -1) finishFragment(); }
         });
-        sessionToken = context.getSharedPreferences(PREFS + "_" + getUserConfig().getClientUserId(), Context.MODE_PRIVATE).getString(TOKEN_KEY, null);
+        sessionOwner = getUserConfig().getClientUserId();
+        sessionPreferences = sessionOwner == 0 ? null : context.getSharedPreferences(PREFS + "_" + sessionOwner, Context.MODE_PRIVATE);
+        sessionToken = sessionPreferences == null ? null : sessionPreferences.getString(TOKEN_KEY, null);
         ScrollView scroll = new ScrollView(context);
         scroll.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
         LinearLayout content = column(scroll.getContext());
@@ -205,7 +216,19 @@ public class RiseGramEarningsActivity extends BaseFragment {
     private void setStatus(String value) { if (statusView != null) statusView.setText(value); }
 
     private void runApi(String loading, ApiCall call, ApiResult result) {
+        runApi(loading, call, result, null, false);
+    }
+
+    private void runApi(String loading, ApiCall call, ApiResult result, String authenticatedToken, boolean persistVerification) {
         if (busy) return;
+        final SharedPreferences preferences = sessionPreferences;
+        final long owner = sessionOwner;
+        final int account = currentAccount;
+        if (preferences == null || owner == 0 || UserConfig.getInstance(account).getClientUserId() != owner) {
+            setStatus("Сначала войдите в аккаунт FlyGram.");
+            return;
+        }
+        final long generation = preferences.getLong(SESSION_GENERATION_KEY, 0);
         busy = true;
         phoneInput.setEnabled(false);
         setStatus(loading);
@@ -217,18 +240,65 @@ public class RiseGramEarningsActivity extends BaseFragment {
             JSONObject finalResponse = response;
             Exception finalFailure = failure;
             AndroidUtilities.runOnUIThread(() -> {
+                if (UserConfig.getInstance(account).getClientUserId() != owner) return;
+                if (preferences.getLong(SESSION_GENERATION_KEY, 0) != generation) {
+                    if (!disposed && getParentActivity() != null) {
+                        busy = false;
+                        submit.setLoading(false);
+                        sessionToken = preferences.getString(TOKEN_KEY, null);
+                        if (sessionToken == null || sessionToken.isEmpty()) showLogin();
+                        else showWallet();
+                    }
+                    return;
+                }
+                // A successful OTP response consumes the code. Save its session even if
+                // the user left this screen while the verified response was in flight.
+                if (persistVerification && finalFailure == null && finalResponse != null) {
+                    String verifiedToken = finalResponse.optString("token", "");
+                    if (!verifiedToken.isEmpty() && !preferences.contains(TOKEN_KEY)) {
+                        preferences.edit().putString(TOKEN_KEY, verifiedToken).apply();
+                    }
+                }
+                boolean invalidated = finalFailure instanceof ApiException
+                    && shouldForgetSession(authenticatedToken, preferences.getString(TOKEN_KEY, null),
+                        ((ApiException) finalFailure).status, ((ApiException) finalFailure).code);
+                if (invalidated) preferences.edit().remove(TOKEN_KEY).apply();
                 if (disposed || getParentActivity() == null) return;
                 busy = false;
                 submit.setLoading(false);
                 phoneInput.setEnabled(codeInput.getVisibility() != View.VISIBLE);
                 if (finalFailure != null) {
-                    if (finalFailure instanceof ApiException && ((ApiException) finalFailure).status == 401) clearSession();
-                    setStatus(finalFailure.getMessage() == null ? "Ошибка запроса к серверу FlyGram" : finalFailure.getMessage());
+                    if (invalidated) {
+                        sessionToken = null;
+                        showLogin();
+                        setStatus("Сессия обмена истекла или была отозвана. Подтвердите вход заново.");
+                    } else {
+                        showRequestError(finalFailure);
+                    }
                     return;
                 }
                 result.onResult(finalResponse == null ? new JSONObject() : finalResponse);
             });
         });
+    }
+
+    static boolean shouldForgetSession(String sentToken, String storedToken, int status, String code) {
+        return status == 401 && "unauthorized".equals(code) && sentToken != null && sentToken.equals(storedToken);
+    }
+
+    private void showRequestError(Exception error) {
+        if (error instanceof ApiException) {
+            String code = ((ApiException) error).code;
+            if ("invalid_code".equals(code)) {
+                setStatus("Код неверный или истёк. Введите актуальный код из бота или запросите новый.");
+                return;
+            }
+            if ("terms_acceptance_required".equals(code)) {
+                setStatus("Примите условия в @flygramauthbot, затем запросите новый код.");
+                return;
+            }
+        }
+        setStatus(error.getMessage() == null ? "Ошибка запроса к серверу FlyGram" : error.getMessage());
     }
 
     private JSONObject apiRequest(String method, String path, String token, JSONObject body) throws Exception {
@@ -265,7 +335,7 @@ public class RiseGramEarningsActivity extends BaseFragment {
             }
             JSONObject json = bytes.length == 0 ? new JSONObject() : new JSONObject(new String(bytes, StandardCharsets.UTF_8));
             if (status < 200 || status >= 300 || !json.optBoolean("ok", true)) {
-                throw new ApiException(status, json.optString("message", json.optString("error", "HTTP " + status)));
+                throw new ApiException(status, json.optString("error", ""), json.optString("message", json.optString("error", "HTTP " + status)));
             }
             return json;
         } finally {
@@ -274,6 +344,16 @@ public class RiseGramEarningsActivity extends BaseFragment {
     }
 
     private void requestCode() {
+        // A previous, now-closed exchange screen may have saved the verified
+        // session since this instance was created.
+        if (sessionPreferences != null && getUserConfig().getClientUserId() == sessionOwner) {
+            String saved = sessionPreferences.getString(TOKEN_KEY, null);
+            if (saved != null && !saved.isEmpty()) {
+                sessionToken = saved;
+                showWallet();
+                return;
+            }
+        }
         String phone = phoneInput == null ? "" : phoneInput.getText().toString().trim();
         if (phone.isEmpty()) { setStatus("Введи номер аккаунта FlyGram"); return; }
         runApi("Отправляем код…", () -> {
@@ -288,7 +368,7 @@ public class RiseGramEarningsActivity extends BaseFragment {
             submit.setText("Подтвердить");
             secondary.setText("Изменить номер или запросить новый код", false);
             ((View) secondary.getParent()).setVisibility(View.VISIBLE);
-            setStatus("Введите код из @flygramauthbot.");
+            setStatus("Введите код из @flygramauthbot. Если бот предложил принять условия, примите их и запросите новый код.");
         });
     }
 
@@ -302,17 +382,19 @@ public class RiseGramEarningsActivity extends BaseFragment {
             body.put("code", code);
             return apiRequest("POST", "/api/auth/verify", null, body);
         }, response -> {
-            sessionToken = response.optString("token", "");
-            if (sessionToken.isEmpty()) { setStatus("Сервер не выдал сессию"); return; }
-            getParentActivity().getSharedPreferences(PREFS + "_" + getUserConfig().getClientUserId(), Context.MODE_PRIVATE).edit().putString(TOKEN_KEY, sessionToken).apply();
+            sessionToken = sessionPreferences.getString(TOKEN_KEY, null);
+            if (sessionToken == null || sessionToken.isEmpty()) { setStatus("Сервер не выдал сессию"); return; }
             AndroidUtilities.hideKeyboard(codeInput);
             showWallet();
-        });
+        }, null, true);
     }
 
     private void clearSession() {
         sessionToken = null;
-        if (getParentActivity() != null) getParentActivity().getSharedPreferences(PREFS + "_" + getUserConfig().getClientUserId(), Context.MODE_PRIVATE).edit().remove(TOKEN_KEY).apply();
+        if (sessionPreferences != null && getUserConfig().getClientUserId() == sessionOwner) {
+            sessionPreferences.edit().remove(TOKEN_KEY)
+                .putLong(SESSION_GENERATION_KEY, sessionPreferences.getLong(SESSION_GENERATION_KEY, 0) + 1).apply();
+        }
         showLogin();
     }
 
@@ -324,7 +406,7 @@ public class RiseGramEarningsActivity extends BaseFragment {
         runApi("Обновляем баланс…", () -> apiRequest("GET", "/api/me", token, null), response -> {
             if (!updateBalances(response.optJSONObject("user"))) setStatus("Не удалось получить баланс.");
             else setStatus("");
-        });
+        }, token, false);
     }
 
     private void exchange(String direction) {
@@ -369,7 +451,7 @@ public class RiseGramEarningsActivity extends BaseFragment {
             amountInput.setText("");
             if (updateBalances(balances) || updateBalances(user)) setStatus("Обмен выполнен");
             else loadBalances();
-        });
+        }, token, false);
     }
 
     private boolean updateBalances(JSONObject user) {
