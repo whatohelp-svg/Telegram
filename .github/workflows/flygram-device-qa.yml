@@ -23,26 +23,6 @@ jobs:
           src=TMessagesProj/src/main/java/org/telegram/ui
           javac -d /tmp/gate tools/flygram/FlyGateCheck.java "$src/FlyGramAdminCapabilityGate.java" "$src/FlyGramDropPreviewDraft.java"
           java -ea -cp /tmp/gate org.telegram.ui.FlyGateCheck
-      - name: Verify 14.4 and 14.5 artifacts
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -eu
-          fetch_apk() {
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$1/zip" > package.zip
-            echo "$2  package.zip" | sha256sum -c
-            unzip -p package.zip '*.apk' > "$3.apk"
-          }
-          fetch_apk 17296650345 c373115d78b5b57699abe3e6a8ce3d48a4ef6c5bbef39428e3a3b9d9d6f33a94 old
-          repo="repos/$GITHUB_REPOSITORY/actions/runs/50459892954"
-          [[ $(gh api "$repo" --jq .head_sha) == 9114a75d03e7fb2dc0c744bb2b744bf1ba35fca5 ]]
-          for attempt in {1..24}; do
-            if [[ $(gh api "$repo" --jq .status) == completed ]]; then break; fi
-            sleep 12
-          done
-          [[ $(gh api "$repo" --jq .conclusion) == success ]]
-          read -r artifact digest < <(gh api "$repo/artifacts" --jq '.artifacts[] | select(.name=="FlyGram-Android-14.5-test") | [.id,.digest] | @tsv')
-          fetch_apk "$artifact" "${digest#sha256:}" new
       - name: Boot disposable Android 34 without network access for apps
         run: |
           set -eu
@@ -66,7 +46,29 @@ jobs:
           adb shell cmd connectivity airplane-mode enable
           adb shell svc wifi disable
           adb shell svc data disable
+          adb shell svc power stayon true
+          adb shell settings put system screen_off_timeout 1800000
           adb shell input keyevent 82
+      - name: Verify 14.4 and 14.5 artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          fetch_apk() {
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$1/zip" > package.zip
+            echo "$2  package.zip" | sha256sum -c
+            unzip -p package.zip '*.apk' > "$3.apk"
+          }
+          fetch_apk 17296650345 c373115d78b5b57699abe3e6a8ce3d48a4ef6c5bbef39428e3a3b9d9d6f33a94 old
+          repo="repos/$GITHUB_REPOSITORY/actions/runs/50460778737"
+          [[ $(gh api "$repo" --jq .head_sha) == b41706211b3f8ec2b907ba290321e3a07edbbc87 ]]
+          for attempt in {1..45}; do
+            if [[ $(gh api "$repo" --jq .status) == completed ]]; then break; fi
+            sleep 12
+          done
+          [[ $(gh api "$repo" --jq .conclusion) == success ]]
+          read -r artifact digest < <(gh api "$repo/artifacts" --jq '.artifacts[] | select(.name=="FlyGram-Android-14.5-test") | [.id,.digest] | @tsv')
+          fetch_apk "$artifact" "${digest#sha256:}" new
       - name: Cold starts and update preserving app sandbox
         run: |
           set -eu
@@ -83,6 +85,16 @@ jobs:
             adb pull /sdcard/screen.xml "$1.xml"
             adb exec-out screencap -p > "$1.png"
             if adb logcat -d -b crash | grep -F "Process: $package,"; then exit 1; fi
+            if [[ "$1" != old ]]; then
+              grep -q 'text="FlyGram"' "$1.xml"
+              read -r x y < <(python3 -c 'import xml.etree.ElementTree as ET, re,sys; n=next(n for n in ET.parse(sys.argv[1]).iter("node") if n.get("text","").lower()=="start messaging"); a,b,c,d=map(int,re.findall("[0-9]+", n.get("bounds")));print((a+c)//2,(b+d)//2)' "$1.xml")
+              adb shell input tap "$x" "$y"
+              sleep 3
+              adb shell uiautomator dump /sdcard/login.xml
+              adb pull /sdcard/login.xml "login-$1.xml"
+              adb exec-out screencap -p > "login-$1.png"
+              adb shell pidof "$package"
+            fi
             adb shell am force-stop "$package"
           }
           adb install old.apk
@@ -94,6 +106,18 @@ jobs:
           adb uninstall "$package"
           adb install new.apk
           run_app clean
+      - name: Check synthetic launch and phone-entry screenshots
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import base64, pathlib, xml.etree.ElementTree as ET
+          for image in pathlib.Path('.').glob('*.png'):
+              labels = [node.get('text') or node.get('content-desc') for node in ET.parse(image.with_suffix('.xml')).iter('node')]
+              print(image.stem, [s[:100] for s in labels if s][:16])
+              data=base64.b64encode(image.read_bytes()).decode()
+              for i in range(0,len(data),3000):
+                  print('OFFLINE_UI',image.stem,i,data[i:i+3000])
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
