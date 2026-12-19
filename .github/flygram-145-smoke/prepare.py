@@ -10,7 +10,7 @@ import zipfile
 
 CONFIG = Path(".github/flygram-145-smoke-inputs.json")
 WORK = Path("flygram-smoke-builds")
-BASELINE_SHA = "0dde1173a8f60780f61192c8540102651780771a"
+BASELINE_SHA = "63199634c749e045c0b92020c7e7c26fafd1995b"
 
 
 def gh(*args, **kwargs):
@@ -82,13 +82,14 @@ def main():
     versions = [d for d in (Path(os.environ["ANDROID_HOME"]) / "build-tools").iterdir() if re.fullmatch(r"\d+(?:\.\d+)+", d.name)]
     tools = max(versions, key=lambda p: tuple(map(int, p.name.split("."))))
     exe = {name: str(tools / name) for name in ("aapt", "apksigner")}
-    old = pin(spec["baseline"], "baseline", BASELINE_SHA, 50458992229, "FlyGram-Android-14.5-admin-test", "14.5", exe)
+    old = pin(spec["baseline"], "baseline", BASELINE_SHA, 50474928929, "FlyGram-Android-14.5-native-admin-paired", "14.5", exe)
     candidate = spec["candidate"]
     head_sha, run_id, artifact_name = candidate["commit"], candidate["run_id"], candidate["name"]
     assert re.fullmatch(r"[a-f0-9]{40}", head_sha), "Candidate requires an exact Git SHA"
     assert type(run_id) is int and run_id > 0, "Candidate requires an exact workflow run ID"
     assert re.fullmatch(r"FlyGram-Android-14\.5(?:-[A-Za-z0-9-]+)?", artifact_name)
     new = pin(candidate, "candidate", head_sha, run_id, artifact_name, "14.5", exe)
+    inspect_grouped_resources(WORK / "candidate.apk", exe["aapt"])
     same_package = old["package"] == new["package"]
     same_signers = old["certs"] == new["certs"]
     version_ok = old["code"] <= new["code"]
@@ -103,6 +104,28 @@ def main():
         return
     (WORK / "identity").write_text("\n".join([old["package"], str(old["code"]), str(new["code"])]) + "\n")
     summary(f"- Verified both source APKs: same package and signer set; version codes {old['code']} → {new['code']}.")
+
+
+def inspect_grouped_resources(apk, aapt):
+    # Static bundle check only; do not sign in or bypass the native owner gate.
+    markers = (
+        "FlyGramNativeAdminGroupManagement", "FlyGramNativeAdminGroupAccounts",
+        "FlyGramNativeAdminGroupEconomy", "FlyGramNativeAdminGiftMarket",
+    )
+    values = ("Management", "Accounts", "Economy", "Gift resale market",
+              "Управление", "Аккаунты", "Экономика", "Рынок подарков")
+    tool = Path(aapt).with_name("aapt2")
+    if not tool.is_file():
+        print("Grouped resource inspection unavailable (no aapt2).")
+        return
+    report = subprocess.run([str(tool), "dump", "resources", str(apk)], capture_output=True, text=True, errors="replace")
+    if report.returncode:
+        print("Grouped resource inspection failed to dump candidate table; offline update check remains independent.")
+        return
+    found = sum(name in report.stdout for name in markers)
+    english = sum(value in report.stdout for value in values[:4])
+    russian = sum(value in report.stdout for value in values[4:])
+    summary(f"- Grouped bundle resource inspection: {found}/4 keys, {english}/4 English labels, {russian}/4 Russian labels. No protected UI was opened.")
 
 
 def summary(line):

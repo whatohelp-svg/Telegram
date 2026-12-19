@@ -1,7 +1,7 @@
-name: Smoke test previous FlyGram 14.5 to paired 14.5
+name: Smoke test FlyGram 14.5 paired to grouped update
 on:
   push:
-    branches: [dot/flygram-145-paired-update-smoke]
+    branches: [dot/flygram-145-grouped-update-smoke]
     paths: ['.github/flygram-145-smoke-inputs.json']
 permissions:
   contents: read

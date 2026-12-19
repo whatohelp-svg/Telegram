@@ -7,7 +7,7 @@ mapfile -t identity < "$work/identity"
 pkg="${identity[0]}"
 baseline_code="${identity[1]}"
 candidate_code="${identity[2]}"
-marker="flygram-ci-14.5-to-paired-v1"
+marker="flygram-ci-paired-to-grouped-v1"
 marker_path="files/.flygram_ci_upgrade_marker"
 
 summary() {
@@ -94,7 +94,7 @@ adb shell am force-stop "$pkg"
 adb install -r "$work/candidate.apk"
 [[ "$(installed_version)" == "$candidate_code" ]]
 [[ "$(adb shell "run-as $pkg cat $marker_path" | tr -d '\r')" == "$marker" ]]
-verify_launch '14.5 paired in-place upgrade'
+verify_launch '14.5 grouped in-place upgrade'
 [[ "$(adb shell "run-as $pkg cat $marker_path" | tr -d '\r')" == "$marker" ]]
-summary '- The app-private marker written in the previous 14.5 survived installation and launch of the paired 14.5.'
+summary '- The app-private marker written in paired 14.5 survived installation and launch of grouped 14.5.'
 summary '- No production network, account login, media, wallet or admin authorization was tested.'
