@@ -25,6 +25,7 @@ final class FlyGramAdminUsersActivity extends BaseFragment implements Notificati
     private FlyGramAdminCapabilityGate access;
     private LinearLayout content;
     private boolean loading, loaded;
+    private String search = "";
     private long requestId, nextBefore;
 
     @Override public boolean onFragmentCreate() {
@@ -88,6 +89,7 @@ final class FlyGramAdminUsersActivity extends BaseFragment implements Notificati
         nextBefore = 0;
         loading = loaded = false;
         rows.clear();
+        search = "";
         if (content != null) content.removeAllViews();
     }
 
@@ -139,14 +141,35 @@ final class FlyGramAdminUsersActivity extends BaseFragment implements Notificati
         content.removeAllViews();
         if (!canRead()) return;
         Context context = content.getContext();
+        final LinearLayout results = new LinearLayout(context);
+        results.setOrientation(LinearLayout.VERTICAL);
+        if (loaded || !rows.isEmpty()) {
+            content.addView(FlyGramAdminListControls.search(context, getResourceProvider(), search,
+                    FlyGramAdminListControls.label("Поиск по имени или @юзернейму", "Search by name or @username"), value -> {
+                        search = value;
+                        renderResults(results);
+                    }), -1, -2);
+            addLine(content, FlyGramAdminListControls.label("Поиск только среди загруженных пользователей", "Search only includes loaded users"), null);
+        }
+        content.addView(results, -1, -2);
+        renderResults(results);
+    }
+
+    private void renderResults(LinearLayout results) {
+        results.removeAllViews();
+        if (!canRead()) return;
+        final Context context = results.getContext();
+        int shown = 0;
         for (FlyGramAdminUsers.Row row : rows) {
+            if (!FlyGramAdminListFilter.user(row.displayName, row.username, search)) continue;
+            shown++;
             LinearLayout card = new LinearLayout(context);
             card.setOrientation(LinearLayout.VERTICAL);
             card.setPadding(dp(16), dp(11), dp(16), dp(11));
             card.setBackground(Theme.createRoundRectDrawable(dp(16), getThemedColor(Theme.key_windowBackgroundWhite)));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
             lp.bottomMargin = dp(8);
-            content.addView(card, lp);
+            results.addView(card, lp);
             TextView title = new TextView(context);
             title.setText(row.displayName.isEmpty() ? FlyGramAdminStrings.get(R.string.FlyGramNativeAdminUserNameless) : row.displayName);
             title.setTextSize(16);
@@ -161,20 +184,25 @@ final class FlyGramAdminUsersActivity extends BaseFragment implements Notificati
             card.addView(meta, -1, -2);
         }
         if (loading) {
-            addLine(R.string.Loading, null);
+            addLine(results, R.string.Loading, null);
         } else if (!loaded) {
-            addLine(R.string.FlyGramNativeAdminUsersUnavailable, null);
-            addLine(R.string.FlyGramNativeAdminRetry, () -> load(0));
+            addLine(results, R.string.FlyGramNativeAdminUsersUnavailable, null);
+            addLine(results, R.string.FlyGramNativeAdminRetry, () -> load(0));
         } else {
-            if (rows.isEmpty()) addLine(R.string.FlyGramNativeAdminUsersEmpty, null);
-            if (nextBefore != 0) addLine(R.string.FlyGramNativeAdminMore, () -> load(nextBefore));
-            addLine(R.string.FlyGramNativeAdminRefresh, () -> load(0));
+            if (rows.isEmpty()) addLine(results, R.string.FlyGramNativeAdminUsersEmpty, null);
+            else if (shown == 0) addLine(results, FlyGramAdminListControls.label("Нет совпадений среди загруженных", "No matches among loaded users"), null);
+            if (nextBefore != 0) addLine(results, R.string.FlyGramNativeAdminMore, () -> load(nextBefore));
+            addLine(results, R.string.FlyGramNativeAdminRefresh, () -> load(0));
         }
     }
 
-    private void addLine(int key, Runnable action) {
-        TextView text = new TextView(content.getContext());
-        text.setText(FlyGramAdminStrings.get(key));
+    private void addLine(LinearLayout target, int key, Runnable action) {
+        addLine(target, FlyGramAdminStrings.get(key), action);
+    }
+
+    private void addLine(LinearLayout target, String label, Runnable action) {
+        TextView text = new TextView(target.getContext());
+        text.setText(label);
         text.setGravity(Gravity.CENTER);
         text.setPadding(dp(12), dp(8), dp(12), dp(8));
         text.setMinHeight(dp(48));
@@ -184,6 +212,6 @@ final class FlyGramAdminUsersActivity extends BaseFragment implements Notificati
             text.setBackground(Theme.getSelectorDrawable(false));
             text.setOnClickListener(v -> action.run());
         }
-        content.addView(text, -1, -2);
+        target.addView(text, -1, -2);
     }
 }

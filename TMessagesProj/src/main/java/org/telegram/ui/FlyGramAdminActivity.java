@@ -18,6 +18,7 @@ import org.telegram.messenger.R;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_stars;
 import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BackDrawable;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
@@ -43,6 +44,8 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
     private boolean dropsLoading;
     private boolean dropsLoaded;
     private boolean dropError;
+    private String dropSearch = "";
+    private FlyGramAdminListFilter.Status dropStatus = FlyGramAdminListFilter.Status.ALL;
     private FlyGramAdminOverview overview;
     private long overviewRequest;
     private boolean overviewLoading;
@@ -173,6 +176,8 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
         overview = null;
         overviewLoading = false;
         dropRows.clear();
+        dropSearch = "";
+        dropStatus = FlyGramAdminListFilter.Status.ALL;
         nextBefore = 0;
         dropsLoaded = false;
         dropsLoading = false;
@@ -335,26 +340,14 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
             showGiftMarket(context);
             return;
         }
-        final boolean showDrops = section == Section.DROPS;
-        if (!showDrops && overview != null) {
+        if (section == Section.DROPS) {
+            showDropSection(context);
+            return;
+        }
+        if (overview != null) {
             showOverview(context, overview);
             return;
         }
-        if (showDrops && !dropRows.isEmpty()) {
-            for (FlyGramAdminTransport.Drop drop : dropRows) {
-                showDrop(context, drop);
-            }
-            if (dropsLoading) {
-                appendAction(context, R.string.Loading, null);
-            } else {
-                if (nextBefore != 0) {
-                    appendAction(context, R.string.FlyGramNativeAdminMore, () -> loadDrops(nextBefore));
-                }
-                appendAction(context, R.string.FlyGramNativeAdminRefresh, () -> loadDrops(0));
-            }
-            return;
-        }
-
         final LinearLayout card = new LinearLayout(context);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -365,13 +358,13 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
         column.addView(card, cardLayout);
 
         final ImageView icon = new ImageView(context);
-        icon.setImageResource(showDrops ? R.drawable.wallet_nft : R.drawable.settings_privacy);
+        icon.setImageResource(R.drawable.settings_privacy);
         icon.setColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlueText4), PorterDuff.Mode.SRC_IN);
         icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         card.addView(icon, dp(40), dp(40));
 
         final TextView heading = new TextView(context);
-        heading.setText(label(showDrops ? R.string.FlyGramNativeAdminDrops : R.string.FlyGramNativeAdminOverview));
+        heading.setText(label(R.string.FlyGramNativeAdminOverview));
         heading.setTextSize(18);
         heading.setGravity(Gravity.CENTER);
         heading.setTypeface(AndroidUtilities.bold());
@@ -380,24 +373,72 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
         card.addView(heading, -1, -2);
 
         final TextView status = new TextView(context);
-        if (!showDrops) {
-            status.setText(label(overviewLoading ? R.string.Loading : R.string.FlyGramNativeAdminOverviewUnavailable));
-        } else if (dropsLoading) {
-            status.setText(label(R.string.Loading));
-        } else if (dropsLoaded) {
-            status.setText(label(R.string.FlyGramNativeAdminDropsEmpty));
-        } else {
-            status.setText(label(R.string.FlyGramNativeAdminDropsUnavailable));
-        }
+        status.setText(label(overviewLoading ? R.string.Loading : R.string.FlyGramNativeAdminOverviewUnavailable));
         status.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
         status.setTextSize(15);
         status.setGravity(Gravity.CENTER);
         card.addView(status, -1, -2);
-        if (showDrops && dropError) {
-            appendAction(context, R.string.FlyGramNativeAdminRetry, () -> loadDrops(0));
-        } else if (!showDrops && grant.canReadOverview && !overviewLoading) {
-            appendAction(context, R.string.FlyGramNativeAdminRetry, this::loadOverview);
+        if (grant.canReadOverview && !overviewLoading) appendAction(context, R.string.FlyGramNativeAdminRetry, this::loadOverview);
+    }
+
+    private void showDropSection(Context context) {
+        final LinearLayout results = new LinearLayout(context);
+        results.setOrientation(LinearLayout.VERTICAL);
+        if (dropsLoaded || !dropRows.isEmpty()) {
+            column.addView(FlyGramAdminListControls.search(context, getResourceProvider(), dropSearch,
+                    FlyGramAdminListControls.label("Название или ID подарка", "Title or gift ID"), value -> {
+                        dropSearch = value;
+                        renderDropResults(context, results);
+                    }), -1, -2);
+            final String[] choices = {
+                FlyGramAdminListControls.label("Все", "All"),
+                FlyGramAdminListControls.label("Активные", "Active"),
+                FlyGramAdminListControls.label("Приостановлены", "Paused")
+            };
+            final String statusTitle = FlyGramAdminListControls.label("Статус", "Status");
+            final TextCell status = new TextCell(context, getResourceProvider());
+            status.setTextAndValue(statusTitle, choices[dropStatus.ordinal()], false);
+            status.setBackground(Theme.createRoundRectDrawable(dp(16), getThemedColor(Theme.key_windowBackgroundWhite)));
+            status.setOnClickListener(v -> {
+                if (!canReadDrops() || getParentActivity() == null) return;
+                showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(statusTitle).setItems(choices, (dialog, which) -> {
+                    if (!canReadDrops() || which < 0 || which >= choices.length) return;
+                    dropStatus = FlyGramAdminListFilter.Status.values()[which];
+                    status.setTextAndValue(statusTitle, choices[which], false);
+                    renderDropResults(context, results);
+                }).create());
+            });
+            LinearLayout.LayoutParams spacing = new LinearLayout.LayoutParams(-1, -2);
+            spacing.topMargin = dp(8);
+            column.addView(status, spacing);
+            appendAction(column, FlyGramAdminListControls.label("Фильтры только по загруженным дропам", "Filters only include loaded drops"), null);
         }
+        column.addView(results, -1, -2);
+        renderDropResults(context, results);
+    }
+
+    private void renderDropResults(Context context, LinearLayout results) {
+        results.removeAllViews();
+        if (!canReadDrops()) return;
+        int shown = 0;
+        for (FlyGramAdminTransport.Drop drop : dropRows) {
+            if (!FlyGramAdminListFilter.drop(drop.title, drop.id, drop.enabled, dropSearch, dropStatus)) continue;
+            shown++;
+            showDrop(context, results, drop);
+        }
+        if (dropsLoading) {
+            appendAction(results, label(R.string.Loading), null);
+            return;
+        }
+        if (!dropsLoaded) {
+            appendAction(results, label(R.string.FlyGramNativeAdminDropsUnavailable), null);
+            if (dropError) appendAction(results, label(R.string.FlyGramNativeAdminRetry), () -> loadDrops(0));
+            return;
+        }
+        if (dropRows.isEmpty()) appendAction(results, label(R.string.FlyGramNativeAdminDropsEmpty), null);
+        else if (shown == 0) appendAction(results, FlyGramAdminListControls.label("Нет совпадений среди загруженных", "No matches among loaded drops"), null);
+        if (nextBefore != 0) appendAction(results, label(R.string.FlyGramNativeAdminMore), () -> loadDrops(nextBefore));
+        appendAction(results, label(R.string.FlyGramNativeAdminRefresh), () -> loadDrops(0));
     }
 
     private void showMenu(Context context, FlyGramAdminCapabilityGate.Grant grant) {
@@ -486,7 +527,7 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
         card.addView(row, -1, -2);
     }
 
-    private void showDrop(Context context, FlyGramAdminTransport.Drop drop) {
+    private void showDrop(Context context, LinearLayout results, FlyGramAdminTransport.Drop drop) {
         final LinearLayout item = new LinearLayout(context);
         item.setGravity(Gravity.CENTER_VERTICAL);
         item.setPadding(dp(14), dp(12), dp(14), dp(12));
@@ -549,7 +590,7 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
 
         final LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = dp(10);
-        column.addView(item, lp);
+        results.addView(item, lp);
     }
 
     private TLRPC.Document nativePreview(FlyGramAdminTransport.Drop drop) {
@@ -587,8 +628,13 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
     }
 
     private void appendAction(Context context, int label, Runnable action) {
-        final TextView view = new TextView(context);
-        view.setText(label(label));
+        appendAction(column, label(label), action);
+    }
+
+    private void appendAction(LinearLayout target, String label, Runnable action) {
+        final TextView view = new TextView(target.getContext());
+        view.setText(label);
+        view.setPadding(dp(8), dp(6), dp(8), dp(6));
         view.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueText4));
         view.setTextSize(15);
         view.setGravity(Gravity.CENTER);
@@ -597,7 +643,7 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
             view.setBackground(Theme.getSelectorDrawable(false));
             view.setOnClickListener(v -> action.run());
         }
-        column.addView(view, -1, -2);
+        target.addView(view, -1, -2);
     }
 
 }
