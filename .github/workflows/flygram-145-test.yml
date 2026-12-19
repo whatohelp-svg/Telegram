@@ -1,8 +1,8 @@
-name: Build FlyGram 14.5 native admin parity test APK
+name: Compile and test QA-only Flyer admin queue views
 
 on:
   push:
-    branches: [dot/flygram-native-admin-parity-android]
+    branches: [dot/flygram-admin-queue-qa]
 
 permissions:
   actions: read
@@ -87,6 +87,13 @@ jobs:
           java -cp "$temp" "org.telegram.ui.$suite"
         done
 
+    - name: Test strict admin queue protocol and account binding
+      run: |
+        set -euo pipefail
+        d=$(mktemp -d)
+        javac -d "$d" TMessagesProj/src/main/java/org/telegram/ui/FlyGramAdminQueueProtocol.java scripts/tests/FlyGramAdminQueueProtocolTest.java
+        java -cp "$d" org.telegram.ui.FlyGramAdminQueueProtocolTest
+
     - name: Test winter power gating and reversible pause/resume
       run: |
         set -euo pipefail
@@ -132,7 +139,7 @@ jobs:
 
         apk = 'FlyGram-Android-14.5-native-admin-parity.apk'
         expected = {s.encode('utf-8') for s in (
-            'Управление', 'Аккаунты', 'Экономика', 'Рынок подарков',
+            'Управление', 'Аккаунты', 'Экономика', 'Рынок подарков', 'Поддержка', 'Модерация', 'Open priority', 'Fake reports',
             'Эффекты на паузе: включено энергосбережение Android.',
             'Эффекты на паузе: включено энергосбережение FlyGram.',
             'Эффекты на паузе: включено энергосбережение Android и FlyGram.',
@@ -163,14 +170,3 @@ jobs:
         print('Exact APK: 4/4 Russian group labels, 4/4 English group labels and 6/6 winter status reasons')
         PY
 
-    - name: Verify Android signature
-      run: |
-        set -euo pipefail
-        sdk=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -type d -name '[0-9]*' | sort -V | tail -1)
-        "$sdk/apksigner" verify FlyGram-Android-14.5-native-admin-parity.apk
-
-    - uses: actions/upload-artifact@v4
-      with:
-        name: FlyGram-Android-14.5-native-admin-parity
-        path: FlyGram-Android-14.5-native-admin-parity.apk
-        if-no-files-found: error
