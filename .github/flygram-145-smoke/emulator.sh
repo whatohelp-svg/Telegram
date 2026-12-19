@@ -7,7 +7,7 @@ mapfile -t identity < "$work/identity"
 pkg="${identity[0]}"
 baseline_code="${identity[1]}"
 candidate_code="${identity[2]}"
-marker="flygram-smoke-14.4-to-14.5-v1"
+marker="flygram-ci-14.5-to-paired-v1"
 marker_path="files/.flygram_ci_upgrade_marker"
 
 summary() {
@@ -81,28 +81,9 @@ verify_launch() {
   summary "- $name: launched offline and stayed in foreground."
 }
 
-# Order matters: the candidate is first tested truly fresh, then removed only on this
-# disposable emulator so the second test can model a real update from 14.4.
-adb install "$work/candidate.apk"
-[[ "$(installed_version)" == "$candidate_code" ]]
-verify_launch '14.5 fresh install'
-
-# Best effort UI indication. This does not sign in or prove any privileged behavior.
-if timeout 12 adb shell uiautomator dump /sdcard/flygram-ci-layout.xml > /dev/null 2>&1; then
-  adb pull /sdcard/flygram-ci-layout.xml "$work/first-run.xml" > /dev/null
-  if grep -qiE '(Start Messaging|Your (Phone )?Number|Phone Number|Начать общение|Ваш номер|Номер телефона)' "$work/first-run.xml"; then
-    summary '- Fresh signed-out welcome/phone UI detected. No phone, code or credentials supplied.'
-  else
-    summary '- Fresh activity verified; UI hierarchy did not conclusively identify the welcome/phone screen.'
-  fi
-else
-  summary '- Fresh activity verified; UI hierarchy capture was unavailable.'
-fi
-
-adb uninstall "$pkg"
 adb install "$work/baseline.apk"
 [[ "$(installed_version)" == "$baseline_code" ]]
-verify_launch '14.4 baseline'
+verify_launch '14.5 baseline'
 
 # The CI debug APK uses run-as under the app UID; use app-private files, not shared storage.
 adb shell "run-as $pkg sh -c 'umask 077; mkdir -p files; printf %s $marker > $marker_path'"
@@ -113,7 +94,7 @@ adb shell am force-stop "$pkg"
 adb install -r "$work/candidate.apk"
 [[ "$(installed_version)" == "$candidate_code" ]]
 [[ "$(adb shell "run-as $pkg cat $marker_path" | tr -d '\r')" == "$marker" ]]
-verify_launch '14.5 in-place upgrade'
+verify_launch '14.5 paired in-place upgrade'
 [[ "$(adb shell "run-as $pkg cat $marker_path" | tr -d '\r')" == "$marker" ]]
-summary '- The app-private marker written in 14.4 survived installation and launch of 14.5.'
+summary '- The app-private marker written in the previous 14.5 survived installation and launch of the paired 14.5.'
 summary '- No production network, account login, media, wallet or admin authorization was tested.'

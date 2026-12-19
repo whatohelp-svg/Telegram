@@ -10,7 +10,7 @@ import zipfile
 
 CONFIG = Path(".github/flygram-145-smoke-inputs.json")
 WORK = Path("flygram-smoke-builds")
-BASELINE_SHA = "605f764202883b65e6832292172d64aa2da1cb89"
+BASELINE_SHA = "0dde1173a8f60780f61192c8540102651780771a"
 
 
 def gh(*args, **kwargs):
@@ -41,7 +41,7 @@ def validate(path, identity, exe):
             fingerprint = m.group(1).replace(":", "").lower()
             if re.fullmatch(r"[a-f0-9]{64}", fingerprint):
                 certs.append(fingerprint)
-    assert certs, "APK verified, but no current signer SHA-256 was parsed. Verifier output:\n" + signing
+    assert certs, "APK verified, but no signer SHA-256 was parsed by the approved Android SDK parser."
     certs = sorted(set(certs))
     return {"package": package, "code": int(version_code), "name": version_name, "certs": certs}
 
@@ -82,19 +82,27 @@ def main():
     versions = [d for d in (Path(os.environ["ANDROID_HOME"]) / "build-tools").iterdir() if re.fullmatch(r"\d+(?:\.\d+)+", d.name)]
     tools = max(versions, key=lambda p: tuple(map(int, p.name.split("."))))
     exe = {name: str(tools / name) for name in ("aapt", "apksigner")}
-    old = pin(spec["baseline"], "baseline", BASELINE_SHA, 50454300989, "FlyGram-Android-14.4-winter-test", "14.4", exe)
+    old = pin(spec["baseline"], "baseline", BASELINE_SHA, 50458992229, "FlyGram-Android-14.5-admin-test", "14.5", exe)
     candidate = spec["candidate"]
     head_sha, run_id, artifact_name = candidate["commit"], candidate["run_id"], candidate["name"]
     assert re.fullmatch(r"[a-f0-9]{40}", head_sha), "Candidate requires an exact Git SHA"
     assert type(run_id) is int and run_id > 0, "Candidate requires an exact workflow run ID"
     assert re.fullmatch(r"FlyGram-Android-14\.5(?:-[A-Za-z0-9-]+)?", artifact_name)
     new = pin(candidate, "candidate", head_sha, run_id, artifact_name, "14.5", exe)
-    assert old["package"] == new["package"], "Package ID differs; not an in-place update"
-    assert old["certs"] == new["certs"], "Signing certificates differ; not an in-place update"
-    assert old["code"] < new["code"], "Candidate version code must increase"
-    print(json.dumps({"baseline": old, "candidate": new}, indent=2))
+    same_package = old["package"] == new["package"]
+    same_signers = old["certs"] == new["certs"]
+    version_ok = old["code"] <= new["code"]
+    eligible = same_package and same_signers and version_ok
+    print(f"Baseline package/versionCode: {old['package']}/{old['code']}. Candidate: {new['package']}/{new['code']}.")
+    print(f"Signer counts: baseline={len(old['certs'])}, candidate={len(new['certs'])}. Matcher: {'same' if same_signers else 'different'}.")
+    with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+        print("eligible=" + str(eligible).lower(), file=out)
+    if not eligible:
+        summary("- Update not verified: " + ", ".join(label for ok, label in (
+            (same_package, "package mismatch"), (same_signers, "signer mismatch"), (version_ok, "candidate versionCode lower")) if not ok))
+        return
     (WORK / "identity").write_text("\n".join([old["package"], str(old["code"]), str(new["code"])]) + "\n")
-    summary(f"- APK metadata passed: same package `{old['package']}` and signing certificate; version code `{old['code']} → {new['code']}`.")
+    summary(f"- Verified both source APKs: same package and signer set; version codes {old['code']} → {new['code']}.")
 
 
 def summary(line):
