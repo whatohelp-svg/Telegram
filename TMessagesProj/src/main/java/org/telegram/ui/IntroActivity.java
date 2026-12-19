@@ -70,7 +70,6 @@ import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
-import org.telegram.ui.ActionBar.ThemeColors;
 import org.telegram.ui.ActionBar.ThemeDescription;
 import org.telegram.ui.Components.BottomPagesView;
 import org.telegram.ui.Components.LayoutHelper;
@@ -129,21 +128,23 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
     public boolean onFragmentCreate() {
         MessagesController.getGlobalMainSettings().edit().putLong("intro_crashed_time", System.currentTimeMillis()).apply();
 
+        // FlyGram's onboarding strings are not part of the remote language pack.
+        final boolean ru = "ru".equals(LocaleController.getInstance().getCurrentLocale().getLanguage());
         titles = new CharSequence[]{
                 "FlyGram",
-                LocaleController.getString(R.string.FlyIntroTitle2),
-                LocaleController.getString(R.string.FlyIntroTitle3),
-                LocaleController.getString(R.string.FlyIntroTitle5),
-                LocaleController.getString(R.string.FlyIntroTitle4),
-                LocaleController.getString(R.string.FlyIntroTitle6)
+                ru ? "Чаты" : "Chats",
+                ru ? "Группы" : "Groups",
+                ru ? "Подарки" : "Gifts",
+                ru ? "Устройства" : "Devices",
+                ru ? "Вход" : "Sign in"
         };
         messages = new String[]{
-                LocaleController.getString(R.string.FlyIntroMessage1),
-                LocaleController.getString(R.string.FlyIntroMessage2),
-                LocaleController.getString(R.string.FlyIntroMessage3),
-                LocaleController.getString(R.string.FlyIntroMessage5),
-                LocaleController.getString(R.string.FlyIntroMessage4),
-                LocaleController.getString(R.string.FlyIntroMessage6)
+                ru ? "Чаты, подарки и кошелёк GRAM." : "Chats, gifts and your GRAM wallet.",
+                ru ? "Отправляйте сообщения, фото и голосовые записи." : "Send messages, photos and voice notes.",
+                ru ? "Соберите друзей в одном чате." : "Bring friends together in a group chat.",
+                ru ? "Покажите любимые подарки в профиле." : "Keep your favourite gifts on your profile.",
+                ru ? "Проверяйте активные сеансы в настройках и завершайте ненужные." : "Check active sessions in Settings and sign out of devices you no longer use.",
+                ru ? "Введите номер FlyGram, привязанный к чату с ботом." : "Enter the FlyGram number linked to your bot chat."
         };
         return true;
     }
