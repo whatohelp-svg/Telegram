@@ -1,8 +1,8 @@
-name: Build FlyGram 14.5 admin test APK
+name: Build FlyGram 14.5 paired native admin test APK
 
 on:
   push:
-    branches: [dot/flygram-145-android-test]
+    branches: [dot/flygram-native-admin-paired-android]
   workflow_dispatch:
 
 permissions:
@@ -72,6 +72,21 @@ jobs:
         java-version: '17'
         distribution: temurin
 
+    - name: Test native admin Overview, artwork and Users policies
+      run: |
+        set -euo pipefail
+        src=TMessagesProj/src/main/java/org/telegram/ui
+        temp=$(mktemp -d)
+        trap 'rm -rf "$temp"' EXIT
+        javac -d "$temp" \
+          "$src/FlyGramAdminCapabilityGate.java" "$src/FlyGramAdminOverview.java" \
+          "$src/FlyGramAdminPreviewDocument.java" "$src/FlyGramAdminUsers.java" \
+          scripts/tests/FlyGramAdminOverviewTest.java scripts/tests/FlyGramAdminPreviewDocumentTest.java \
+          scripts/tests/FlyGramAdminUsersTest.java
+        for suite in FlyGramAdminOverviewTest FlyGramAdminPreviewDocumentTest FlyGramAdminUsersTest; do
+          java -cp "$temp" "org.telegram.ui.$suite"
+        done
+
     - name: Build and verify universal APK
       env:
         APP_ID: ${{ secrets.APP_ID }}
@@ -93,17 +108,93 @@ jobs:
             assert libs == {n for n in apk.namelist() if n.startswith('lib/') and n.endswith('.so')}
             for lib in libs:
                 assert apk.read(lib) == stable.read(lib), lib
-        binaries[0].rename('FlyGram-Android-14.5-admin-test.apk')
+        binaries[0].rename('FlyGram-Android-14.5-native-admin-paired.apk')
         PY2
 
-    - name: Verify Android signature
+    - name: Verify signature and package match previous 14.5 test APK
+      env:
+        GH_TOKEN: ${{ github.token }}
       run: |
         set -euo pipefail
         sdk=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -type d -name '[0-9]*' | sort -V | tail -1)
-        "$sdk/apksigner" verify FlyGram-Android-14.5-admin-test.apk
+        gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17298700630/zip" > baseline-145.zip
+        echo 'cf1d3a84fff555fe304520fa1eb4dc789071026ffbc5e10efca24a737ce63515  baseline-145.zip' | sha256sum -c
+        unzip -p baseline-145.zip FlyGram-Android-14.5-admin-test.apk > baseline-145.apk
+        signers() {
+          "$sdk/apksigner" verify --print-certs "$1" | sed -n 's/^Signer #[0-9][0-9]* certificate SHA-256 digest: //p' | sort
+        }
+        package_name() {
+          "$sdk/aapt" dump badging "$1" | sed -n "s/^package: name='\([a-zA-Z0-9_.]*\)'.*/\1/p"
+        }
+        version_code() {
+          "$sdk/aapt" dump badging "$1" | sed -n "s/^package:.*versionCode='\([0-9][0-9]*\)'.*/\1/p"
+        }
+        before=$(signers baseline-145.apk)
+        after=$(signers FlyGram-Android-14.5-native-admin-paired.apk)
+        [[ -n "$before" && "$before" == "$after" ]]
+        base_package=$(package_name baseline-145.apk)
+        new_package=$(package_name FlyGram-Android-14.5-native-admin-paired.apk)
+        [[ -n "$base_package" && "$base_package" == "$new_package" ]]
+        base_version=$(version_code baseline-145.apk)
+        new_version=$(version_code FlyGram-Android-14.5-native-admin-paired.apk)
+        [[ "$base_version" =~ ^[0-9]+$ && "$new_version" =~ ^[0-9]+$ && "$base_version" == "$new_version" ]]
+        echo "Both APKs verified; package $new_package, versionCode $new_version and signer set match the prior test."
 
     - uses: actions/upload-artifact@v4
       with:
-        name: FlyGram-Android-14.5-admin-test
-        path: FlyGram-Android-14.5-admin-test.apk
+        name: FlyGram-Android-14.5-native-admin-paired
+        path: FlyGram-Android-14.5-native-admin-paired.apk
         if-no-files-found: error
+
+  offline-update-check:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+    - name: Check emulator acceleration
+      id: acceleration
+      run: |
+        set -euo pipefail
+        if [[ -c /dev/kvm && ( ! -r /dev/kvm || ! -w /dev/kvm ) ]] && command -v setfacl >/dev/null; then
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm || true
+        fi
+        if [[ -r /dev/kvm && -w /dev/kvm ]]; then
+          echo 'available=true' >> "$GITHUB_OUTPUT"
+        else
+          echo 'available=false' >> "$GITHUB_OUTPUT"
+          echo '::notice::No usable KVM; offline device-update check skipped. APK build and identity checks are separate.'
+        fi
+
+    - uses: actions/download-artifact@v4
+      if: steps.acceleration.outputs.available == 'true'
+      with:
+        name: FlyGram-Android-14.5-native-admin-paired
+        path: candidate
+
+    - name: Install both test APKs offline and verify private data survives adb install -r
+      if: steps.acceleration.outputs.available == 'true'
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17298700630/zip" > baseline-145.zip
+        echo 'cf1d3a84fff555fe304520fa1eb4dc789071026ffbc5e10efca24a737ce63515  baseline-145.zip' | sha256sum -c
+        unzip -p baseline-145.zip FlyGram-Android-14.5-admin-test.apk > baseline-145.apk
+        sdk=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -type d -name '[0-9]*' | sort -V | tail -1)
+        package=$("$sdk/aapt" dump badging baseline-145.apk | sed -n "s/^package: name='\([a-zA-Z0-9_.]*\)'.*/\1/p")
+        [[ "$package" =~ ^[a-zA-Z][a-zA-Z0-9_.]+$ ]]
+        image='system-images;android-34;google_apis;x86_64'
+        sdkmanager --install emulator "$image"
+        echo no | avdmanager create avd -n FlyGramOfflineReview -k "$image" --force
+        "$ANDROID_HOME/emulator/emulator" -avd FlyGramOfflineReview -no-window -no-audio -no-snapshot \
+          -no-boot-anim -gpu swiftshader_indirect > emulator-review.log 2>&1 &
+        trap 'adb emu kill >/dev/null 2>&1 || true' EXIT
+        timeout 8m bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 5; done'
+        adb shell svc wifi disable
+        adb shell svc data disable
+        adb install baseline-145.apk
+        adb shell "run-as $package sh -c 'mkdir -p files && printf flygram-ci-offline > files/ci_update_marker'"
+        adb install -r candidate/FlyGram-Android-14.5-native-admin-paired.apk
+        marker=$(adb shell "run-as $package cat files/ci_update_marker" | tr -d '\r')
+        [[ "$marker" == "flygram-ci-offline" ]]
+        echo 'Offline adb install -r succeeded; previous app-private marker survived. No app login or network/backend checks were attempted.'
