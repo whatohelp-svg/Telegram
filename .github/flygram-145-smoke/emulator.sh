@@ -5,10 +5,8 @@ work=flygram-smoke-builds
 mapfile -t identity < "$work/identity"
 # Format already strictly matched by prepare.py; set -u also catches incomplete output.
 pkg="${identity[0]}"
-baseline="${identity[1]}"
-candidate="${identity[2]}"
-baseline_code="${identity[3]}"
-candidate_code="${identity[4]}"
+baseline_code="${identity[1]}"
+candidate_code="${identity[2]}"
 marker="flygram-smoke-14.4-to-14.5-v1"
 marker_path="files/.flygram_ci_upgrade_marker"
 
@@ -51,10 +49,10 @@ installed_version() {
 }
 
 verify_launch() {
-  local name="$1" activity="$2" foreground=0 activities output
+  local name="$1" foreground=0 activities output
   assert_offline
   adb shell am force-stop "$pkg"
-  output="$(timeout 60 adb shell am start -W -n "$pkg/$activity" | tr -d '\r')"
+  output="$(timeout 60 adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$pkg" | tr -d '\r')"
   printf '%s\n' "$output"
   grep -qx 'Status: ok' <<< "$output"
   for i in {1..20}; do
@@ -81,7 +79,7 @@ verify_launch() {
 # disposable emulator so the second test can model a real update from 14.4.
 adb install "$work/candidate.apk"
 [[ "$(installed_version)" == "$candidate_code" ]]
-verify_launch '14.5 fresh install' "$candidate"
+verify_launch '14.5 fresh install'
 
 # Best effort UI indication. This does not sign in or prove any privileged behavior.
 if timeout 12 adb shell uiautomator dump /sdcard/flygram-ci-layout.xml > /dev/null 2>&1; then
@@ -98,7 +96,7 @@ fi
 adb uninstall "$pkg"
 adb install "$work/baseline.apk"
 [[ "$(installed_version)" == "$baseline_code" ]]
-verify_launch '14.4 baseline' "$baseline"
+verify_launch '14.4 baseline'
 
 # The CI debug APK uses run-as under the app UID; use app-private files, not shared storage.
 adb shell "run-as $pkg sh -c 'umask 077; mkdir -p files; printf %s $marker > $marker_path'"
@@ -109,7 +107,7 @@ adb shell am force-stop "$pkg"
 adb install -r "$work/candidate.apk"
 [[ "$(installed_version)" == "$candidate_code" ]]
 [[ "$(adb shell "run-as $pkg cat $marker_path" | tr -d '\r')" == "$marker" ]]
-verify_launch '14.5 in-place upgrade' "$candidate"
+verify_launch '14.5 in-place upgrade'
 [[ "$(adb shell "run-as $pkg cat $marker_path" | tr -d '\r')" == "$marker" ]]
 summary '- The app-private marker written in 14.4 survived installation and launch of 14.5.'
 summary '- No production network, account login, media, wallet or admin authorization was tested.'
