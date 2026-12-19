@@ -31,9 +31,18 @@ def validate(path, identity, exe):
     package, version_code, version_name = (fields.get(k, "") for k in ("name", "versionCode", "versionName"))
     assert re.fullmatch(r"[a-zA-Z0-9_.]+", package) and version_code.isdecimal(), f"Invalid APK package metadata: {package_line!r}"
     assert version_name == identity or version_name == identity + ".0", f"Wrong version {version_name!r}"
-    signing = subprocess.check_output([exe["apksigner"], "verify", "--print-certs", str(path)], text=True)
-    certs = sorted(set(re.findall(r"^Signer #[0-9]+ certificate SHA-256 digest: ([a-fA-F0-9]{64})\s*$", signing, re.M)))
-    assert certs, "APK signature did not provide a signer certificate"
+    signing = subprocess.check_output([exe["apksigner"], "verify", "--verbose", "--print-certs", str(path)], text=True)
+    certs = []
+    for line in signing.splitlines():
+        # Some platform SDKs prefix the scheme/version (e.g. V3.1 Signer) or
+        # render the SHA-256 as colon-separated byte pairs.
+        m = re.search(r"\bsigner\b.*\bcertificate\s+SHA[- ]?256(?:\s+digest)?\s*:\s*([0-9a-f:]+)", line, re.I)
+        if m:
+            fingerprint = m.group(1).replace(":", "").lower()
+            if re.fullmatch(r"[a-f0-9]{64}", fingerprint):
+                certs.append(fingerprint)
+    assert certs, "APK verified, but no current signer SHA-256 was parsed. Verifier output:\n" + signing
+    certs = sorted(set(certs))
     return {"package": package, "code": int(version_code), "name": version_name, "certs": certs}
 
 
