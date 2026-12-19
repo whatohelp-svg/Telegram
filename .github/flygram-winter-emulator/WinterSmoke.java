@@ -115,7 +115,7 @@ public final class WinterSmoke extends Instrumentation {
         try {
             shell("dumpsys battery unplug");
             shell("cmd power set-mode 0");
-            final Intent intent = new Intent().setClassName(getTargetContext(), "org.telegram.ui.IntroActivity")
+            final Intent intent = new Intent().setClassName(getTargetContext(), "org.telegram.ui.LaunchActivity")
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             intro = startActivitySync(intent);
             ui(() -> {
