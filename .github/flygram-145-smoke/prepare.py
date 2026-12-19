@@ -1,0 +1,93 @@
+"""Materialize the two pinned, signed CI APKs; reject mixed-up builds."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import zipfile
+
+CONFIG = Path(".github/flygram-145-smoke-inputs.json")
+WORK = Path("flygram-smoke-builds")
+BASELINE_SHA = "605f764202883b65e6832292172d64aa2da1cb89"
+CANDIDATE_SHA = "98441832829f9ad2da7ea6ddec833d72d994b8b0"
+
+
+def gh(*args, **kwargs):
+    return subprocess.run(["gh", "api", *args], check=True, **kwargs)
+
+
+def digest(path):
+    with path.open("rb") as content:
+        return hashlib.file_digest(content, "sha256").hexdigest()
+
+
+def validate(path, identity, exe):
+    with zipfile.ZipFile(path) as package:
+        assert "lib/x86_64/libtmessages.49.so" in package.namelist(), "Missing x86_64 native library"
+    badging = subprocess.check_output([exe["aapt"], "dump", "badging", str(path)], text=True)
+    values = re.search(r"^package: name='([a-zA-Z0-9_.]+)' versionCode='([0-9]+)' versionName='([^']+)'", badging, re.M)
+    launcher = re.search(r"^launchable-activity: name='([a-zA-Z0-9_.$]+)'", badging, re.M)
+    assert values and launcher, "Package and launchable activity required"
+    package, version_code, version_name = values.groups()
+    assert version_name == identity or version_name == identity + ".0", f"Wrong version {version_name!r}"
+    signing = subprocess.check_output([exe["apksigner"], "verify", "--print-certs", str(path)], text=True)
+    certs = sorted(set(re.findall(r"^Signer #[0-9]+ certificate SHA-256 digest: ([a-fA-F0-9]{64})\s*$", signing, re.M)))
+    assert certs, "APK signature did not provide a signer certificate"
+    return {"package": package, "code": int(version_code), "name": version_name, "activity": launcher.group(1), "certs": certs}
+
+
+def pin(item, key, expected_sha, expected_run, expected_name, expected_version, exe):
+    remote_id = item["id"]
+    assert isinstance(remote_id, int) and remote_id > 0
+    expected_digest = item["archive_sha256"]
+    assert re.fullmatch(r"[a-f0-9]{64}", expected_digest)
+    repo = os.environ["GITHUB_REPOSITORY"]
+    assert repo.lower() == "whatohelp-svg/telegram"
+    base = f"repos/{repo}/actions/artifacts/{remote_id}"
+    raw = json.loads(gh(base, capture_output=True, text=True).stdout)
+    assert raw["id"] == remote_id and raw["name"] == expected_name and not raw["expired"]
+    assert raw["workflow_run"]["head_sha"] == expected_sha and raw["workflow_run"]["id"] == expected_run
+    assert raw["digest"] == f"sha256:{expected_digest}"
+    assert 0 < raw["size_in_bytes"] < 300_000_000
+    # Store only the selected APK; never extract arbitrary paths from an artifact.
+    archive, apk = WORK / (key + ".zip"), WORK / (key + ".apk")
+    with archive.open("wb") as out:
+        gh(base + "/zip", stdout=out)
+    assert archive.stat().st_size == raw["size_in_bytes"] and digest(archive) == expected_digest, f"{key}: archive digest/size mismatch"
+    with zipfile.ZipFile(archive) as z:
+        entries = [entry for entry in z.infolist() if not entry.is_dir() and entry.filename.lower().endswith(".apk")]
+        assert len(entries) == 1 and 0 < entries[0].file_size < 300_000_000, f"{key}: expected one APK"
+        with z.open(entries[0]) as payload, apk.open("wb") as out:
+            shutil.copyfileobj(payload, out)
+    archive.unlink()
+    result = validate(apk, expected_version, exe)
+    result["apk_sha256"] = digest(apk)
+    return result
+
+
+def main():
+    spec = json.loads(CONFIG.read_text())
+    WORK.mkdir(exist_ok=True)
+    versions = [d for d in (Path(os.environ["ANDROID_HOME"]) / "build-tools").iterdir() if re.fullmatch(r"\d+(?:\.\d+)+", d.name)]
+    tools = max(versions, key=lambda p: tuple(map(int, p.name.split("."))))
+    exe = {name: str(tools / name) for name in ("aapt", "apksigner")}
+    old = pin(spec["baseline"], "baseline", BASELINE_SHA, 50454300989, "FlyGram-Android-14.4-winter-test", "14.4", exe)
+    new = pin(spec["candidate"], "candidate", CANDIDATE_SHA, 50458209216, "FlyGram-Android-14.5-admin-test", "14.5", exe)
+    assert old["package"] == new["package"], "Package ID differs; not an in-place update"
+    assert old["certs"] == new["certs"], "Signing certificates differ; not an in-place update"
+    assert old["code"] < new["code"], "Candidate version code must increase"
+    print(json.dumps({"baseline": old, "candidate": new}, indent=2))
+    (WORK / "identity").write_text("\n".join([old["package"], old["activity"], new["activity"], str(old["code"]), str(new["code"])]) + "\n")
+    summary(f"- APK metadata passed: same package `{old['package']}` and signing certificate; version code `{old['code']} → {new['code']}`.")
+
+
+def summary(line):
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+            print(line, file=out)
+
+
+if __name__ == "__main__":
+    main()

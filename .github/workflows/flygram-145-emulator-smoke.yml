@@ -1,0 +1,31 @@
+name: Smoke test FlyGram 14.4 to 14.5 without sign-in
+on:
+  push:
+    branches: [dot/flygram-145-emulator-smoke]
+    paths: ['.github/flygram-145-smoke-inputs.json']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Download exact APKs and verify identity, signer and version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/flygram-145-smoke/prepare.py
+      - name: Require hardware-accelerated emulation
+        run: |
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - name: Clean install, offline launch and preservation of private app data
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 32
+          arch: x86_64
+          disable-animations: true
+          script: bash .github/flygram-145-smoke/emulator.sh
