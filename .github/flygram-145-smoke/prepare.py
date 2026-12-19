@@ -129,6 +129,7 @@ def inspect_grouped_resources(apk, aapt):
 
 
 def summary(line):
+    print(line)
     if os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
             print(line, file=out)

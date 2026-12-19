@@ -1,13 +1,13 @@
 {
-  "baseline": {
-    "id": 17305135697,
-    "archive_sha256": "0b5d89ff112be646993ac7e3ae12ac0bb2e4a8795d310b89f69f3779ddb7a8ba"
-  },
-  "candidate": {
-    "id": 17307737084,
-    "run_id": 50482455512,
-    "commit": "c870549707d4a9c7d8814fa5f5c9356c5893a743",
-    "name": "FlyGram-Android-14.5-grouped-admin",
-    "archive_sha256": "94d6a1b147c92ddb8fd8ea26ad6217a98a5646c301bf16731ba5ffc2acc6592b"
-  }
+    "baseline": {
+        "id": 17305135697,
+        "archive_sha256": "0b5d89ff112be646993ac7e3ae12ac0bb2e4a8795d310b89f69f3779ddb7a8ba"
+    },
+    "candidate": {
+        "id": 17307737084,
+        "run_id": 50482455512,
+        "commit": "c870549707d4a9c7d8814fa5f5c9356c5893a743",
+        "name": "FlyGram-Android-14.5-grouped-admin",
+        "archive_sha256": "94d6a1b147c92ddb8fd8ea26ad6217a98a5646c301bf16731ba5ffc2acc6592b"
+    }
 }

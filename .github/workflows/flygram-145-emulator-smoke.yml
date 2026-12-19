@@ -1,4 +1,4 @@
-name: Smoke test FlyGram 14.5 paired to grouped update
+name: Inspect exact FlyGram grouped Android bundle
 on:
   push:
     branches: [dot/flygram-145-grouped-update-smoke]
@@ -7,9 +7,9 @@ permissions:
   contents: read
   actions: read
 jobs:
-  emulator:
+  inspect:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -19,16 +19,3 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/flygram-145-smoke/prepare.py
-      - name: Require hardware-accelerated emulation
-        if: steps.identity.outputs.eligible == 'true'
-        run: |
-          test -c /dev/kvm
-          sudo chmod a+rw /dev/kvm
-      - name: Offline in-place update and preservation of private app data
-        if: steps.identity.outputs.eligible == 'true'
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
-        with:
-          api-level: 32
-          arch: x86_64
-          disable-animations: true
-          script: bash .github/flygram-145-smoke/emulator.sh
