@@ -35,7 +35,8 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
     private static final int TIMEOUT_MS = 8_000;
     private FlyGramAdminCapabilityGate access;
     private LinearLayout column;
-    private boolean dropsSelected;
+    private enum Section { MENU, OVERVIEW, DROPS, MARKET }
+    private Section section = Section.MENU;
     private final ArrayList<FlyGramAdminTransport.Drop> dropRows = new ArrayList<>();
     private long nextBefore;
     private long dropRequest;
@@ -45,6 +46,9 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
     private FlyGramAdminOverview overview;
     private long overviewRequest;
     private boolean overviewLoading;
+    private FlyGramAdminGiftMarket giftMarket;
+    private long marketRequest;
+    private boolean marketLoading;
 
     static FlyGramAdminCapabilityGate createAccessGate(int account) {
         return new FlyGramAdminCapabilityGate(() -> FlyGramAdminTransport.currentUser(account),
@@ -76,7 +80,7 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
         if (id == NotificationCenter.activeAccountChanged
                 || id == NotificationCenter.appDidLogout && account == currentAccount) {
             clearAccess();
-        } else if (id == NotificationCenter.starGiftsLoaded && account == currentAccount && dropsSelected) {
+        } else if (id == NotificationCenter.starGiftsLoaded && account == currentAccount && section == Section.DROPS) {
             renderAuthorizedContent();
         }
     }
@@ -88,7 +92,7 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
-                if (id == -1) {
+                if (id == -1 && onBackPressed(true)) {
                     finishFragment();
                 }
             }
@@ -122,16 +126,17 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
                 });
                 return;
             }
-            final FlyGramAdminCapabilityGate.Grant grant = pending.getGrant();
-            dropsSelected = grant.canReadDrops && (dropsSelected || !grant.canReadOverview);
-            if (dropsSelected) {
-                loadDrops(0);
-            } else if (grant.canReadOverview) {
-                loadOverview();
-            } else {
-                renderAuthorizedContent();
-            }
+            if (!isAvailable(pending.getGrant(), section)) section = Section.MENU;
+            requestSelectedSection();
         });
+    }
+
+    @Override
+    public boolean onBackPressed(boolean invoked) {
+        if (!super.onBackPressed(invoked)) return false;
+        if (section == Section.MENU) return true;
+        if (invoked) select(Section.MENU);
+        return false;
     }
 
     @Override
@@ -155,8 +160,16 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
             access.invalidate();
             access = null;
         }
+        clearReads();
+        if (column != null) column.removeAllViews();
+    }
+
+    private void clearReads() {
         dropRequest++;
         overviewRequest++;
+        marketRequest++;
+        giftMarket = null;
+        marketLoading = false;
         overview = null;
         overviewLoading = false;
         dropRows.clear();
@@ -164,8 +177,60 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
         dropsLoaded = false;
         dropsLoading = false;
         dropError = false;
-        if (column != null) {
-            column.removeAllViews();
+    }
+
+    private static boolean isAvailable(FlyGramAdminCapabilityGate.Grant grant, Section target) {
+        if (grant == null) return false;
+        switch (target) {
+            case OVERVIEW: return grant.canReadOverview;
+            case DROPS: return grant.canReadDrops;
+            case MARKET: return grant.canReadGiftMarket;
+            default: return true;
+        }
+    }
+
+    private void select(Section target) {
+        final FlyGramAdminCapabilityGate.Grant grant = access == null ? null : access.getGrant();
+        if (!isAvailable(grant, target) || section == target) return;
+        clearReads();
+        section = target;
+        if (fragmentView instanceof ScrollView) ((ScrollView) fragmentView).scrollTo(0, 0);
+        requestSelectedSection();
+    }
+
+    private void requestSelectedSection() {
+        switch (section) {
+            case OVERVIEW: loadOverview(); break;
+            case DROPS: loadDrops(0); break;
+            case MARKET: loadGiftMarket(); break;
+            default: renderAuthorizedContent();
+        }
+    }
+
+    private boolean canReadGiftMarket() {
+        return isAvailable(access == null ? null : access.getGrant(), Section.MARKET);
+    }
+
+    private void loadGiftMarket() {
+        if (!canReadGiftMarket() || marketLoading) return;
+        final long viewer = FlyGramAdminTransport.currentUser(currentAccount);
+        if (viewer == 0) return;
+        final long request = ++marketRequest;
+        giftMarket = null;
+        marketLoading = true;
+        renderAuthorizedContent();
+        final FlyGramAdminTransport.GiftMarketResult done = result -> {
+            if (request != marketRequest) return;
+            marketRequest++;
+            marketLoading = false;
+            giftMarket = canReadGiftMarket() && FlyGramAdminTransport.currentUser(currentAccount) == viewer ? result : null;
+            renderAuthorizedContent();
+        };
+        try {
+            FlyGramAdminTransport.readGiftMarket(currentAccount, done);
+            if (request == marketRequest) AndroidUtilities.runOnUIThread(() -> done.finish(null), TIMEOUT_MS);
+        } catch (RuntimeException unavailable) {
+            done.finish(null);
         }
     }
 
@@ -255,28 +320,22 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
             return;
         }
         final Context context = column.getContext();
-        final LinearLayout tabs = new LinearLayout(context);
-        tabs.setOrientation(LinearLayout.HORIZONTAL);
-        tabs.setPadding(dp(5), dp(5), dp(5), dp(5));
-        tabs.setBackground(Theme.createRoundRectDrawable(dp(18), getThemedColor(Theme.key_windowBackgroundWhite)));
-        final boolean showDrops = grant.canReadDrops && (dropsSelected || !grant.canReadOverview);
-        if (grant.canReadOverview) {
-            tabs.addView(tab(context, R.string.FlyGramNativeAdminOverview, !showDrops, false),
-                    new LinearLayout.LayoutParams(0, -2, 1));
+        if (!isAvailable(grant, section)) {
+            section = Section.MENU;
+            clearReads();
         }
-        if (grant.canReadDrops) {
-            tabs.addView(tab(context, R.string.FlyGramNativeAdminDrops, showDrops, true),
-                    new LinearLayout.LayoutParams(0, -2, 1));
+        actionBar.setTitle(label(section == Section.OVERVIEW ? R.string.FlyGramNativeAdminOverview
+                : section == Section.DROPS ? R.string.FlyGramNativeAdminDrops
+                : section == Section.MARKET ? R.string.FlyGramNativeAdminGiftMarket : R.string.FlyGramNativeAdminTitle));
+        if (section == Section.MENU) {
+            showMenu(context, grant);
+            return;
         }
-        if (grant.canReadUsers) {
-            TextView users = tab(context, R.string.FlyGramNativeAdminUsers, false, false);
-            users.setOnClickListener(v -> openUsers());
-            tabs.addView(users, new LinearLayout.LayoutParams(0, -2, 1));
+        if (section == Section.MARKET) {
+            showGiftMarket(context);
+            return;
         }
-        if (tabs.getChildCount() > 0) {
-            column.addView(tabs, -1, -2);
-        }
-        if (!showDrops && !grant.canReadOverview) return;
+        final boolean showDrops = section == Section.DROPS;
         if (!showDrops && overview != null) {
             showOverview(context, overview);
             return;
@@ -338,6 +397,72 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
             appendAction(context, R.string.FlyGramNativeAdminRetry, () -> loadDrops(0));
         } else if (!showDrops && grant.canReadOverview && !overviewLoading) {
             appendAction(context, R.string.FlyGramNativeAdminRetry, this::loadOverview);
+        }
+    }
+
+    private void showMenu(Context context, FlyGramAdminCapabilityGate.Grant grant) {
+        // Keep the web panel's operative groups and the New Year screen's native cards.
+        if (grant.canReadOverview) {
+            LinearLayout group = addMenuGroup(context, R.string.FlyGramNativeAdminGroupManagement);
+            addMenuRow(group, R.string.FlyGramNativeAdminOverview, () -> select(Section.OVERVIEW), false);
+        }
+        if (grant.canReadUsers) {
+            LinearLayout group = addMenuGroup(context, R.string.FlyGramNativeAdminGroupAccounts);
+            addMenuRow(group, R.string.FlyGramNativeAdminUsers, this::openUsers, false);
+        }
+        if (grant.canReadDrops || grant.canReadGiftMarket) {
+            LinearLayout group = addMenuGroup(context, R.string.FlyGramNativeAdminGroupEconomy);
+            if (grant.canReadDrops) {
+                addMenuRow(group, R.string.FlyGramNativeAdminDrops, () -> select(Section.DROPS), grant.canReadGiftMarket);
+            }
+            if (grant.canReadGiftMarket) {
+                addMenuRow(group, R.string.FlyGramNativeAdminGiftMarket, () -> select(Section.MARKET), false);
+            }
+        }
+        if (column.getChildCount() == 0) appendAction(context, R.string.FlyGramNativeAdminNoSections, null);
+    }
+
+    private LinearLayout addMenuGroup(Context context, int title) {
+        final TextView heading = new TextView(context);
+        heading.setText(label(title));
+        heading.setTextSize(14);
+        heading.setTypeface(AndroidUtilities.bold());
+        heading.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueText4));
+        heading.setPaddingRelative(dp(14), dp(14), dp(14), dp(7));
+        column.addView(heading, -1, -2);
+        final LinearLayout group = new LinearLayout(context);
+        group.setOrientation(LinearLayout.VERTICAL);
+        group.setBackground(Theme.createRoundRectDrawable(dp(18), getThemedColor(Theme.key_windowBackgroundWhite)));
+        group.setClipToOutline(true);
+        column.addView(group, -1, -2);
+        return group;
+    }
+
+    private void addMenuRow(LinearLayout group, int title, Runnable open, boolean divider) {
+        final TextCell row = new TextCell(group.getContext(), getResourceProvider());
+        row.setText(label(title), divider);
+        row.setBackground(Theme.getSelectorDrawable(false));
+        row.setOnClickListener(v -> open.run());
+        group.addView(row, -1, -2);
+    }
+
+    private void showGiftMarket(Context context) {
+        if (marketLoading) {
+            appendAction(context, R.string.Loading, null);
+        } else if (giftMarket == null) {
+            appendAction(context, R.string.FlyGramNativeAdminMarketUnavailable, null);
+            appendAction(context, R.string.FlyGramNativeAdminRetry, this::loadGiftMarket);
+        } else {
+            final LinearLayout card = new LinearLayout(context);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setBackground(Theme.createRoundRectDrawable(dp(18), getThemedColor(Theme.key_windowBackgroundWhite)));
+            column.addView(card, -1, -2);
+            final NumberFormat numbers = NumberFormat.getIntegerInstance(LocaleController.getInstance().getCurrentLocale());
+            appendMetric(card, R.string.FlyGramNativeAdminMarketActive, numbers.format(giftMarket.activeListings), true);
+            appendMetric(card, R.string.FlyGramNativeAdminMarketPaused, numbers.format(giftMarket.suspendedListings), true);
+            appendMetric(card, R.string.FlyGramNativeAdminMarketOffers, numbers.format(giftMarket.openOffers), false);
+            appendAction(context, R.string.FlyGramNativeAdminMarketScope, null);
+            appendAction(context, R.string.FlyGramNativeAdminRefresh, this::loadGiftMarket);
         }
     }
 
@@ -475,36 +600,4 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
         column.addView(view, -1, -2);
     }
 
-    private TextView tab(Context context, int label, boolean selected, boolean drops) {
-        final TextView view = new TextView(context);
-        view.setText(label(label));
-        view.setTextSize(14);
-        view.setTypeface(AndroidUtilities.bold());
-        view.setTextColor(getThemedColor(selected ? Theme.key_windowBackgroundWhiteBlueText4 : Theme.key_windowBackgroundWhiteGrayText2));
-        view.setGravity(Gravity.CENTER);
-        view.setSelected(selected);
-        view.setMinHeight(dp(48));
-        view.setPadding(dp(6), dp(6), dp(6), dp(6));
-        if (selected) {
-            view.setBackground(Theme.createRoundRectDrawable(dp(14), getThemedColor(Theme.key_windowBackgroundGray)));
-        } else {
-            view.setBackground(Theme.getSelectorDrawable(false));
-        }
-        view.setOnClickListener(v -> {
-            final FlyGramAdminCapabilityGate.Grant grant = access == null ? null : access.getGrant();
-            if (grant != null && (drops ? grant.canReadDrops : grant.canReadOverview)) {
-                dropsSelected = drops;
-                if (drops && !dropsLoaded && !dropsLoading) {
-                    loadDrops(0);
-                    return;
-                }
-                if (!drops && overview == null && !overviewLoading) {
-                    loadOverview();
-                    return;
-                }
-            }
-            renderAuthorizedContent();
-        });
-        return view;
-    }
 }

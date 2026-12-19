@@ -13,6 +13,7 @@ final class FlyGramAdminCapabilityGate {
         final boolean canPreviewDrops;
         final boolean canReadOverview;
         final boolean canReadUsers;
+        final boolean canReadGiftMarket;
 
         Grant(boolean canReadDrops) {
             this(canReadDrops, false);
@@ -27,10 +28,15 @@ final class FlyGramAdminCapabilityGate {
         }
 
         Grant(boolean canReadDrops, boolean canPreviewDrops, boolean canReadOverview, boolean canReadUsers) {
+            this(canReadDrops, canPreviewDrops, canReadOverview, canReadUsers, false);
+        }
+
+        Grant(boolean canReadDrops, boolean canPreviewDrops, boolean canReadOverview, boolean canReadUsers, boolean canReadGiftMarket) {
             this.canReadDrops = canReadDrops;
             this.canPreviewDrops = canPreviewDrops;
             this.canReadOverview = canReadOverview;
             this.canReadUsers = canReadUsers;
+            this.canReadGiftMarket = canReadGiftMarket;
         }
     }
 

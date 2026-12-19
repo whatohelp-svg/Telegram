@@ -32,6 +32,10 @@ final class FlyGramAdminTransport {
         void finish(FlyGramAdminUsers.Page page);
     }
 
+    interface GiftMarketResult {
+        void finish(FlyGramAdminGiftMarket data);
+    }
+
     private interface JsonResult {
         void finish(JSONObject data);
     }
@@ -147,6 +151,12 @@ final class FlyGramAdminTransport {
         return new FlyGramAdminUsers.Page(result, next);
     }
 
+    static void readGiftMarket(int account, GiftMarketResult callback) {
+        request(account, "gift-market", data -> callback.finish(data == null ? null
+                : FlyGramAdminGiftMarket.parse(data.opt("version"), data.opt("view"), data.opt("active_listings"),
+                        data.opt("suspended_listings"), data.opt("open_offers"))));
+    }
+
     private static void request(int account, String route, JsonResult callback) {
         final long user = currentUser(account);
         if (user == 0) {
@@ -185,7 +195,8 @@ final class FlyGramAdminTransport {
         return new FlyGramAdminCapabilityGate.Grant(allowDrops,
                 allowDrops && Boolean.TRUE.equals(data.opt("can_preview_drops")),
                 FlyGramAdminOverview.isAllowed(data.opt("can_read_overview")),
-                FlyGramAdminUsers.isAllowed(data.opt("can_read_users")));
+                FlyGramAdminUsers.isAllowed(data.opt("can_read_users")),
+                FlyGramAdminGiftMarket.isAllowed(data.opt("can_read_gift_market")));
     }
 
     static final class Preview {

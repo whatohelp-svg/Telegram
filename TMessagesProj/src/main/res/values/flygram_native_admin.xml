@@ -20,4 +20,14 @@
     <string name="FlyGramNativeAdminUserRegistered">Registered</string>
     <string name="FlyGramNativeAdminUsersEmpty">There are no users to show.</string>
     <string name="FlyGramNativeAdminUsersUnavailable">Couldn’t load users. Check your connection or access, then try again.</string>
+    <string name="FlyGramNativeAdminGroupManagement">Management</string>
+    <string name="FlyGramNativeAdminGroupAccounts">Accounts</string>
+    <string name="FlyGramNativeAdminGroupEconomy">Economy</string>
+    <string name="FlyGramNativeAdminGiftMarket">Gift resale market</string>
+    <string name="FlyGramNativeAdminMarketActive">Active listings</string>
+    <string name="FlyGramNativeAdminMarketPaused">Paused listings</string>
+    <string name="FlyGramNativeAdminMarketOffers">Open offers</string>
+    <string name="FlyGramNativeAdminMarketScope">Summary for the native FlyGram gift resale market.</string>
+    <string name="FlyGramNativeAdminMarketUnavailable">Couldn’t load gift resale totals.</string>
+    <string name="FlyGramNativeAdminNoSections">No sections are currently available.</string>
 </resources>

@@ -20,4 +20,14 @@
     <string name="FlyGramNativeAdminUserRegistered">Зарегистрирован</string>
     <string name="FlyGramNativeAdminUsersEmpty">Список пользователей пуст.</string>
     <string name="FlyGramNativeAdminUsersUnavailable">Не удалось загрузить пользователей. Проверьте подключение или доступ и попробуйте снова.</string>
+    <string name="FlyGramNativeAdminGroupManagement">Управление</string>
+    <string name="FlyGramNativeAdminGroupAccounts">Аккаунты</string>
+    <string name="FlyGramNativeAdminGroupEconomy">Экономика</string>
+    <string name="FlyGramNativeAdminGiftMarket">Рынок подарков</string>
+    <string name="FlyGramNativeAdminMarketActive">Активные лоты</string>
+    <string name="FlyGramNativeAdminMarketPaused">Приостановленные лоты</string>
+    <string name="FlyGramNativeAdminMarketOffers">Открытые предложения</string>
+    <string name="FlyGramNativeAdminMarketScope">Сводка по перепродаже подарков внутри FlyGram.</string>
+    <string name="FlyGramNativeAdminMarketUnavailable">Не удалось загрузить статистику рынка подарков.</string>
+    <string name="FlyGramNativeAdminNoSections">Нет доступных разделов.</string>
 </resources>
