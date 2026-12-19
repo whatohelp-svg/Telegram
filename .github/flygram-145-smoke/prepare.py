@@ -11,7 +11,6 @@ import zipfile
 CONFIG = Path(".github/flygram-145-smoke-inputs.json")
 WORK = Path("flygram-smoke-builds")
 BASELINE_SHA = "605f764202883b65e6832292172d64aa2da1cb89"
-CANDIDATE_SHA = "98441832829f9ad2da7ea6ddec833d72d994b8b0"
 
 
 def gh(*args, **kwargs):
@@ -49,6 +48,7 @@ def pin(item, key, expected_sha, expected_run, expected_name, expected_version, 
     raw = json.loads(gh(base, capture_output=True, text=True).stdout)
     assert raw["id"] == remote_id and raw["name"] == expected_name and not raw["expired"]
     assert raw["workflow_run"]["head_sha"] == expected_sha and raw["workflow_run"]["id"] == expected_run
+    assert raw["workflow_run"]["head_repository_id"] == raw["workflow_run"]["repository_id"]
     assert raw["digest"] == f"sha256:{expected_digest}"
     assert 0 < raw["size_in_bytes"] < 300_000_000
     # Store only the selected APK; never extract arbitrary paths from an artifact.
@@ -74,7 +74,12 @@ def main():
     tools = max(versions, key=lambda p: tuple(map(int, p.name.split("."))))
     exe = {name: str(tools / name) for name in ("aapt", "apksigner")}
     old = pin(spec["baseline"], "baseline", BASELINE_SHA, 50454300989, "FlyGram-Android-14.4-winter-test", "14.4", exe)
-    new = pin(spec["candidate"], "candidate", CANDIDATE_SHA, 50458209216, "FlyGram-Android-14.5-admin-test", "14.5", exe)
+    candidate = spec["candidate"]
+    head_sha, run_id, artifact_name = candidate["commit"], candidate["run_id"], candidate["name"]
+    assert re.fullmatch(r"[a-f0-9]{40}", head_sha), "Candidate requires an exact Git SHA"
+    assert type(run_id) is int and run_id > 0, "Candidate requires an exact workflow run ID"
+    assert re.fullmatch(r"FlyGram-Android-14\.5(?:-[A-Za-z0-9-]+)?", artifact_name)
+    new = pin(candidate, "candidate", head_sha, run_id, artifact_name, "14.5", exe)
     assert old["package"] == new["package"], "Package ID differs; not an in-place update"
     assert old["certs"] == new["certs"], "Signing certificates differ; not an in-place update"
     assert old["code"] < new["code"], "Candidate version code must increase"
