@@ -281,8 +281,11 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
             }
             if (dropsLoading) {
                 appendAction(context, R.string.Loading, null);
-            } else if (nextBefore != 0) {
-                appendAction(context, R.string.FlyGramNativeAdminMore, () -> loadDrops(nextBefore));
+            } else {
+                if (nextBefore != 0) {
+                    appendAction(context, R.string.FlyGramNativeAdminMore, () -> loadDrops(nextBefore));
+                }
+                appendAction(context, R.string.FlyGramNativeAdminRefresh, () -> loadDrops(0));
             }
             return;
         }
@@ -366,7 +369,8 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
             placeholder = placeholder.mutate();
             placeholder.setColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2), PorterDuff.Mode.SRC_IN);
         }
-        if (gift != null && gift.sticker != null && gift.id == drop.id) {
+        if (gift != null && gift.sticker != null && gift.id == drop.id
+                && (drop.previewDocument == null || gift.sticker.id == drop.previewDocument.id)) {
             preview.setImage(ImageLocation.getForDocument(gift.sticker), "80_80", placeholder, gift);
         } else {
             final TLRPC.Document document = nativePreview(drop);
