@@ -99,7 +99,6 @@ public class ChatEditTypeActivity extends BaseFragment implements NotificationCe
 
     private SectionsScrollView scrollView;
     private EditTextBoldCursor usernameTextView;
-    private EditTextBoldCursor editText;
 
     private TextInfoPrivacyCell typeInfoCell;
     private HeaderCell headerCell;
@@ -413,22 +412,16 @@ public class ChatEditTypeActivity extends BaseFragment implements NotificationCe
 
         publicContainer = new LinearLayout(context);
         publicContainer.setOrientation(LinearLayout.HORIZONTAL);
+        publicContainer.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         linkContainer.addView(publicContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 36, 23, 7, 23, 0));
 
-        editText = new EditTextBoldCursor(context);
-        editText.setText(getMessagesController().linkPrefix + "/");
-        editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
-        ThemeBind.hintTextColor(editText, Theme.key_windowBackgroundWhiteHintText);
-        ThemeBind.textColor(editText, Theme.key_windowBackgroundWhiteBlackText);
-        editText.setMaxLines(1);
-        editText.setLines(1);
-        editText.setEnabled(false);
-        editText.setBackground(null);
-        editText.setPadding(0, 0, 0, 0);
-        editText.setSingleLine(true);
-        editText.setInputType(InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT);
-        editText.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        publicContainer.addView(editText, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 36));
+        TextView usernamePrefix = new TextView(context);
+        usernamePrefix.setText("@");
+        usernamePrefix.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
+        ThemeBind.textColor(usernamePrefix, Theme.key_windowBackgroundWhiteBlackText);
+        usernamePrefix.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        usernamePrefix.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        publicContainer.addView(usernamePrefix, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 36));
 
         usernameTextView = new EditTextBoldCursor(context) {
             @Override
@@ -451,13 +444,15 @@ public class ChatEditTypeActivity extends BaseFragment implements NotificationCe
         usernameTextView.setBackground(null);
         usernameTextView.setPadding(0, 0, 0, 0);
         usernameTextView.setSingleLine(true);
-        usernameTextView.setInputType(InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT);
+        usernameTextView.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        usernameTextView.setTextDirection(View.TEXT_DIRECTION_LTR);
+        usernameTextView.setFilters(new android.text.InputFilter[]{FlyUsernameInput.filter(getMessagesController().linkPrefix)});
         usernameTextView.setImeOptions(EditorInfo.IME_ACTION_DONE);
         usernameTextView.setHint(LocaleController.getString(R.string.ChannelUsernamePlaceholder));
         ThemeBind.cursorColor(usernameTextView, Theme.key_windowBackgroundWhiteBlackText);
         usernameTextView.setCursorSize(AndroidUtilities.dp(20));
         usernameTextView.setCursorWidth(1.5f);
-        publicContainer.addView(usernameTextView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 36));
+        publicContainer.addView(usernameTextView, LayoutHelper.createLinear(0, 36, 1f));
         usernameTextView.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence charSequence, int i, int i2, int i3) {
@@ -1200,7 +1195,7 @@ public class ChatEditTypeActivity extends BaseFragment implements NotificationCe
         }
         String wasUsername = ChatObject.getPublicUsername(currentChat, true);
         if (!isPrivate && ((wasUsername == null && usernameTextView.length() != 0) || (wasUsername != null && !wasUsername.equalsIgnoreCase(usernameTextView.getText().toString())))) {
-            if (usernameTextView.length() != 0 && !lastNameAvailable) {
+            if (usernameTextView.length() != 0 && (!lastNameAvailable || !usernameTextView.getText().toString().equals(lastCheckName))) {
                 Vibrator v = (Vibrator) getParentActivity().getSystemService(Context.VIBRATOR_SERVICE);
                 if (v != null) {
                     v.vibrate(200);
