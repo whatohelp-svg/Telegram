@@ -2,7 +2,6 @@ package org.telegram.ui.Cells;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.lerp;
-import static org.telegram.messenger.LocaleController.formatString;
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.graphics.Canvas;
@@ -19,7 +18,6 @@ import android.view.MotionEvent;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLog;
-import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.R;
 import org.telegram.tgnet.TLRPC;
@@ -34,7 +32,6 @@ import org.telegram.ui.Components.URLSpanBotCommand;
 import org.telegram.ui.Components.URLSpanMono;
 import org.telegram.ui.GradientClip;
 
-import java.util.Locale;
 
 class ChatMessageFactCheck {
 
@@ -461,16 +458,8 @@ class ChatMessageFactCheck {
                 contentHeight += dp(17.33f);
                 contentWidth = (int) (dp(20) + title.getCurrentWidth() + what.getCurrentWidth() + dp(18));
 
-                String country;
-                try {
-                    country = new Locale("", factCheck.country).getDisplayCountry(LocaleController.getInstance().getCurrentLocale());
-                } catch (Exception e) {
-                    FileLog.e(e);
-                    country = factCheck.country;
-                }
-
                 textLayout = StaticLayoutEx.createStaticLayout(text, Theme.chat_replyTextPaint, maxTextWidth, Layout.Alignment.ALIGN_NORMAL, 1.0f, dp(1), false, TextUtils.TruncateAt.END, maxTextWidth, 99999);
-                footerLayout = StaticLayoutEx.createStaticLayout(formatString(R.string.FactCheckFooter, country), Theme.chat_titleLabelTextPaint, maxTextWidth, Layout.Alignment.ALIGN_NORMAL, 1.0f, dp(1), false, TextUtils.TruncateAt.END, maxTextWidth, 99999);
+                footerLayout = StaticLayoutEx.createStaticLayout(getString(R.string.FlyGramFactCheckFooter), Theme.chat_titleLabelTextPaint, maxTextWidth, Layout.Alignment.ALIGN_NORMAL, 1.0f, dp(1), false, TextUtils.TruncateAt.END, maxTextWidth, 99999);
                 textLayoutLeft = textLayout.getWidth();
                 int textLayoutRight = 0;
                 for (int a = 0; a < textLayout.getLineCount(); a++) {
