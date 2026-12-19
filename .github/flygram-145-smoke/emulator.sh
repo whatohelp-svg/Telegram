@@ -49,10 +49,16 @@ installed_version() {
 }
 
 verify_launch() {
-  local name="$1" foreground=0 activities output
+  local name="$1" foreground=0 activities output component
   assert_offline
   adb shell am force-stop "$pkg"
-  output="$(timeout 60 adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$pkg" | tr -d '\r')"
+  component="$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$pkg" | tr -d '\r' | tail -n 1 || true)"
+  if [[ "$component" != "$pkg/"* || ! "$component" =~ ^[A-Za-z0-9_./]+$ ]]; then
+    # Launcher aliases do not declare CATEGORY_DEFAULT. Use the manifest's
+    # exported LaunchActivity if implicit resolution on this SDK is empty.
+    component="$pkg/org.telegram.ui.LaunchActivity"
+  fi
+  output="$(timeout 60 adb shell am start -W -n "$component" | tr -d '\r')"
   printf '%s\n' "$output"
   grep -qx 'Status: ok' <<< "$output"
   for i in {1..20}; do
