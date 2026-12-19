@@ -11,30 +11,38 @@ import android.widget.TextView;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.ImageLocation;
+import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
-import org.telegram.messenger.UserConfig;
+import org.telegram.tgnet.tl.TL_stars;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BackDrawable;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.BackupImageView;
+import org.telegram.ui.Stars.StarsController;
+
+import java.util.ArrayList;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
 
-/** Native admin layout. This screen does not perform admin operations. */
-public final class FlyGramAdminActivity extends BaseFragment {
+/** Read-only native admin view. All authority remains with the FlyGram server. */
+public final class FlyGramAdminActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
+    private static final int TIMEOUT_MS = 8_000;
     private FlyGramAdminCapabilityGate access;
     private LinearLayout column;
     private boolean dropsSelected;
+    private final ArrayList<FlyGramAdminTransport.Drop> dropRows = new ArrayList<>();
+    private long nextBefore;
+    private long dropRequest;
+    private boolean dropsLoading;
+    private boolean dropsLoaded;
+    private boolean dropError;
 
     static FlyGramAdminCapabilityGate createAccessGate(int account) {
-        return new FlyGramAdminCapabilityGate(() -> {
-            if (UserConfig.selectedAccount != account) {
-                return 0;
-            }
-            final UserConfig user = UserConfig.getInstance(account);
-            return user.isClientActivated() ? user.getClientUserId() : 0;
-        }, FlyGramAdminCapabilityGate.CLOSED_UNTIL_SERVER_SUPPORT,
-                timeout -> AndroidUtilities.runOnUIThread(timeout, 8_000));
+        return new FlyGramAdminCapabilityGate(() -> FlyGramAdminTransport.currentUser(account),
+                callback -> FlyGramAdminTransport.checkStatus(account, callback),
+                timeout -> AndroidUtilities.runOnUIThread(timeout, TIMEOUT_MS));
     }
 
     static String title() {
@@ -43,6 +51,22 @@ public final class FlyGramAdminActivity extends BaseFragment {
 
     private static String label(int id) {
         return ApplicationLoader.applicationContext.getString(id);
+    }
+
+    @Override
+    public boolean onFragmentCreate() {
+        if (!super.onFragmentCreate()) {
+            return false;
+        }
+        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.starGiftsLoaded);
+        return true;
+    }
+
+    @Override
+    public void didReceivedNotification(int id, int account, Object... args) {
+        if (id == NotificationCenter.starGiftsLoaded && account == currentAccount && dropsSelected) {
+            renderAuthorizedContent();
+        }
     }
 
     @Override
@@ -88,7 +112,11 @@ public final class FlyGramAdminActivity extends BaseFragment {
                 });
                 return;
             }
-            renderAuthorizedContent();
+            if (dropsSelected && pending.getGrant().canReadDrops) {
+                loadDrops(0);
+            } else {
+                renderAuthorizedContent();
+            }
         });
     }
 
@@ -100,6 +128,7 @@ public final class FlyGramAdminActivity extends BaseFragment {
 
     @Override
     public void onFragmentDestroy() {
+        NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.starGiftsLoaded);
         clearAccess();
         column = null;
         super.onFragmentDestroy();
@@ -110,8 +139,60 @@ public final class FlyGramAdminActivity extends BaseFragment {
             access.invalidate();
             access = null;
         }
+        dropRequest++;
+        dropRows.clear();
+        nextBefore = 0;
+        dropsLoaded = false;
+        dropsLoading = false;
+        dropError = false;
         if (column != null) {
             column.removeAllViews();
+        }
+    }
+
+    private boolean canReadDrops() {
+        final FlyGramAdminCapabilityGate.Grant grant = access == null ? null : access.getGrant();
+        return grant != null && grant.canReadDrops;
+    }
+
+    private void loadDrops(long before) {
+        if (!canReadDrops() || dropsLoading) {
+            return;
+        }
+        final long sameUser = FlyGramAdminTransport.currentUser(currentAccount);
+        final long request = ++dropRequest;
+        dropsLoading = true;
+        dropError = false;
+        renderAuthorizedContent();
+        final FlyGramAdminTransport.DropResult done = page -> {
+            if (request != dropRequest) {
+                return;
+            }
+            dropRequest++;
+            dropsLoading = false;
+            if (page == null || !canReadDrops() || FlyGramAdminTransport.currentUser(currentAccount) != sameUser) {
+                // Do not retain a previously read page if the server denies a fresh read.
+                dropRows.clear();
+                nextBefore = 0;
+                dropsLoaded = false;
+                dropError = true;
+            } else {
+                if (before == 0) {
+                    dropRows.clear();
+                }
+                dropRows.addAll(page.items);
+                nextBefore = dropRows.size() < 200 ? page.nextBefore : 0;
+                dropsLoaded = true;
+            }
+            renderAuthorizedContent();
+        };
+        try {
+            FlyGramAdminTransport.readDrops(currentAccount, before, done);
+            if (request == dropRequest) {
+                AndroidUtilities.runOnUIThread(() -> done.finish(null), TIMEOUT_MS);
+            }
+        } catch (RuntimeException e) {
+            done.finish(null);
         }
     }
 
@@ -137,6 +218,17 @@ public final class FlyGramAdminActivity extends BaseFragment {
                     new LinearLayout.LayoutParams(0, -2, 1));
         }
         column.addView(tabs, -1, -2);
+        if (showDrops && !dropRows.isEmpty()) {
+            for (FlyGramAdminTransport.Drop drop : dropRows) {
+                showDrop(context, drop);
+            }
+            if (dropsLoading) {
+                appendAction(context, R.string.Loading, null);
+            } else if (nextBefore != 0) {
+                appendAction(context, R.string.FlyGramNativeAdminMore, () -> loadDrops(nextBefore));
+            }
+            return;
+        }
 
         final LinearLayout card = new LinearLayout(context);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -163,11 +255,78 @@ public final class FlyGramAdminActivity extends BaseFragment {
         card.addView(heading, -1, -2);
 
         final TextView status = new TextView(context);
-        status.setText(label(showDrops ? R.string.FlyGramNativeAdminDropsUnavailable : R.string.FlyGramNativeAdminOverviewUnavailable));
+        if (!showDrops) {
+            status.setText(label(R.string.FlyGramNativeAdminOverviewUnavailable));
+        } else if (dropsLoading) {
+            status.setText(label(R.string.Loading));
+        } else if (dropsLoaded) {
+            status.setText(label(R.string.FlyGramNativeAdminDropsEmpty));
+        } else {
+            status.setText(label(R.string.FlyGramNativeAdminDropsUnavailable));
+        }
         status.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
         status.setTextSize(15);
         status.setGravity(Gravity.CENTER);
         card.addView(status, -1, -2);
+        if (showDrops && dropError) {
+            appendAction(context, R.string.FlyGramNativeAdminRetry, () -> loadDrops(0));
+        }
+    }
+
+    private void showDrop(Context context, FlyGramAdminTransport.Drop drop) {
+        final LinearLayout item = new LinearLayout(context);
+        item.setGravity(Gravity.CENTER_VERTICAL);
+        item.setPadding(dp(14), dp(12), dp(14), dp(12));
+        item.setBackground(Theme.createRoundRectDrawable(dp(18), getThemedColor(Theme.key_windowBackgroundWhite)));
+        final TL_stars.StarGift gift = drop.previewGift == 0 ? null
+                : StarsController.getInstance(currentAccount).getStarGift(drop.previewGift);
+        final BackupImageView preview = new BackupImageView(context);
+        preview.getImageReceiver().setCurrentAccount(currentAccount);
+        if (gift != null && gift.sticker != null) {
+            preview.setImage(ImageLocation.getForDocument(gift.sticker), "80_80", null, gift);
+        } else {
+            preview.setImageResource(R.drawable.wallet_nft, getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
+        }
+        preview.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        item.addView(preview, dp(55), dp(55));
+
+        final LinearLayout copy = new LinearLayout(context);
+        copy.setOrientation(LinearLayout.VERTICAL);
+        copy.setPaddingRelative(dp(12), 0, 0, 0);
+        item.addView(copy, new LinearLayout.LayoutParams(0, -2, 1f));
+        final TextView title = new TextView(context);
+        title.setText(drop.title);
+        title.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+        title.setTextSize(16);
+        title.setTypeface(AndroidUtilities.bold());
+        copy.addView(title, -1, -2);
+
+        final TextView meta = new TextView(context);
+        meta.setText(ApplicationLoader.applicationContext.getString(
+                R.string.FlyGramNativeAdminDropDetails, drop.price, drop.remaining, drop.supply,
+                label(drop.enabled ? R.string.FlyGramNativeAdminDropEnabled : R.string.FlyGramNativeAdminDropDisabled)));
+        meta.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
+        meta.setTextSize(14);
+        meta.setPadding(0, dp(4), 0, 0);
+        copy.addView(meta, -1, -2);
+
+        final LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(10);
+        column.addView(item, lp);
+    }
+
+    private void appendAction(Context context, int label, Runnable action) {
+        final TextView view = new TextView(context);
+        view.setText(label(label));
+        view.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueText4));
+        view.setTextSize(15);
+        view.setGravity(Gravity.CENTER);
+        view.setMinHeight(dp(48));
+        if (action != null) {
+            view.setBackground(Theme.getSelectorDrawable(false));
+            view.setOnClickListener(v -> action.run());
+        }
+        column.addView(view, -1, -2);
     }
 
     private TextView tab(Context context, int label, boolean selected, boolean drops) {
@@ -189,6 +348,10 @@ public final class FlyGramAdminActivity extends BaseFragment {
             final FlyGramAdminCapabilityGate.Grant grant = access == null ? null : access.getGrant();
             if (grant != null && (!drops || grant.canReadDrops)) {
                 dropsSelected = drops;
+                if (drops && !dropsLoaded && !dropsLoading) {
+                    loadDrops(0);
+                    return;
+                }
             }
             renderAuthorizedContent();
         });
