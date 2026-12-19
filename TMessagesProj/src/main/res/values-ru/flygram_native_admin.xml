@@ -14,4 +14,5 @@
     <string name="FlyMyDrops">Мои дропы</string>
     <string name="FlyDropAudit">Журнал действий</string>
     <string name="FlyTestTrades">Тестовые сделки</string>
+    <string name="FlySelectArt">Выбрать NFT</string>
 </resources>
