@@ -60,9 +60,9 @@ jobs:
             unzip -p package.zip '*.apk' > "$3.apk"
           }
           fetch_apk 17296650345 c373115d78b5b57699abe3e6a8ce3d48a4ef6c5bbef39428e3a3b9d9d6f33a94 old
-          repo="repos/$GITHUB_REPOSITORY/actions/runs/50460778737"
-          [[ $(gh api "$repo" --jq .head_sha) == b41706211b3f8ec2b907ba290321e3a07edbbc87 ]]
-          for attempt in {1..45}; do
+          repo="repos/$GITHUB_REPOSITORY/actions/runs/50461618922"
+          [[ $(gh api "$repo" --jq .head_sha) == 6f97040b92a54a1137119a38577cf6f0c8634468 ]]
+          for attempt in {1..55}; do
             if [[ $(gh api "$repo" --jq .status) == completed ]]; then break; fi
             sleep 12
           done
@@ -87,6 +87,8 @@ jobs:
             if adb logcat -d -b crash | grep -F "Process: $package,"; then exit 1; fi
             if [[ "$1" != old ]]; then
               grep -q 'text="FlyGram"' "$1.xml"
+              if grep -q "LOC_ERR" "$1.xml"; then exit 1; fi
+              grep -q "GRAM wallet" "$1.xml"
               read -r x y < <(python3 -c 'import xml.etree.ElementTree as ET, re,sys; n=next(n for n in ET.parse(sys.argv[1]).iter("node") if n.get("text","").lower()=="start messaging"); a,b,c,d=map(int,re.findall("[0-9]+", n.get("bounds")));print((a+c)//2,(b+d)//2)' "$1.xml")
               adb shell input tap "$x" "$y"
               sleep 3
