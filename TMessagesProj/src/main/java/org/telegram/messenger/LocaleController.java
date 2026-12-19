@@ -1492,6 +1492,12 @@ public class LocaleController {
     // deprecated: String key is no longer necessary
     @Deprecated
     public static String getString(String key, @StringRes int res) {
+        // Upstream/cached language packs may still brand these app-update titles
+        // as Telegram or RiseGram. Use the FlyGram-specific title instead.
+        if (res == R.string.AppUpdate || res == R.string.AppUpdateBeta || res == R.string.UpdateTelegram
+                || (res == 0 && ("AppUpdate".equals(key) || "AppUpdateBeta".equals(key) || "UpdateTelegram".equals(key)))) {
+            return ApplicationLoader.applicationContext.getString(R.string.FlyGramUpdateAppTitle);
+        }
         return getInstance().getStringInternal(key, res);
     }
 

@@ -29,7 +29,7 @@ jobs:
           java-version: '17'
           distribution: temurin
 
-      - name: Configure RiseGram API credentials
+      - name: Configure FlyGram API credentials
         env:
           RISEGRAM_API_ID: ${{ secrets.RISEGRAM_API_ID || secrets.APP_ID }}
           RISEGRAM_API_HASH: ${{ secrets.RISEGRAM_API_HASH || secrets.APP_HASH }}
