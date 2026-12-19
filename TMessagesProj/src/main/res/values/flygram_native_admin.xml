@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="FlyGramNativeAdminTitle">FlyGram Admin</string>
+    <string name="FlyGramNativeAdminOverview">Overview</string>
+    <string name="FlyGramNativeAdminDrops">Gift drops</string>
+    <string name="FlyGramNativeAdminOverviewUnavailable">Server metrics and actions are not available in this Android panel yet.</string>
+    <string name="FlyGramNativeAdminDropsUnavailable">Gift drop details and NFT previews are not available from the server yet.</string>
+</resources>

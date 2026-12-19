@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="FlyGramNativeAdminTitle">Админ-панель FlyGram</string>
+    <string name="FlyGramNativeAdminOverview">Обзор</string>
+    <string name="FlyGramNativeAdminDrops">Дропы подарков</string>
+    <string name="FlyGramNativeAdminOverviewUnavailable">Показатели и действия сервера пока недоступны в этой Android-панели.</string>
+    <string name="FlyGramNativeAdminDropsUnavailable">Список дропов и превью NFT пока недоступны с сервера.</string>
+</resources>
