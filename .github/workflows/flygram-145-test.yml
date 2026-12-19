@@ -1,8 +1,8 @@
-name: Build FlyGram 14.5 localized grouped winter-status test APK
+name: Build FlyGram 14.5 native admin parity test APK
 
 on:
   push:
-    branches: [dot/flygram-145-winter-status-test]
+    branches: [dot/flygram-native-admin-parity-android]
 
 permissions:
   actions: read
@@ -81,8 +81,9 @@ jobs:
           "$src/FlyGramAdminCapabilityGate.java" "$src/FlyGramAdminOverview.java" \
           "$src/FlyGramAdminPreviewDocument.java" "$src/FlyGramAdminUsers.java" "$src/FlyGramAdminGiftMarket.java" "$src/FlyGramAdminGroupLabels.java" \
           scripts/tests/FlyGramAdminOverviewTest.java scripts/tests/FlyGramAdminPreviewDocumentTest.java \
-          scripts/tests/FlyGramAdminUsersTest.java scripts/tests/FlyGramAdminGiftMarketTest.java scripts/tests/FlyGramAdminGroupLabelsTest.java
-        for suite in FlyGramAdminOverviewTest FlyGramAdminPreviewDocumentTest FlyGramAdminUsersTest FlyGramAdminGiftMarketTest FlyGramAdminGroupLabelsTest; do
+          scripts/tests/FlyGramAdminUsersTest.java scripts/tests/FlyGramAdminGiftMarketTest.java scripts/tests/FlyGramAdminGroupLabelsTest.java \
+          "$src/FlyGramAdminListFilter.java" scripts/tests/FlyGramAdminListFilterTest.java
+        for suite in FlyGramAdminOverviewTest FlyGramAdminPreviewDocumentTest FlyGramAdminUsersTest FlyGramAdminGiftMarketTest FlyGramAdminGroupLabelsTest FlyGramAdminListFilterTest; do
           java -cp "$temp" "org.telegram.ui.$suite"
         done
 
@@ -115,7 +116,7 @@ jobs:
             assert libs == {n for n in apk.namelist() if n.startswith('lib/') and n.endswith('.so')}
             for lib in libs:
                 assert apk.read(lib) == stable.read(lib), lib
-        binaries[0].rename('FlyGram-Android-14.5-grouped-winter-status.apk')
+        binaries[0].rename('FlyGram-Android-14.5-native-admin-parity.apk')
         PY2
 
     - name: Verify grouped labels and winter pause text in the exact APK
@@ -129,7 +130,7 @@ jobs:
         import sys
         from zipfile import ZipFile
 
-        apk = 'FlyGram-Android-14.5-grouped-winter-status.apk'
+        apk = 'FlyGram-Android-14.5-native-admin-parity.apk'
         expected = {s.encode('utf-8') for s in (
             'Управление', 'Аккаунты', 'Экономика', 'Рынок подарков',
             'Эффекты на паузе: включено энергосбережение Android.',
@@ -166,10 +167,10 @@ jobs:
       run: |
         set -euo pipefail
         sdk=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -type d -name '[0-9]*' | sort -V | tail -1)
-        "$sdk/apksigner" verify FlyGram-Android-14.5-grouped-winter-status.apk
+        "$sdk/apksigner" verify FlyGram-Android-14.5-native-admin-parity.apk
 
     - uses: actions/upload-artifact@v4
       with:
-        name: FlyGram-Android-14.5-grouped-winter-status
-        path: FlyGram-Android-14.5-grouped-winter-status.apk
+        name: FlyGram-Android-14.5-native-admin-parity
+        path: FlyGram-Android-14.5-native-admin-parity.apk
         if-no-files-found: error
