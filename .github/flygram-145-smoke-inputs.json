@@ -9,5 +9,6 @@
     "commit": "0dde1173a8f60780f61192c8540102651780771a",
     "run_id": 50458992229,
     "name": "FlyGram-Android-14.5-admin-test"
-  }
+  },
+  "test_attempt": 2
 }
