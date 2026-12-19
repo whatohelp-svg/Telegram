@@ -1,8 +1,8 @@
-name: Build FlyGram 14.5 admin test APK
+name: Build FlyGram 14.5 drop-art integration APK
 
 on:
   push:
-    branches: [dot/flygram-145-android-test]
+    branches: [dot/flygram-native-admin-drop-art-android]
   workflow_dispatch:
 
 permissions:
@@ -72,6 +72,18 @@ jobs:
         java-version: '17'
         distribution: temurin
 
+    - name: Test native admin overview and drop artwork policy
+      run: |
+        set -euo pipefail
+        src=TMessagesProj/src/main/java/org/telegram/ui
+        temp=$(mktemp -d)
+        trap 'rm -rf "$temp"' EXIT
+        javac -d "$temp" \
+          "$src/FlyGramAdminCapabilityGate.java" "$src/FlyGramAdminOverview.java" "$src/FlyGramAdminPreviewDocument.java" \
+          scripts/tests/FlyGramAdminOverviewTest.java scripts/tests/FlyGramAdminPreviewDocumentTest.java
+        java -cp "$temp" org.telegram.ui.FlyGramAdminOverviewTest
+        java -cp "$temp" org.telegram.ui.FlyGramAdminPreviewDocumentTest
+
     - name: Build and verify universal APK
       env:
         APP_ID: ${{ secrets.APP_ID }}
@@ -93,17 +105,17 @@ jobs:
             assert libs == {n for n in apk.namelist() if n.startswith('lib/') and n.endswith('.so')}
             for lib in libs:
                 assert apk.read(lib) == stable.read(lib), lib
-        binaries[0].rename('FlyGram-Android-14.5-admin-test.apk')
+        binaries[0].rename('FlyGram-Android-14.5-drop-art-integration.apk')
         PY2
 
     - name: Verify Android signature
       run: |
         set -euo pipefail
         sdk=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -type d -name '[0-9]*' | sort -V | tail -1)
-        "$sdk/apksigner" verify FlyGram-Android-14.5-admin-test.apk
+        "$sdk/apksigner" verify FlyGram-Android-14.5-drop-art-integration.apk
 
     - uses: actions/upload-artifact@v4
       with:
-        name: FlyGram-Android-14.5-admin-test
-        path: FlyGram-Android-14.5-admin-test.apk
+        name: FlyGram-Android-14.5-drop-art-integration
+        path: FlyGram-Android-14.5-drop-art-integration.apk
         if-no-files-found: error
