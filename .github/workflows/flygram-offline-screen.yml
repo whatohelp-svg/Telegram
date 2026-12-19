@@ -1,0 +1,31 @@
+name: Inspect offline Android launch screens
+on:
+  push:
+    branches: [codex/flygram-145-screen-check]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  screens:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: offline-login
+          github-token: ${{ github.token }}
+          run-id: 50460179033
+      - name: Verify fresh and updated offline screens
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          import base64
+          for key in ('old','upgraded','clean'):
+              labels = [node.get('text') or node.get('content-desc') for node in ET.parse(key+'.xml').iter('node')]
+              print(key, [s[:100] for s in labels if s][:16])
+              image = Path(key+'.png').read_bytes()
+              assert image.startswith(b'\x89PNG')
+              data = base64.b64encode(image).decode()
+              for i in range(0,len(data),3000):
+                  print('OFFLINE_UI',key,i,data[i:i+3000])
+          PY
