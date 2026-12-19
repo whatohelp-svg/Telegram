@@ -2068,27 +2068,29 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             titleView.setGravity(Gravity.CENTER);
             titleView.setLineSpacing(dp(2), 1.0f);
             addView(titleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 32, 0, 32, 0));
-            titleView.setOnClickListener(v -> {
-                if (lastTitleToast != null) {
-                    lastTitleToast.cancel();
-                    lastTitleToast = null;
-                }
-                final long now = System.currentTimeMillis();
-                if (titleClickCount > 0 && now - lastTitleClick > 1500) {
-                    titleClickCount = 0;
-                }
-                titleClickCount++;
-                lastTitleClick = now;
+            if (BuildConfig.DEBUG_VERSION) {
+                titleView.setOnClickListener(v -> {
+                    if (lastTitleToast != null) {
+                        lastTitleToast.cancel();
+                        lastTitleToast = null;
+                    }
+                    final long now = System.currentTimeMillis();
+                    if (titleClickCount > 0 && now - lastTitleClick > 1500) {
+                        titleClickCount = 0;
+                    }
+                    titleClickCount++;
+                    lastTitleClick = now;
 
-                if (titleClickCount >= 5) {
-                    titleClickCount = 0;
-                    lastTitleClick = 0;
-                    showDebugMenu();
-                } else if (titleClickCount > 1) {
-                    lastTitleToast = Toast.makeText(context, LocaleController.formatPluralString("DebugMenuLoginToast", 5 - titleClickCount), Toast.LENGTH_SHORT);
-                    lastTitleToast.show();
-                }
-            });
+                    if (titleClickCount >= 5) {
+                        titleClickCount = 0;
+                        lastTitleClick = 0;
+                        showDebugMenu();
+                    } else if (titleClickCount > 1) {
+                        lastTitleToast = Toast.makeText(context, LocaleController.formatPluralString("DebugMenuLoginToast", 5 - titleClickCount), Toast.LENGTH_SHORT);
+                        lastTitleToast.show();
+                    }
+                });
+            }
 
             subtitleView = new LinkSpanDrawable.LinksTextView(context);
             subtitleView.setText(getString(activityMode == MODE_CHANGE_PHONE_NUMBER ? R.string.RiseGramPhoneChangeHelp : R.string.StartText));
@@ -3828,6 +3830,51 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         private boolean waitingForEvent;
         private boolean nextPressed;
         private String lastError = "";
+        private static final long SIGN_IN_RESPONSE_TIMEOUT_MS = 25_000;
+        private int signInRequestId;
+        private int signInGeneration;
+        private Runnable signInTimeout;
+
+        private void clearSignInDeadline(boolean cancelRequest) {
+            if (signInTimeout != null) {
+                AndroidUtilities.cancelRunOnUIThread(signInTimeout);
+                signInTimeout = null;
+            }
+            if (cancelRequest) {
+                signInGeneration++;
+                if (signInRequestId != 0) {
+                    ConnectionsManager.getInstance(currentAccount).cancelRequest(signInRequestId, true);
+                }
+            }
+            signInRequestId = 0;
+        }
+
+        private boolean acceptSignInResponse(int generation) {
+            if (generation != signInGeneration || views[currentViewNum] != this) {
+                return false;
+            }
+            clearSignInDeadline(false);
+            return true;
+        }
+
+        private void watchSignInResponse(int generation, int requestId) {
+            signInRequestId = requestId;
+            signInTimeout = () -> {
+                if (generation != signInGeneration || requestId != signInRequestId) {
+                    return;
+                }
+                clearSignInDeadline(true);
+                nextPressed = false;
+                codeFieldContainer.isFocusSuppressed = false;
+                if (getParentActivity() == null || views[currentViewNum] != this) {
+                    return;
+                }
+                tryHideProgress(false);
+                showDoneButton(currentType != AUTH_TYPE_FLASH_CALL, true);
+                needShowAlert(getString(R.string.ErrorOccurred), getString(R.string.FlyGramSignInTimedOut));
+            };
+            AndroidUtilities.runOnUIThread(signInTimeout, SIGN_IN_RESPONSE_TIMEOUT_MS);
+        }
 
         @AuthType
         private int currentType;
@@ -5121,7 +5168,11 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                         f.animateFocusedProgress(0);
                     }
 
+                    final int generation = ++signInGeneration;
                     int reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+                        if (!acceptSignInResponse(generation)) {
+                            return;
+                        }
                         tryHideProgress(false, true);
 
                         boolean ok = false;
@@ -5147,12 +5198,18 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                                 animateSuccess(() -> onAuthSuccess((TLRPC.TL_auth_authorization) response));
                             }
                         } else {
-                            lastError = error.text;
-                            if (error.text.contains("SESSION_PASSWORD_NEEDED")) {
+                            String errorText = error.text == null ? "" : error.text;
+                            lastError = errorText;
+                            if (errorText.contains("SESSION_PASSWORD_NEEDED")) {
                                 ok = true;
                                 TL_account.getPassword req2 = new TL_account.getPassword();
-                                ConnectionsManager.getInstance(currentAccount).sendRequest(req2, (response1, error1) -> AndroidUtilities.runOnUIThread(() -> {
+                                final int passwordGeneration = ++signInGeneration;
+                                int passwordReqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req2, (response1, error1) -> AndroidUtilities.runOnUIThread(() -> {
+                                    if (!acceptSignInResponse(passwordGeneration)) {
+                                        return;
+                                    }
                                     nextPressed = false;
+                                    codeFieldContainer.isFocusSuppressed = false;
                                     showDoneButton(false, true);
                                     if (error1 == null) {
                                         TL_account.Password password = (TL_account.Password) response1;
@@ -5170,9 +5227,11 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
                                         animateSuccess(() -> setPage(VIEW_PASSWORD, true, bundle, false));
                                     } else {
-                                        needShowAlert(getString(R.string.RestorePasswordNoEmailTitle), error1.text);
+                                        needShowAlert(getString(R.string.RestorePasswordNoEmailTitle),
+                                                TextUtils.isEmpty(error1.text) ? getString(R.string.ErrorOccurred) : error1.text);
                                     }
                                 }), ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin);
+                                watchSignInResponse(passwordGeneration, passwordReqId);
                                 destroyTimer();
                                 destroyCodeTimer();
                             } else {
@@ -5196,19 +5255,19 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                                 waitingForEvent = true;
                                 if (currentType != AUTH_TYPE_FLASH_CALL) {
                                     boolean isWrongCode = false;
-                                    if (error.text.contains("PHONE_NUMBER_INVALID")) {
+                                    if (errorText.contains("PHONE_NUMBER_INVALID")) {
                                         needShowAlert(getString(R.string.RestorePasswordNoEmailTitle), getString("InvalidPhoneNumber", R.string.InvalidPhoneNumber));
-                                    } else if (error.text.contains("PHONE_CODE_EMPTY") || error.text.contains("PHONE_CODE_INVALID")) {
+                                    } else if (errorText.contains("PHONE_CODE_EMPTY") || errorText.contains("PHONE_CODE_INVALID")) {
                                         shakeWrongCode();
                                         isWrongCode = true;
-                                    } else if (error.text.contains("PHONE_CODE_EXPIRED")) {
+                                    } else if (errorText.contains("PHONE_CODE_EXPIRED")) {
                                         onBackPressed(true);
                                         setPage(VIEW_PHONE_INPUT, true, null, true);
                                         needShowAlert(getString(R.string.RestorePasswordNoEmailTitle), getString("CodeExpired", R.string.CodeExpired));
-                                    } else if (error.text.startsWith("FLOOD_WAIT")) {
+                                    } else if (errorText.startsWith("FLOOD_WAIT")) {
                                         needShowAlert(getString(R.string.RestorePasswordNoEmailTitle), getString("FloodWait", R.string.FloodWait));
                                     } else {
-                                        needShowAlert(getString(R.string.RestorePasswordNoEmailTitle), getString("ErrorOccurred", R.string.ErrorOccurred) + "\n" + error.text);
+                                        needShowAlert(getString(R.string.RestorePasswordNoEmailTitle), TextUtils.isEmpty(errorText) ? getString(R.string.ErrorOccurred) : getString(R.string.ErrorOccurred) + "\n" + errorText);
                                     }
 
                                     if (!isWrongCode) {
@@ -5229,6 +5288,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                             }
                         }
                     }), ConnectionsManager.RequestFlagFailOnServerErrors | ConnectionsManager.RequestFlagWithoutLogin);
+                    watchSignInResponse(generation, reqId);
                     tryShowProgress(reqId, true);
                     showDoneButton(true, true);
                     break;
@@ -5313,6 +5373,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 return false;
             }
             nextPressed = false;
+            clearSignInDeadline(true);
             tryHideProgress(true);
             TLRPC.TL_auth_cancelCode req = new TLRPC.TL_auth_cancelCode();
             req.phone_number = requestPhone;
@@ -5339,6 +5400,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
         @Override
         public void onDestroyActivity() {
+            clearSignInDeadline(true);
             super.onDestroyActivity();
             if (currentType == AUTH_TYPE_FRAGMENT_SMS) {
                 NotificationCenter.getGlobalInstance().removeObserver(LoginActivitySmsView.this, NotificationCenter.didReceiveSmsCode);
@@ -5405,6 +5467,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
         @Override
         public void onHide() {
+            clearSignInDeadline(true);
             super.onHide();
             isResendingCode = false;
             nextPressed = false;
