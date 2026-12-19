@@ -229,7 +229,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 super.onLayout(changed, left, top, right, bottom);
                 checkUi_tabsPosition();
                 checkUi_fadeView();
-                blur3_updateFragmentsGlass();
+                blur3_updateFragmentsGlass(getActiveTabSource() != null);
             }
 
             @Override
@@ -1214,6 +1214,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     /** The one the tabs draw now; null with the blur off, they are on the color then. */
     @Nullable
     private GlassSourceRenderNode getActiveTabSource() {
+        // Dark tabs use an opaque background; no page pixels contribute to it.
+        if (Theme.isCurrentThemeDark()) {
+            return null;
+        }
         final GlassSettings settings = GlassEngine.getCurrentGlassSettings();
         if (!settings.isBlurEnabled) {
             return null;
@@ -1221,12 +1225,13 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         return settings.isLiquidGlassEnabled && Build.VERSION.SDK_INT >= 33 ? iBlur3SourceTabGlass : iBlur3SourceTabFrosted;
     }
 
+    private boolean tabCaptureEnabled;
     private final RectF fragmentPosition = new RectF();
     private final RectF tabsCapturePosition = new RectF();
     private final Runnable onFragmentGlassCaptured = this::blur3_onFragmentGlassCaptured;
 
     private void blur3_onFragmentGlassCaptured() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && iBlur3SourceTabGlass != null) {
+        if (tabCaptureEnabled && getActiveTabSource() != null) {
             iBlur3SourceTabGlass.invalidateRenderer();
             iBlur3SourceTabFrosted.invalidateRenderer();
             blur3_invalidateBlur();
@@ -1234,10 +1239,23 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     /** The tabs go to the capture of the page under them: the full width, the place of the shown tabs whatever they do. */
-    private void blur3_updateFragmentsGlass() {
+    private void blur3_updateFragmentsGlass(boolean enableCapture) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || iBlur3SourceTabGlass == null || contentView == null) {
             return;
         }
+        if (!enableCapture) {
+            if (tabCaptureEnabled) {
+                tabCaptureEnabled = false;
+                for (int i = 0; i < fragmentsArr.size(); i++) {
+                    final BaseFragment fragment = fragmentsArr.valueAt(i).fragment;
+                    if (fragment instanceof TabFragmentDelegate) {
+                        fragment.setParentGlass(null, null);
+                    }
+                }
+            }
+            return;
+        }
+        tabCaptureEnabled = true;
 
         final int updateLayoutHeight = updateLayoutWrapper != null && updateLayoutWrapper.isUpdateLayoutVisible() ? dp(UpdateLayoutWrapper.HEIGHT) : 0;
         final int bottom = contentView.getHeight() - navigationBarHeight - updateLayoutHeight - dp(DialogsActivity.MAIN_TABS_MARGIN);
@@ -1266,8 +1284,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         final int width = fragmentView.getMeasuredWidth();
         final int height = fragmentView.getMeasuredHeight();
 
-        blur3_updateFragmentsGlass();
         final GlassSourceRenderNode source = getActiveTabSource();
+        blur3_updateFragmentsGlass(source != null);
         if (source != null) {
             source.setSize(width, height);
             source.updateDisplayListIfNeeded();
