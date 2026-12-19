@@ -2,7 +2,7 @@ name: Build FlyGram test APK from source
 
 on:
   push:
-    branches: [dot/flygram-1425-candidate, dot/flygram-143-candidate]
+    branches: [dot/flygram-144-android-test]
   workflow_dispatch:
 
 concurrency:

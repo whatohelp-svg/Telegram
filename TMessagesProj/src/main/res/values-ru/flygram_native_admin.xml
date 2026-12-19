@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="FlyGramNativeAdminTitle">Админ-панель FlyGram</string>
+    <string name="FlyGramNativeAdminOverview">Обзор</string>
+    <string name="FlyGramNativeAdminDrops">Дропы подарков</string>
+    <string name="FlyGramNativeAdminOverviewUnavailable">Показатели и действия сервера пока недоступны в этой Android-панели.</string>
+    <string name="FlyGramNativeAdminDropsUnavailable">Не удалось загрузить дропы. Проверьте подключение или доступ и попробуйте снова.</string>
+    <string name="FlyGramNativeAdminDropsEmpty">Нет дропов, опубликованных в приложении.</string>
+    <string name="FlyGramNativeAdminMore">Показать ещё</string>
+    <string name="FlyGramNativeAdminRetry">Повторить</string>
+    <string name="FlyGramNativeAdminDropDetails">%1$d звёзд · осталось %2$d / %3$d · %4$s</string>
+    <string name="FlyGramNativeAdminDropEnabled">Активен</string>
+    <string name="FlyGramNativeAdminDropDisabled">Приостановлен</string>
+</resources>
