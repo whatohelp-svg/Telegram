@@ -147,9 +147,15 @@ final class FlySnow extends View implements SharedPreferences.OnSharedPreference
         if (prefs != null) updateVisibility();
     }
 
+    static int readPowerBlockers(PowerManager powerManager) {
+        return FlyWinterPowerPolicy.blockers(powerManager != null && powerManager.isPowerSaveMode(),
+                LiteMode.isPowerSaverApplied());
+    }
+
     private void updateVisibility() {
-        boolean hasEffect = (snow && count > 0) || aurora || stars;
-        active = hasEffect && (powerManager == null || !powerManager.isPowerSaveMode()) && !LiteMode.isPowerSaverApplied();
+        final boolean hasEffect = FlyWinterPowerPolicy.hasEffect(snow, count, aurora, stars);
+        final int blockers = hasEffect ? readPowerBlockers(powerManager) : FlyWinterPowerPolicy.NONE;
+        active = FlyWinterPowerPolicy.shouldAnimate(hasEffect, blockers);
         int visibility = active ? VISIBLE : GONE;
         if (getVisibility() != visibility) setVisibility(visibility);
         updateAnimation();

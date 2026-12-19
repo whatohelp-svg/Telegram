@@ -1,9 +1,8 @@
-name: Build FlyGram 14.5 grouped admin Russian label test APK
+name: Build FlyGram 14.5 localized grouped winter-status test APK
 
 on:
   push:
-    branches: [dot/flygram-native-admin-grouped-ru]
-  workflow_dispatch:
+    branches: [dot/flygram-145-winter-status-test]
 
 permissions:
   actions: read
@@ -87,6 +86,14 @@ jobs:
           java -cp "$temp" "org.telegram.ui.$suite"
         done
 
+    - name: Test winter power gating and reversible pause/resume
+      run: |
+        set -euo pipefail
+        temp=$(mktemp -d)
+        trap 'rm -rf "$temp"' EXIT
+        javac -d "$temp" TMessagesProj/src/main/java/org/telegram/ui/FlyWinterPowerPolicy.java rehearsals/flygram_winter/FlyWinterPowerPolicySmoke.java
+        java -cp "$temp" org.telegram.ui.FlyWinterPowerPolicySmoke
+
     - name: Build and verify universal APK
       env:
         APP_ID: ${{ secrets.APP_ID }}
@@ -108,10 +115,10 @@ jobs:
             assert libs == {n for n in apk.namelist() if n.startswith('lib/') and n.endswith('.so')}
             for lib in libs:
                 assert apk.read(lib) == stable.read(lib), lib
-        binaries[0].rename('FlyGram-Android-14.5-grouped-admin-ru.apk')
+        binaries[0].rename('FlyGram-Android-14.5-grouped-winter-status.apk')
         PY2
 
-    - name: Verify all four Russian literals in DEX and English labels in resources
+    - name: Verify grouped labels and winter pause text in the exact APK
       run: |
         set -euo pipefail
         sdk=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -type d -name '[0-9]*' | sort -V | tail -1)
@@ -122,8 +129,17 @@ jobs:
         import sys
         from zipfile import ZipFile
 
-        apk = 'FlyGram-Android-14.5-grouped-admin-ru.apk'
-        expected = {s.encode('utf-8') for s in ('Управление', 'Аккаунты', 'Экономика', 'Рынок подарков')}
+        apk = 'FlyGram-Android-14.5-grouped-winter-status.apk'
+        expected = {s.encode('utf-8') for s in (
+            'Управление', 'Аккаунты', 'Экономика', 'Рынок подарков',
+            'Эффекты на паузе: включено энергосбережение Android.',
+            'Эффекты на паузе: включено энергосбережение FlyGram.',
+            'Эффекты на паузе: включено энергосбережение Android и FlyGram.',
+            'Effects paused: Android Battery Saver is on.',
+            'Effects paused: FlyGram power saving is on.',
+            'Effects paused: Android and FlyGram power saving are on.',
+        )}
+        max_expected = max(map(len, expected))
         with ZipFile(apk) as package:
             for entry in package.namelist():
                 if not re.fullmatch(r'classes(?:[0-9]+)?\.dex', entry):
@@ -137,23 +153,23 @@ jobs:
                         offset += 1
                     offset += 1
                     end = raw.index(0, offset)
-                    if end - offset < 64:
+                    if end - offset <= max_expected:
                         expected.discard(raw[offset:end])
-        assert not expected, 'Missing one or more exact Russian group labels in APK DEX'
+        assert not expected, 'Missing one or more exact grouped or winter status labels in APK DEX'
         resources = subprocess.check_output([sys.argv[1], 'dump', 'resources', apk], text=True)
         for value in ('Management', 'Accounts', 'Economy', 'Gift resale market'):
             assert '"' + value + '"' in resources, f'Missing packaged English label: {value}'
-        print('Exact APK: 4/4 Russian labels in DEX and 4/4 English labels in Android resources')
+        print('Exact APK: 4/4 Russian group labels, 4/4 English group labels and 6/6 winter status reasons')
         PY
 
     - name: Verify Android signature
       run: |
         set -euo pipefail
         sdk=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -type d -name '[0-9]*' | sort -V | tail -1)
-        "$sdk/apksigner" verify FlyGram-Android-14.5-grouped-admin-ru.apk
+        "$sdk/apksigner" verify FlyGram-Android-14.5-grouped-winter-status.apk
 
     - uses: actions/upload-artifact@v4
       with:
-        name: FlyGram-Android-14.5-grouped-admin-ru
-        path: FlyGram-Android-14.5-grouped-admin-ru.apk
+        name: FlyGram-Android-14.5-grouped-winter-status
+        path: FlyGram-Android-14.5-grouped-winter-status.apk
         if-no-files-found: error
