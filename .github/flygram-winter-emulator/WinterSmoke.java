@@ -1,6 +1,7 @@
 package tests.flywinter;
 
 import android.app.Activity;
+import android.app.Application;
 import android.app.Instrumentation;
 import android.content.Context;
 import android.content.Intent;
@@ -19,6 +20,8 @@ import java.io.InputStream;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /** Signed-out UI fixture for a disposable, radio-isolated Android emulator only. */
 public final class WinterSmoke extends Instrumentation {
@@ -87,6 +90,46 @@ public final class WinterSmoke extends Instrumentation {
         return b;
     }
 
+    private Activity openSignedOutHost() throws Throwable {
+        final Application app = (Application) getTargetContext().getApplicationContext();
+        final Activity[] found = {null};
+        final CountDownLatch resumed = new CountDownLatch(1);
+        final Application.ActivityLifecycleCallbacks listener = new Application.ActivityLifecycleCallbacks() {
+            @Override public void onActivityCreated(Activity a, Bundle state) { }
+            @Override public void onActivityStarted(Activity a) { }
+            @Override public void onActivityPaused(Activity a) { }
+            @Override public void onActivityStopped(Activity a) { }
+            @Override public void onActivitySaveInstanceState(Activity a, Bundle state) { }
+            @Override public void onActivityDestroyed(Activity a) { }
+            @Override public void onActivityResumed(Activity a) {
+                if ("org.telegram.ui.LaunchActivity".equals(a.getClass().getName())) {
+                    found[0] = a;
+                    resumed.countDown();
+                }
+            }
+        };
+        final Intent intent = new Intent().setClassName(getTargetContext(), "org.telegram.ui.LaunchActivity")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        sendStatus(0, note("winter-check: launching signed-out host asynchronously"));
+        ui(() -> {
+            app.registerActivityLifecycleCallbacks(listener);
+            try {
+                app.startActivity(intent);
+            } catch (RuntimeException failure) {
+                app.unregisterActivityLifecycleCallbacks(listener);
+                throw failure;
+            }
+        });
+        try {
+            if (!resumed.await(15, TimeUnit.SECONDS)) {
+                throw new AssertionError("Signed-out host did not resume within 15 seconds");
+            }
+            return found[0];
+        } finally {
+            ui(() -> app.unregisterActivityLifecycleCallbacks(listener));
+        }
+    }
+
     private void assertNonemptyFrame() throws Throwable {
         ui(() -> {
             final Bitmap frame = Bitmap.createBitmap(overlay.getWidth(), overlay.getHeight(), Bitmap.Config.ARGB_8888);
@@ -115,9 +158,8 @@ public final class WinterSmoke extends Instrumentation {
         try {
             shell("dumpsys battery unplug");
             shell("cmd power set-mode 0");
-            final Intent intent = new Intent().setClassName(getTargetContext(), "org.telegram.ui.LaunchActivity")
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            intro = startActivitySync(intent);
+            intro = openSignedOutHost();
+            sendStatus(0, note("winter-check: signed-out host resumed"));
             ui(() -> {
                 type("org.telegram.messenger.ApplicationLoader").getMethod("postInitApplication").invoke(null);
                 Class<?> lite = type("org.telegram.messenger.LiteMode");
