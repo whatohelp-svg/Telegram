@@ -69,8 +69,29 @@ public final class FlyWinterActivity extends BaseFragment {
         note.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
         note.setPadding(dp(15), dp(12), dp(15), dp(12));
         column.addView(note);
+        group();
+        section.setClipToOutline(true);
+        holidayRow(context, org.telegram.messenger.R.string.FlyWinterSecretSanta, null, true);
+        holidayRow(context, org.telegram.messenger.R.string.FlyWinterTrades, null, true);
+        holidayRow(context, org.telegram.messenger.R.string.FlyWinterGramExchange,
+                () -> presentFragment(new RiseGramEarningsActivity()), false);
         return fragmentView = scroll;
     }
+    private void holidayRow(Context context, int labelRes, Runnable open, boolean divider) {
+        TextCell row = new TextCell(context, getResourceProvider());
+        String label = org.telegram.messenger.LocaleController.getString(labelRes);
+        if (open == null) {
+            row.setTextAndValue(label, org.telegram.messenger.LocaleController.getString(
+                    org.telegram.messenger.R.string.FlyWinterNotConnected), divider);
+            row.setEnabled(false);
+        } else {
+            row.setText(label, divider);
+            row.setBackground(Theme.getSelectorDrawable(false));
+            row.setOnClickListener(v -> open.run());
+        }
+        section.addView(row, -1, -2);
+    }
+
     private void chooseChat() {
         Bundle args = new Bundle();
         args.putBoolean("onlySelect", true);

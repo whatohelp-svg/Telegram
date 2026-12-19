@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="FlyWinterSecretSanta">Secret Santa</string>
+    <string name="FlyWinterTrades">Trades</string>
+    <string name="FlyWinterGramExchange">Exchange GRAM</string>
+    <string name="FlyWinterNotConnected">Not available yet</string>
+</resources>

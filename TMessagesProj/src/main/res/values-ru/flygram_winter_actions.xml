@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="FlyWinterSecretSanta">Тайный Санта</string>
+    <string name="FlyWinterTrades">Трейды</string>
+    <string name="FlyWinterGramExchange">Обмен GRAM</string>
+    <string name="FlyWinterNotConnected">Ещё не подключено</string>
+</resources>
