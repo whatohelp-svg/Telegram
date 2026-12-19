@@ -225,6 +225,49 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
     private WalletSearchTabs historySearchTabs;
     private WalletGiftStickers giftStickers;
 
+    private void showCardLayouts() {
+        if (giftStickers == null || getParentActivity() == null) return;
+        CharSequence[] slots = new CharSequence[3];
+        for (int i = 0; i < slots.length; i++) {
+            slots[i] = "Карточка " + (i + 1) + (giftStickers.hasLayout(i) ? " · сохранена" : " · пусто");
+        }
+        showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider())
+                .setTitle("Витрина карточек")
+                .setItems(slots, (dialog, slot) -> AndroidUtilities.runOnUIThread(() -> showCardLayoutSlot(slot)))
+                .setNegativeButton("Закрыть", null)
+                .create());
+    }
+
+    private void showCardLayoutSlot(int slot) {
+        if (giftStickers == null || getParentActivity() == null) return;
+        boolean saved = giftStickers.hasLayout(slot);
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), getResourceProvider())
+                .setTitle("Карточка " + (slot + 1))
+                .setMessage(saved
+                        ? "Применение заменит текущее оформление профиля. Копия хранится только на этом устройстве."
+                        : "Сохраните текущее оформление как копию на этом устройстве.")
+                .setNegativeButton("Отмена", null);
+        final Runnable save = () -> {
+            if (giftStickers == null) return;
+            boolean success = giftStickers.saveLayout(slot);
+            android.widget.Toast.makeText(getParentActivity(), success ? "Оформление сохранено"
+                    : "Дождитесь загрузки и сохранения карточки", android.widget.Toast.LENGTH_SHORT).show();
+        };
+        if (saved) {
+            builder.setNeutralButton("Перезаписать", (d, which) -> save.run());
+            builder.setPositiveButton("Применить", (d, which) -> {
+                if (giftStickers != null && !giftStickers.applyLayout(slot, nftsList)) {
+                    android.widget.Toast.makeText(getParentActivity(),
+                            "Проверьте, загрузилась ли карточка и остались ли подарки у вас",
+                            android.widget.Toast.LENGTH_LONG).show();
+                }
+            });
+        } else {
+            builder.setPositiveButton("Сохранить", (d, which) -> save.run());
+        }
+        showDialog(builder.create());
+    }
+
     @Override
     public boolean canBeginSlide() {
         return (giftStickers == null || !giftStickers.isInteracting()) && super.canBeginSlide();
@@ -310,8 +353,9 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             options.add(R.drawable.ic_gram, "Блокчейн FlyGram", () -> presentFragment(new org.telegram.ui.RiseGramMoneyActivity()));
             options.add(R.drawable.msg_sticker, "Карточка в профиле", () -> showDialog(new AlertDialog.Builder(context, getResourceProvider())
                     .setTitle("Карточка в профиле")
-                    .setMessage("Перетащите коллекционный подарок на карту. С первой наклейкой карта и баланс GRAM станут видны в профиле. Чтобы скрыть карту, уберите все наклейки. Доступны только открытые подарки FlyGram.")
+                    .setMessage("Перетащите коллекционный подарок на карту. С первой наклейкой карточка станет видна в профиле. Видимость баланса зависит от настроек приватности. Чтобы скрыть карту, уберите все наклейки. Доступны только открытые подарки FlyGram.")
                     .setPositiveButton("Понятно", null).create()));
+            options.add(R.drawable.msg_sticker, "Витрина карточек", this::showCardLayouts);
             options.add(R.drawable.wallet_help, "Обновить баланс", () -> GramWallet.getInstance(currentAccount).invalidateState());
             options.show();
         });

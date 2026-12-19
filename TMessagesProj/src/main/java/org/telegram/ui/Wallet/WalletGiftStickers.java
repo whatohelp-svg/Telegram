@@ -21,6 +21,7 @@ import android.view.Gravity;
 import android.text.Layout;
 import android.widget.FrameLayout;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.AppGlobalConfig;
@@ -1141,6 +1142,99 @@ final class WalletGiftStickers extends View {
         changed();
     }
 
+    private static String layoutKey(int slot) {
+        return "layout_v1_" + slot;
+    }
+
+    boolean hasLayout(int slot) {
+        return prefs != null && slot >= 0 && slot < 3 && prefs.contains(layoutKey(slot));
+    }
+
+    private boolean canChangeLayout(int slot) {
+        return slot >= 0 && slot < 3 && !readOnly && !disposed && !ownsTouch &&
+                !pending && !confirming && !dirty && syncRequestId == 0 && serverCard != null && geometry();
+    }
+
+    boolean saveLayout(int slot) {
+        if (!canChangeLayout(slot)) return false;
+        try {
+            JSONObject layout = new JSONObject();
+            JSONArray placements = new JSONArray();
+            for (Sticker s : ordered()) {
+                if (!s.onCard()) continue;
+                TL_stories.MediaAreaCoordinates c = toCoordinates(s);
+                JSONObject placement = new JSONObject();
+                placement.put("gift", s.key);
+                placement.put("x", c.x);
+                placement.put("y", c.y);
+                placement.put("w", c.w);
+                placement.put("rotation", c.rotation);
+                placement.put("perched", s.perched);
+                placements.put(placement);
+            }
+            layout.put("stickers", placements);
+            if (styleKey != null) layout.put("background", styleKey);
+            prefs.edit().putString(layoutKey(slot), layout.toString()).apply();
+            return true;
+        } catch (org.json.JSONException e) {
+            return false;
+        }
+    }
+
+    boolean applyLayout(int slot, GramWallet.CollectiblesList inventory) {
+        if (!canChangeLayout(slot) || !hasLayout(slot) || inventory == null ||
+                !inventory.isLoaded() || inventory.getError() != null) return false;
+        LinkedHashMap<Sticker, TL_stories.MediaAreaCoordinates> positions = new LinkedHashMap<>();
+        java.util.HashSet<Sticker> perchedStickers = new java.util.HashSet<>();
+        java.util.HashSet<String> owned = new java.util.HashSet<>();
+        for (TL_wallet.nftItem nft : inventory.collectibles) {
+            if (nft.gift != null && !inventory.isSending(nft.address)) owned.add(nft.address);
+        }
+        String background;
+        try {
+            JSONObject layout = new JSONObject(prefs.getString(layoutKey(slot), ""));
+            background = layout.optString("background", null);
+            JSONArray placements = layout.getJSONArray("stickers");
+            for (int i = 0; i < placements.length(); i++) {
+                JSONObject p = placements.getJSONObject(i);
+                String gift = p.getString("gift");
+                Sticker s = stickers.get(gift);
+                if (!owned.contains(gift) || !allowed(s) || positions.containsKey(s)) return false;
+                TL_stories.TL_mediaAreaCoordinates c = new TL_stories.TL_mediaAreaCoordinates();
+                c.x = p.getDouble("x");
+                c.y = p.getDouble("y");
+                c.w = p.getDouble("w");
+                c.h = c.w * width / height;
+                c.rotation = p.getDouble("rotation");
+                if (!Double.isFinite(c.x) || !Double.isFinite(c.y) || !Double.isFinite(c.w) ||
+                        !Double.isFinite(c.rotation) || c.w <= 0) return false;
+                positions.put(s, c);
+                if (p.optBoolean("perched")) perchedStickers.add(s);
+            }
+        } catch (org.json.JSONException e) {
+            return false;
+        }
+        Sticker bg = background == null ? null : stickers.get(background);
+        if (bg != null && (!positions.containsKey(bg) || !colorAllowed(bg))) bg = null;
+
+        // Validate the entire local layout before changing the currently displayed one.
+        styleKey = pendingStyle = null;
+        startReveal(null, true);
+        for (Sticker s : ordered()) {
+            if (s.onCard() && !positions.containsKey(s)) home(s);
+        }
+        styleKey = bg == null ? null : bg.key;
+        for (java.util.Map.Entry<Sticker, TL_stories.MediaAreaCoordinates> entry : positions.entrySet()) {
+            Sticker s = entry.getKey();
+            putOnCard(s, entry.getValue(), perchedStickers.contains(s));
+        }
+        save();
+        changed();
+        host.showCardFor(1800);
+        wake();
+        return true;
+    }
+
     private void save() {
         if (readOnly) return;
         if (width <= 0 || height <= 0) return;
@@ -1334,7 +1428,7 @@ final class WalletGiftStickers extends View {
             confirming = true;
             org.telegram.ui.ActionBar.AlertDialog dialog = new org.telegram.ui.ActionBar.AlertDialog.Builder(getContext(), fragment.getResourceProvider())
                 .setTitle("Показать карточку в профиле?")
-                .setMessage("Другие увидят наклейки и баланс GRAM. Уберите все наклейки, чтобы скрыть карточку.")
+                .setMessage("Другие увидят наклейки. Видимость баланса зависит от настроек приватности. Уберите все наклейки, чтобы скрыть карточку.")
                 .setPositiveButton("Показать", (d, which) -> { approved = true; sendCard(); })
                 .setNegativeButton("Отмена", null).create();
             dialog.setOnDismissListener(d -> {

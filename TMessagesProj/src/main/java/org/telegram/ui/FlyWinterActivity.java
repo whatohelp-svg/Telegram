@@ -2,11 +2,15 @@ package org.telegram.ui;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Bundle;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.view.View;
+import org.telegram.messenger.UserConfig;
 import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.Cells.TextCell;
 import org.telegram.ui.ActionBar.BackDrawable;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
@@ -52,13 +56,48 @@ public final class FlyWinterActivity extends BaseFragment {
         toggle("wind", ru ? "Ветер" : "Wind", true);
         slider("drift", ru ? "Направление и сила" : "Direction and strength", 65);
         refresh();
+        group();
+        toggle("aurora", ru ? "Северное сияние" : "Northern lights", false);
+        toggle("stars", ru ? "Звёздное небо" : "Starry sky", false);
+        TextCell chat = new TextCell(context, getResourceProvider());
+        chat.setText(ru ? "Эффект для отдельного чата" : "Effect for a specific chat", false);
+        chat.setBackground(Theme.getSelectorDrawable(false));
+        chat.setOnClickListener(v -> chooseChat());
+        section.addView(chat, -1, -2);
         TextView note = new TextView(context);
-        note.setText(ru ? "Снег виден только вам. Настройки сохраняются на этом устройстве." : "Only you see the snow. Settings are saved on this device.");
+        note.setText(ru ? "Эффекты видны только вам, сохраняются на этом устройстве и приостанавливаются в режиме энергосбережения." : "Only you see these effects. They are saved on this device and pause in power saving mode.");
         note.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
         note.setPadding(dp(15), dp(12), dp(15), dp(12));
         column.addView(note);
         return fragmentView = scroll;
     }
+    private void chooseChat() {
+        Bundle args = new Bundle();
+        args.putBoolean("onlySelect", true);
+        args.putBoolean("canSelectTopics", false);
+        DialogsActivity picker = new DialogsActivity(args);
+        picker.setCurrentAccount(currentAccount);
+        picker.setDelegate((fragment, dialogs, message, param, notify, scheduleDate, scheduleRepeatPeriod, topics) -> {
+            if (dialogs.size() != 1 || fragment.getParentActivity() == null) return false;
+            long dialogId = dialogs.get(0).dialogId;
+            long owner = UserConfig.getInstance(fragment.getCurrentAccount()).getClientUserId();
+            if (dialogId == 0 || owner == 0) return false;
+            String key = FlySnow.chatKey(owner, dialogId);
+            CharSequence[] choices = ru
+                ? new CharSequence[]{"Как в приложении", "Без эффектов", "Снег", "Северное сияние", "Звёздное небо"}
+                : new CharSequence[]{"Use app settings", "No effects", "Snow", "Northern lights", "Starry sky"};
+            fragment.showDialog(new AlertDialog.Builder(fragment.getParentActivity())
+                .setTitle(ru ? "Эффект для чата" : "Chat effect")
+                .setItems(choices, (dialog, which) -> {
+                    if (which == 0) prefs.edit().remove(key).apply();
+                    else prefs.edit().putInt(key, which - 1).apply();
+                    fragment.finishFragment();
+                }).create());
+            return false;
+        });
+        presentFragment(picker);
+    }
+
     private LinearLayout section, snowGroup, windGroup;
     private void refresh() {
         boolean enabled = prefs.getBoolean("enabled", false);
