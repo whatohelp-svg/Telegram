@@ -10,7 +10,6 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.R;
 import org.telegram.tgnet.tl.TL_stars;
@@ -283,10 +282,10 @@ final class FlyGramDropPreviewActivity extends BaseFragment {
     }
 
     private static String label(int id) {
-        return ApplicationLoader.applicationContext.getString(id);
+        return FlyGramAdminStrings.get(id);
     }
 
     private static String localLabel(int id, Object... values) {
-        return ApplicationLoader.applicationContext.getString(id, values);
+        return FlyGramAdminStrings.get(id, values);
     }
 }

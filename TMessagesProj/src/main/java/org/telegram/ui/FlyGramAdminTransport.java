@@ -1,5 +1,7 @@
 package org.telegram.ui;
 
+import android.util.Base64;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -34,8 +36,10 @@ final class FlyGramAdminTransport {
         final long id, price, supply, remaining, previewGift;
         final String title;
         final boolean enabled;
+        final FlyGramAdminPreviewDocument previewDocument;
 
-        Drop(long id, String title, long price, long supply, long remaining, boolean enabled, long previewGift) {
+        Drop(long id, String title, long price, long supply, long remaining, boolean enabled, long previewGift,
+                FlyGramAdminPreviewDocument previewDocument) {
             this.id = id;
             this.title = title;
             this.price = price;
@@ -43,6 +47,7 @@ final class FlyGramAdminTransport {
             this.remaining = remaining;
             this.enabled = enabled;
             this.previewGift = previewGift;
+            this.previewDocument = previewDocument;
         }
     }
 
@@ -92,8 +97,13 @@ final class FlyGramAdminTransport {
             callback.finish(null);
             return;
         }
+        final long viewer = currentUser(account);
+        if (viewer == 0) {
+            callback.finish(null);
+            return;
+        }
         request(account, before == 0 ? "drops" : "drops/" + before,
-                data -> callback.finish(parseDrops(data, before)));
+                data -> callback.finish(currentUser(account) == viewer ? parseDrops(data, before, viewer) : null));
     }
 
     static void readOverview(int account, OverviewResult callback) {
@@ -195,6 +205,10 @@ final class FlyGramAdminTransport {
     }
 
     static Drops parseDrops(JSONObject data, long before) {
+        return parseDrops(data, before, 0);
+    }
+
+    private static Drops parseDrops(JSONObject data, long before, long viewer) {
         if (!header(data, "drops")) {
             return null;
         }
@@ -224,7 +238,13 @@ final class FlyGramAdminTransport {
                     || row.has("preview_gift_id") && preview != id) {
                 return null;
             }
-            result.add(new Drop(id, title, price, total, remaining, Boolean.TRUE.equals(row.opt("enabled")), preview));
+            final JSONObject media = row.optJSONObject("preview_document");
+            final FlyGramAdminPreviewDocument document = media == null ? null
+                    : FlyGramAdminPreviewDocument.parse(viewer, id, media.opt("id"), media.opt("access_hash"),
+                            media.opt("file_reference"), media.opt("dc_id"), media.opt("size"), media.opt("mime_type"),
+                            value -> Base64.decode(value, Base64.NO_WRAP));
+            // Optional malformed media does not hide an otherwise valid gift drop.
+            result.add(new Drop(id, title, price, total, remaining, Boolean.TRUE.equals(row.opt("enabled")), preview, document));
             previous = id;
         }
         if (next != 0 && (result.isEmpty() || next != previous)) {

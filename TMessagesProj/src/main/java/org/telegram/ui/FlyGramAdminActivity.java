@@ -2,6 +2,7 @@ package org.telegram.ui;
 
 import android.content.Context;
 import android.graphics.PorterDuff;
+import android.graphics.drawable.Drawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.ImageView;
@@ -10,11 +11,11 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
+import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_stars;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BackDrawable;
@@ -56,7 +57,7 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
     }
 
     private static String label(int id) {
-        return ApplicationLoader.applicationContext.getString(id);
+        return FlyGramAdminStrings.get(id);
     }
 
     @Override
@@ -360,10 +361,21 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
                 : StarsController.getInstance(currentAccount).getStarGift(drop.previewGift);
         final BackupImageView preview = new BackupImageView(context);
         preview.getImageReceiver().setCurrentAccount(currentAccount);
-        if (gift != null && gift.sticker != null) {
-            preview.setImage(ImageLocation.getForDocument(gift.sticker), "80_80", (android.graphics.drawable.Drawable) null, gift);
+        Drawable placeholder = context.getDrawable(R.drawable.wallet_nft);
+        if (placeholder != null) {
+            placeholder = placeholder.mutate();
+            placeholder.setColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2), PorterDuff.Mode.SRC_IN);
+        }
+        if (gift != null && gift.sticker != null && gift.id == drop.id) {
+            preview.setImage(ImageLocation.getForDocument(gift.sticker), "80_80", placeholder, gift);
         } else {
-            preview.setImageResource(R.drawable.wallet_nft, getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
+            final TLRPC.Document document = nativePreview(drop);
+            if (document != null) {
+                // Use only the document linked to this authorized native row, never an external URL.
+                preview.setImage(ImageLocation.getForDocument(document), "80_80", placeholder, null);
+            } else {
+                preview.setImageDrawable(placeholder);
+            }
         }
         preview.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         item.addView(preview, dp(55), dp(55));
@@ -380,7 +392,7 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
         copy.addView(title, -1, -2);
 
         final TextView meta = new TextView(context);
-        meta.setText(ApplicationLoader.applicationContext.getString(
+        meta.setText(FlyGramAdminStrings.get(
                 R.string.FlyGramNativeAdminDropDetails, drop.price, drop.remaining, drop.supply,
                 label(drop.enabled ? R.string.FlyGramNativeAdminDropEnabled : R.string.FlyGramNativeAdminDropDisabled)));
         meta.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
@@ -403,6 +415,21 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
         final LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = dp(10);
         column.addView(item, lp);
+    }
+
+    private TLRPC.Document nativePreview(FlyGramAdminTransport.Drop drop) {
+        final FlyGramAdminPreviewDocument media = drop.previewDocument;
+        if (media == null) return null;
+        final byte[] reference = media.referenceFor(FlyGramAdminTransport.currentUser(currentAccount), drop.id, canReadDrops());
+        if (reference == null) return null;
+        final TLRPC.TL_document document = new TLRPC.TL_document();
+        document.id = media.id;
+        document.access_hash = media.accessHash;
+        document.file_reference = reference;
+        document.dc_id = media.dcId;
+        document.size = media.size;
+        document.mime_type = media.mime;
+        return document;
     }
 
     private void openDropPreview(FlyGramAdminTransport.Drop drop) {
