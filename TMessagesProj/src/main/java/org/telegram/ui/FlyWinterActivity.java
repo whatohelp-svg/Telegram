@@ -69,8 +69,32 @@ public final class FlyWinterActivity extends BaseFragment {
         note.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
         note.setPadding(dp(15), dp(12), dp(15), dp(12));
         column.addView(note);
+        group();
+        section.setClipToOutline(true);
+        String santaTitle = ru ? "Тайный Санта" : "Secret Santa";
+        String tradesTitle = ru ? "Трейды" : "Trades";
+        row(ru ? "Обмен GRAM" : "GRAM exchange", true, () -> presentFragment(new RiseGramEarningsActivity()));
+        row(santaTitle, true, () -> showPending(santaTitle));
+        row(tradesTitle, false, () -> showPending(tradesTitle));
         return fragmentView = scroll;
     }
+    private void row(String title, boolean divider, Runnable action) {
+        TextCell cell = new TextCell(column.getContext(), getResourceProvider());
+        cell.setText(title, divider);
+        cell.setBackground(Theme.getSelectorDrawable(false));
+        cell.setOnClickListener(v -> action.run());
+        section.addView(cell, -1, -2);
+    }
+
+    private void showPending(String title) {
+        if (getParentActivity() == null) return;
+        showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider())
+            .setTitle(title)
+            .setMessage(ru ? "Функция ещё не подключена." : "This feature is not available yet.")
+            .setPositiveButton(ru ? "Понятно" : "OK", null)
+            .create());
+    }
+
     private void chooseChat() {
         Bundle args = new Bundle();
         args.putBoolean("onlySelect", true);
