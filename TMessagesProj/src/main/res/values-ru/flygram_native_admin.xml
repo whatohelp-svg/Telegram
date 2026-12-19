@@ -15,4 +15,9 @@
     <string name="FlyGramNativeAdminPublishedDrops">Опубликовано дропов</string>
     <string name="FlyGramNativeAdminActiveDrops">Активных дропов</string>
     <string name="FlyGramNativeAdminRefresh">Обновить</string>
+    <string name="FlyGramNativeAdminUsers">Пользователи</string>
+    <string name="FlyGramNativeAdminUserNameless">Без имени</string>
+    <string name="FlyGramNativeAdminUserRegistered">Зарегистрирован</string>
+    <string name="FlyGramNativeAdminUsersEmpty">Список пользователей пуст.</string>
+    <string name="FlyGramNativeAdminUsersUnavailable">Не удалось загрузить пользователей. Проверьте подключение или доступ и попробуйте снова.</string>
 </resources>

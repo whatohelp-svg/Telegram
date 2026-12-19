@@ -28,6 +28,10 @@ final class FlyGramAdminTransport {
         void finish(FlyGramAdminOverview overview);
     }
 
+    interface UsersResult {
+        void finish(FlyGramAdminUsers.Page page);
+    }
+
     private interface JsonResult {
         void finish(JSONObject data);
     }
@@ -116,6 +120,33 @@ final class FlyGramAdminTransport {
                 data.opt("published_drops"), data.opt("active_drops"));
     }
 
+    static void readUsers(int account, long before, UsersResult callback) {
+        if (before < 0) {
+            callback.finish(null);
+            return;
+        }
+        request(account, before == 0 ? "users" : "users/" + before,
+                data -> callback.finish(parseUsers(data, before)));
+    }
+
+    static FlyGramAdminUsers.Page parseUsers(JSONObject data, long before) {
+        if (!header(data, "users")) return null;
+        final JSONArray items = data.optJSONArray("items");
+        if (items == null || items.length() > MAX_PAGE_ITEMS) return null;
+        final long next = FlyGramAdminUsers.cursor(data.has("next_before"), data.opt("next_before"), before, items.length());
+        if (next < 0) return null;
+        final ArrayList<FlyGramAdminUsers.Row> result = new ArrayList<>();
+        for (int i = 0; i < items.length(); i++) {
+            final JSONObject row = items.optJSONObject(i);
+            if (row == null) return null;
+            final FlyGramAdminUsers.Row parsed = FlyGramAdminUsers.parseRow(row.opt("display_name"), row.has("username"),
+                    row.opt("username"), row.opt("state"));
+            if (parsed == null) return null;
+            result.add(parsed);
+        }
+        return new FlyGramAdminUsers.Page(result, next);
+    }
+
     private static void request(int account, String route, JsonResult callback) {
         final long user = currentUser(account);
         if (user == 0) {
@@ -153,7 +184,8 @@ final class FlyGramAdminTransport {
         final boolean allowDrops = Boolean.TRUE.equals(data.opt("can_read_drops"));
         return new FlyGramAdminCapabilityGate.Grant(allowDrops,
                 allowDrops && Boolean.TRUE.equals(data.opt("can_preview_drops")),
-                FlyGramAdminOverview.isAllowed(data.opt("can_read_overview")));
+                FlyGramAdminOverview.isAllowed(data.opt("can_read_overview")),
+                FlyGramAdminUsers.isAllowed(data.opt("can_read_users")));
     }
 
     static final class Preview {

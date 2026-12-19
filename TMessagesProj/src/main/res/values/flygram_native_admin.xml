@@ -15,4 +15,9 @@
     <string name="FlyGramNativeAdminPublishedDrops">Published gift drops</string>
     <string name="FlyGramNativeAdminActiveDrops">Active gift drops</string>
     <string name="FlyGramNativeAdminRefresh">Refresh</string>
+    <string name="FlyGramNativeAdminUsers">Users</string>
+    <string name="FlyGramNativeAdminUserNameless">Unnamed</string>
+    <string name="FlyGramNativeAdminUserRegistered">Registered</string>
+    <string name="FlyGramNativeAdminUsersEmpty">There are no users to show.</string>
+    <string name="FlyGramNativeAdminUsersUnavailable">Couldn’t load users. Check your connection or access, then try again.</string>
 </resources>

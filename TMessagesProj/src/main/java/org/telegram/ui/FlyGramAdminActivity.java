@@ -268,10 +268,16 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
             tabs.addView(tab(context, R.string.FlyGramNativeAdminDrops, showDrops, true),
                     new LinearLayout.LayoutParams(0, -2, 1));
         }
+        if (grant.canReadUsers) {
+            TextView users = tab(context, R.string.FlyGramNativeAdminUsers, false, false);
+            users.setOnClickListener(v -> openUsers());
+            tabs.addView(users, new LinearLayout.LayoutParams(0, -2, 1));
+        }
         if (tabs.getChildCount() > 0) {
             column.addView(tabs, -1, -2);
         }
-        if (!showDrops && grant.canReadOverview && overview != null) {
+        if (!showDrops && !grant.canReadOverview) return;
+        if (!showDrops && overview != null) {
             showOverview(context, overview);
             return;
         }
@@ -434,6 +440,14 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
         document.size = media.size;
         document.mime_type = media.mime;
         return document;
+    }
+
+    private void openUsers() {
+        final FlyGramAdminCapabilityGate.Grant grant = access == null ? null : access.getGrant();
+        if (grant == null || !grant.canReadUsers) return;
+        final FlyGramAdminUsersActivity users = new FlyGramAdminUsersActivity();
+        users.setCurrentAccount(currentAccount);
+        presentFragment(users);
     }
 
     private void openDropPreview(FlyGramAdminTransport.Drop drop) {
