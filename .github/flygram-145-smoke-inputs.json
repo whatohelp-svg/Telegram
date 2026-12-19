@@ -1,0 +1,13 @@
+{
+  "baseline": {
+    "id": 17296650345,
+    "archive_sha256": "c373115d78b5b57699abe3e6a8ce3d48a4ef6c5bbef39428e3a3b9d9d6f33a94"
+  },
+  "candidate": {
+    "id": 17298700630,
+    "archive_sha256": "cf1d3a84fff555fe304520fa1eb4dc789071026ffbc5e10efca24a737ce63515",
+    "commit": "0dde1173a8f60780f61192c8540102651780771a",
+    "run_id": 50458992229,
+    "name": "FlyGram-Android-14.5-admin-test"
+  }
+}
