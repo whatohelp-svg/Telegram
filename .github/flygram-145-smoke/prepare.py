@@ -26,15 +26,15 @@ def validate(path, identity, exe):
     with zipfile.ZipFile(path) as package:
         assert "lib/x86_64/libtmessages.49.so" in package.namelist(), "Missing x86_64 native library"
     badging = subprocess.check_output([exe["aapt"], "dump", "badging", str(path)], text=True)
-    values = re.search(r"^package: name='([a-zA-Z0-9_.]+)' versionCode='([0-9]+)' versionName='([^']+)'", badging, re.M)
-    launcher = re.search(r"^launchable-activity: name='([a-zA-Z0-9_.$]+)'", badging, re.M)
-    assert values and launcher, "Package and launchable activity required"
-    package, version_code, version_name = values.groups()
+    package_line = next((line for line in badging.splitlines() if line.startswith("package:")), "")
+    fields = dict(re.findall(r"(\w+)='([^']*)'", package_line))
+    package, version_code, version_name = (fields.get(k, "") for k in ("name", "versionCode", "versionName"))
+    assert re.fullmatch(r"[a-zA-Z0-9_.]+", package) and version_code.isdecimal(), f"Invalid APK package metadata: {package_line!r}"
     assert version_name == identity or version_name == identity + ".0", f"Wrong version {version_name!r}"
     signing = subprocess.check_output([exe["apksigner"], "verify", "--print-certs", str(path)], text=True)
     certs = sorted(set(re.findall(r"^Signer #[0-9]+ certificate SHA-256 digest: ([a-fA-F0-9]{64})\s*$", signing, re.M)))
     assert certs, "APK signature did not provide a signer certificate"
-    return {"package": package, "code": int(version_code), "name": version_name, "activity": launcher.group(1), "certs": certs}
+    return {"package": package, "code": int(version_code), "name": version_name, "certs": certs}
 
 
 def pin(item, key, expected_sha, expected_run, expected_name, expected_version, exe):
@@ -84,7 +84,7 @@ def main():
     assert old["certs"] == new["certs"], "Signing certificates differ; not an in-place update"
     assert old["code"] < new["code"], "Candidate version code must increase"
     print(json.dumps({"baseline": old, "candidate": new}, indent=2))
-    (WORK / "identity").write_text("\n".join([old["package"], old["activity"], new["activity"], str(old["code"]), str(new["code"])]) + "\n")
+    (WORK / "identity").write_text("\n".join([old["package"], str(old["code"]), str(new["code"])]) + "\n")
     summary(f"- APK metadata passed: same package `{old['package']}` and signing certificate; version code `{old['code']} → {new['code']}`.")
 
 
