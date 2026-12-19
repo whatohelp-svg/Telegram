@@ -309,10 +309,33 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
         meta.setTextSize(14);
         meta.setPadding(0, dp(4), 0, 0);
         copy.addView(meta, -1, -2);
+        final FlyGramAdminCapabilityGate.Grant grant = access == null ? null : access.getGrant();
+        if (drop.previewGift == drop.id && grant != null && grant.canReadDrops && grant.canPreviewDrops) {
+            final TextView open = new TextView(context);
+            open.setText(label(R.string.FlyGramAdminPreviewTitle));
+            open.setTextSize(14);
+            open.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueText4));
+            open.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            open.setMinHeight(dp(48));
+            open.setBackground(Theme.getSelectorDrawable(false));
+            open.setOnClickListener(v -> openDropPreview(drop));
+            copy.addView(open, -1, -2);
+        }
 
         final LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = dp(10);
         column.addView(item, lp);
+    }
+
+    private void openDropPreview(FlyGramAdminTransport.Drop drop) {
+        final FlyGramAdminCapabilityGate.Grant grant = access == null ? null : access.getGrant();
+        if (drop == null || drop.id <= 0 || drop.previewGift != drop.id || grant == null || !grant.canReadDrops || !grant.canPreviewDrops
+                || !dropRows.contains(drop)) {
+            return;
+        }
+        final FlyGramDropPreviewActivity preview = new FlyGramDropPreviewActivity(drop);
+        preview.setCurrentAccount(currentAccount);
+        presentFragment(preview);
     }
 
     private void appendAction(Context context, int label, Runnable action) {

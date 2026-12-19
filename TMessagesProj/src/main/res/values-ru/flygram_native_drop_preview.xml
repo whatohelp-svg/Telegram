@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="FlyGramAdminPreviewTitle">Предпросмотр дропа</string>
+    <string name="FlyGramAdminPreviewReadOnly">Только просмотр. Проверка не публикует и не меняет дроп подарков.</string>
+    <string name="FlyGramAdminPreviewQuantity">Тираж</string>
+    <string name="FlyGramAdminPreviewPrice">Цена подарка (звёзды)</string>
+    <string name="FlyGramAdminPreviewStart">Начало (необязательно)</string>
+    <string name="FlyGramAdminPreviewZone">Часовой пояс: %1$s. Оставьте поле пустым для проверки без расписания.</string>
+    <string name="FlyGramAdminPreviewUpgrade">Разрешить улучшение</string>
+    <string name="FlyGramAdminPreviewCheck">Проверить параметры дропа</string>
+    <string name="FlyGramAdminPreviewInvalid">Введите целые положительные числа и однозначную будущую дату или оставьте время пустым.</string>
+    <string name="FlyGramAdminPreviewUnavailable">Предпросмотр недоступен. Проверьте доступ или заново откройте дроп. Ничего не опубликовано.</string>
+    <string name="FlyGramAdminPreviewImmediate">Без расписания</string>
+    <string name="FlyGramAdminPreviewResult">%1$s · тираж %2$d · %3$d звёзд за подарок · %4$s · %5$s</string>
+    <string name="FlyGramAdminPreviewUpgradeOn">Улучшение включено</string>
+    <string name="FlyGramAdminPreviewUpgradeOff">Улучшение выключено</string>
+</resources>

@@ -64,6 +64,25 @@ final class FlyGramAdminTransport {
         request(account, "status", data -> callback.finish(parseStatus(data)));
     }
 
+    static void previewDrop(int account, long giftId, int quantity, int price, boolean upgrade, long startsAt,
+            String requestedRevision, FlyGramDropPreviewActivity.Result callback) {
+        if (giftId <= 0 || quantity <= 0 || price <= 0 || startsAt < 0 || startsAt > 253_402_300_799L
+                || !("0".equals(requestedRevision) || validPreviewRevision(requestedRevision))) {
+            callback.finish(null, null, 0, 0, 0, false);
+            return;
+        }
+        final String path = "drop-preview/" + giftId + "/" + quantity + "/" + price + "/" + (upgrade ? "1" : "0")
+                + "/" + startsAt + "/" + requestedRevision;
+        request(account, path, data -> {
+            final Preview preview = parsePreview(data, giftId, quantity, price, upgrade, startsAt, requestedRevision);
+            if (preview == null) {
+                callback.finish(null, null, 0, 0, 0, false);
+            } else {
+                callback.finish(preview.revision, preview.title, preview.qty, preview.price, preview.startsAt, preview.upgrade);
+            }
+        });
+    }
+
     static void readDrops(int account, long before, DropResult callback) {
         if (before < 0) {
             callback.finish(null);
@@ -107,7 +126,57 @@ final class FlyGramAdminTransport {
         if (!header(data, "status") || !(data.opt("can_read_drops") instanceof Boolean)) {
             return null;
         }
-        return new FlyGramAdminCapabilityGate.Grant(Boolean.TRUE.equals(data.opt("can_read_drops")));
+        final boolean allowDrops = Boolean.TRUE.equals(data.opt("can_read_drops"));
+        return new FlyGramAdminCapabilityGate.Grant(allowDrops,
+                allowDrops && Boolean.TRUE.equals(data.opt("can_preview_drops")));
+    }
+
+    static final class Preview {
+        final String revision, title;
+        final int qty, price;
+        final long startsAt;
+        final boolean upgrade;
+
+        Preview(String revision, String title, int qty, int price, long startsAt, boolean upgrade) {
+            this.revision = revision;
+            this.title = title;
+            this.qty = qty;
+            this.price = price;
+            this.startsAt = startsAt;
+            this.upgrade = upgrade;
+        }
+    }
+
+    static Preview parsePreview(JSONObject data, long giftId, int quantity, int price, boolean upgrade,
+            long startsAt, String requestedRevision) {
+        if (!header(data, "drop_preview")
+                || giftId <= 0 || positiveId(data.opt("gift_id")) != giftId || positiveId(data.opt("preview_gift_id")) != giftId
+                || !(data.opt("title") instanceof String) || !(data.opt("revision") instanceof String)
+                || quantity <= 0 || count(data.opt("supply_total")) != quantity
+                || price <= 0 || count(data.opt("price_stars")) != price
+                || !Boolean.valueOf(upgrade).equals(data.opt("allow_upgrade"))
+                || startsAt < 0 || startsAt > 253_402_300_799L || count(data.opt("starts_at")) != startsAt) {
+            return null;
+        }
+        final String title = (String) data.opt("title");
+        final String revision = (String) data.opt("revision");
+        if (title.trim().isEmpty() || title.codePointCount(0, title.length()) > 160
+                || !validPreviewRevision(revision) || !("0".equals(requestedRevision) || revision.equals(requestedRevision))) {
+            return null;
+        }
+        return new Preview(revision, title, quantity, price, startsAt, upgrade);
+    }
+
+    private static boolean validPreviewRevision(String revision) {
+        if (revision == null) {
+            return false;
+        }
+        final int split = revision.indexOf('-');
+        if (split < 1 || positiveId(revision.substring(0, split)) == 0) {
+            return false;
+        }
+        final String collectible = revision.substring(split + 1);
+        return "0".equals(collectible) || positiveId(collectible) != 0;
     }
 
     static Drops parseDrops(JSONObject data, long before) {
