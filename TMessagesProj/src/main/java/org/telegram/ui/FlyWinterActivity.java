@@ -64,6 +64,8 @@ public final class FlyWinterActivity extends BaseFragment {
         chat.setBackground(Theme.getSelectorDrawable(false));
         chat.setOnClickListener(v -> chooseChat());
         section.addView(chat, -1, -2);
+        group();
+        addFrameRate(context);
         TextView note = new TextView(context);
         note.setText(ru ? "Эффекты видны только вам, сохраняются на этом устройстве и приостанавливаются в режиме энергосбережения." : "Only you see these effects. They are saved on this device and pause in power saving mode.");
         note.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
@@ -90,6 +92,31 @@ public final class FlyWinterActivity extends BaseFragment {
             row.setOnClickListener(v -> open.run());
         }
         section.addView(row, -1, -2);
+    }
+
+    private void addFrameRate(Context context) {
+        String title = ru ? "Частота кадров эффектов" : "Effect frame rate";
+        TextCell cell = new TextCell(context, getResourceProvider());
+        cell.setTextAndValue(title, FlyWinterFrameRate.label(FlySnow.readFrameRatePreference(prefs), ru), false);
+        cell.setBackground(Theme.getSelectorDrawable(false));
+        cell.setOnClickListener(v -> {
+            if (getParentActivity() == null) return;
+            int current = FlySnow.readFrameRatePreference(prefs);
+            int[] settings = FlyWinterFrameRate.choices();
+            CharSequence[] labels = new CharSequence[settings.length];
+            for (int i = 0; i < settings.length; i++) {
+                labels[i] = FlyWinterFrameRate.label(settings[i], ru) + (settings[i] == current ? " ✓" : "");
+            }
+            showDialog(new AlertDialog.Builder(getParentActivity())
+                    .setTitle(title)
+                    .setItems(labels, (dialog, which) -> {
+                        if (which < 0 || which >= settings.length) return;
+                        int setting = settings[which];
+                        prefs.edit().putInt(FlyWinterFrameRate.PREF_KEY, setting).apply();
+                        cell.setTextAndValue(title, FlyWinterFrameRate.label(setting, ru), false);
+                    }).create());
+        });
+        section.addView(cell, -1, -2);
     }
 
     private void chooseChat() {

@@ -38,7 +38,8 @@ public class RiseGramEarningsActivity extends BaseFragment {
     private static final String TOKEN_KEY = "session_token";
     private static final String SESSION_GENERATION_KEY = "session_generation";
     private static final java.util.concurrent.Executor NETWORK = java.util.concurrent.Executors.newSingleThreadExecutor();
-    private EditText phoneInput, codeInput, amountInput;
+    private FlyGramPhoneField phoneInput;
+    private EditText codeInput, amountInput;
     private TextView statusView;
     private TextSettingsCell gram, stars, direction;
     private LinearLayout loginPanel, wallet;
@@ -79,8 +80,8 @@ public class RiseGramEarningsActivity extends BaseFragment {
         loginPanel = column(context);
         content.addView(loginPanel);
         LinearLayout auth = group(loginPanel);
-        phoneInput = input(auth, "Номер FlyGram", InputType.TYPE_CLASS_PHONE);
-        phoneInput.setText(UserConfig.getInstance(currentAccount).getClientPhone());
+        phoneInput = new FlyGramPhoneField(context, this, UserConfig.getInstance(currentAccount).getClientPhone());
+        auth.addView(phoneInput, -1, -2);
         codeInput = input(auth, "Код из бота", InputType.TYPE_CLASS_NUMBER);
         codeInput.setVisibility(View.GONE);
         action(auth, "Открыть @flygramauthbot", () ->
@@ -354,8 +355,8 @@ public class RiseGramEarningsActivity extends BaseFragment {
                 return;
             }
         }
-        String phone = phoneInput == null ? "" : phoneInput.getText().toString().trim();
-        if (phone.isEmpty()) { setStatus("Введи номер аккаунта FlyGram"); return; }
+        String phone = phoneInput == null ? "" : phoneInput.getCanonicalPhone();
+        if (phone.isEmpty()) { setStatus("Выберите страну и введите номер аккаунта FlyGram."); return; }
         runApi("Отправляем код…", () -> {
             JSONObject body = new JSONObject();
             body.put("phone", phone);
@@ -373,7 +374,7 @@ public class RiseGramEarningsActivity extends BaseFragment {
     }
 
     private void verifyCode() {
-        String phone = phoneInput == null ? "" : phoneInput.getText().toString().trim();
+        String phone = phoneInput == null ? "" : phoneInput.getCanonicalPhone();
         String code = codeInput == null ? "" : codeInput.getText().toString().trim();
         if (phone.isEmpty() || code.isEmpty()) { setStatus("Введи номер и код из бота FlyGram"); return; }
         runApi("Проверяем код…", () -> {

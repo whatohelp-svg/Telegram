@@ -8,6 +8,7 @@ import android.graphics.LinearGradient;
 import android.graphics.Shader;
 import android.os.PowerManager;
 import android.view.Choreographer;
+import android.view.Display;
 import android.view.ViewTreeObserver;
 import androidx.core.content.ContextCompat;
 import org.telegram.messenger.LiteMode;
@@ -31,8 +32,11 @@ final class FlySnow extends View implements SharedPreferences.OnSharedPreference
     private final float[] x = new float[202], y = new float[202], depth = new float[202];
     private final float dp;
     private final float[] sway = new float[12];
-    private long lastDrawNanos, lastRequestedFrameNanos;
+    private long lastDrawNanos, displayCheckedNanos;
     private boolean framePosted, lowPerformance;
+    private int frameRatePreference;
+    private float displayHz = 60;
+    private final FlyWinterFrameRate.Pacer framePacer = new FlyWinterFrameRate.Pacer();
     private final Choreographer.FrameCallback animationFrame = this::onAnimationFrame;
     private float speed, wind, phase;
     private int count;
@@ -50,6 +54,14 @@ final class FlySnow extends View implements SharedPreferences.OnSharedPreference
             updateVisibility();
         }
     };
+
+    static int readFrameRatePreference(SharedPreferences prefs) {
+        try {
+            return FlyWinterFrameRate.sanitize(prefs.getInt(FlyWinterFrameRate.PREF_KEY, FlyWinterFrameRate.AUTO));
+        } catch (ClassCastException ignored) {
+            return FlyWinterFrameRate.AUTO;
+        }
+    }
 
     static String chatKey(long owner, long dialogId) {
         return "chat_effect_" + owner + "_" + dialogId;
@@ -119,6 +131,7 @@ final class FlySnow extends View implements SharedPreferences.OnSharedPreference
         snow = useGlobal ? prefs.getBoolean("enabled", false) : chatEffect == 1;
         aurora = useGlobal ? prefs.getBoolean("aurora", false) : chatEffect == 2;
         stars = useGlobal ? prefs.getBoolean("stars", false) : chatEffect == 3;
+        frameRatePreference = readFrameRatePreference(prefs);
         lowPerformance = SharedConfig.getDevicePerformanceClass() == SharedConfig.PERFORMANCE_CLASS_LOW;
         int cap = lowPerformance ? 60 : 160;
         count = Math.max(0, Math.min(cap, Math.round(prefs.getInt("density", 45) * 1.6f)));
@@ -172,7 +185,8 @@ final class FlySnow extends View implements SharedPreferences.OnSharedPreference
             framePosted = false;
         }
         lastDrawNanos = 0;
-        lastRequestedFrameNanos = 0;
+        displayCheckedNanos = 0;
+        framePacer.reset();
     }
 
     private void onAnimationFrame(long frameTimeNanos) {
@@ -181,15 +195,16 @@ final class FlySnow extends View implements SharedPreferences.OnSharedPreference
             stopAnimation();
             return;
         }
-        // Synchronize to display vsync, decimating high refresh modes and keeping the
-        // previous budget for low-end devices, software rendering, and non-snow effects.
-        int targetFps = snow && count > 0 && !lowPerformance && isHardwareAccelerated() ? 60 : 30;
-        // The 0.75 ms tolerance covers timestamp rounding near nominal refresh rates.
-        long frameIntervalNanos = 1_000_000_000L / targetFps - 750_000L;
-        if (lastRequestedFrameNanos == 0 || frameTimeNanos - lastRequestedFrameNanos >= frameIntervalNanos) {
-            lastRequestedFrameNanos = frameTimeNanos;
-            invalidate();
+        // Read the current panel mode periodically so variable refresh, rotation, and
+        // external display changes are reflected without polling display state on every vsync.
+        if (displayCheckedNanos == 0 || frameTimeNanos - displayCheckedNanos >= 1_000_000_000L) {
+            Display display = getDisplay();
+            displayHz = display == null ? 60 : display.getRefreshRate();
+            displayCheckedNanos = frameTimeNanos;
         }
+        float target = FlyWinterFrameRate.target(frameRatePreference, displayHz,
+                lowPerformance || !isHardwareAccelerated());
+        if (framePacer.shouldDraw(frameTimeNanos, target)) invalidate();
         postAnimationFrame();
     }
 
