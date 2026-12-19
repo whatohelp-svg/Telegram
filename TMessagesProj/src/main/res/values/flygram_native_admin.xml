@@ -3,7 +3,7 @@
     <string name="FlyGramNativeAdminTitle">FlyGram Admin</string>
     <string name="FlyGramNativeAdminOverview">Overview</string>
     <string name="FlyGramNativeAdminDrops">Gift drops</string>
-    <string name="FlyGramNativeAdminOverviewUnavailable">Server metrics and actions are not available in this Android panel yet.</string>
+    <string name="FlyGramNativeAdminOverviewUnavailable">Couldn’t load the overview. Check your connection or access, then try again.</string>
     <string name="FlyGramNativeAdminDropsUnavailable">Couldn’t load gift drops. Check your connection or access, then try again.</string>
     <string name="FlyGramNativeAdminDropsEmpty">There are no app-published gift drops.</string>
     <string name="FlyGramNativeAdminMore">Load more</string>
@@ -11,4 +11,8 @@
     <string name="FlyGramNativeAdminDropDetails">%1$d Stars · %2$d / %3$d left · %4$s</string>
     <string name="FlyGramNativeAdminDropEnabled">Active</string>
     <string name="FlyGramNativeAdminDropDisabled">Paused</string>
+    <string name="FlyGramNativeAdminUsersTotal">Total users</string>
+    <string name="FlyGramNativeAdminPublishedDrops">Published gift drops</string>
+    <string name="FlyGramNativeAdminActiveDrops">Active gift drops</string>
+    <string name="FlyGramNativeAdminRefresh">Refresh</string>
 </resources>

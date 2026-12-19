@@ -3,7 +3,7 @@
     <string name="FlyGramNativeAdminTitle">Админ-панель FlyGram</string>
     <string name="FlyGramNativeAdminOverview">Обзор</string>
     <string name="FlyGramNativeAdminDrops">Дропы подарков</string>
-    <string name="FlyGramNativeAdminOverviewUnavailable">Показатели и действия сервера пока недоступны в этой Android-панели.</string>
+    <string name="FlyGramNativeAdminOverviewUnavailable">Не удалось загрузить обзор. Проверьте подключение или доступ и попробуйте снова.</string>
     <string name="FlyGramNativeAdminDropsUnavailable">Не удалось загрузить дропы. Проверьте подключение или доступ и попробуйте снова.</string>
     <string name="FlyGramNativeAdminDropsEmpty">Нет дропов, опубликованных в приложении.</string>
     <string name="FlyGramNativeAdminMore">Показать ещё</string>
@@ -11,4 +11,8 @@
     <string name="FlyGramNativeAdminDropDetails">%1$d звёзд · осталось %2$d / %3$d · %4$s</string>
     <string name="FlyGramNativeAdminDropEnabled">Активен</string>
     <string name="FlyGramNativeAdminDropDisabled">Приостановлен</string>
+    <string name="FlyGramNativeAdminUsersTotal">Всего пользователей</string>
+    <string name="FlyGramNativeAdminPublishedDrops">Опубликовано дропов</string>
+    <string name="FlyGramNativeAdminActiveDrops">Активных дропов</string>
+    <string name="FlyGramNativeAdminRefresh">Обновить</string>
 </resources>

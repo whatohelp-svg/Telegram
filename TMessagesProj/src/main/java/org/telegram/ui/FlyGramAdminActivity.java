@@ -12,6 +12,7 @@ import android.widget.TextView;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.ImageLocation;
+import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.tgnet.tl.TL_stars;
@@ -19,9 +20,11 @@ import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BackDrawable;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Cells.TextCell;
 import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Stars.StarsController;
 
+import java.text.NumberFormat;
 import java.util.ArrayList;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
@@ -38,6 +41,9 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
     private boolean dropsLoading;
     private boolean dropsLoaded;
     private boolean dropError;
+    private FlyGramAdminOverview overview;
+    private long overviewRequest;
+    private boolean overviewLoading;
 
     static FlyGramAdminCapabilityGate createAccessGate(int account) {
         return new FlyGramAdminCapabilityGate(() -> FlyGramAdminTransport.currentUser(account),
@@ -59,12 +65,17 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
             return false;
         }
         NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.starGiftsLoaded);
+        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.appDidLogout);
+        NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.activeAccountChanged);
         return true;
     }
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
-        if (id == NotificationCenter.starGiftsLoaded && account == currentAccount && dropsSelected) {
+        if (id == NotificationCenter.activeAccountChanged
+                || id == NotificationCenter.appDidLogout && account == currentAccount) {
+            clearAccess();
+        } else if (id == NotificationCenter.starGiftsLoaded && account == currentAccount && dropsSelected) {
             renderAuthorizedContent();
         }
     }
@@ -94,9 +105,7 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
     @Override
     public void onResume() {
         super.onResume();
-        if (access != null) {
-            access.invalidate();
-        }
+        clearAccess();
         access = createAccessGate(currentAccount);
         final FlyGramAdminCapabilityGate pending = access;
         pending.refresh(() -> {
@@ -112,8 +121,12 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
                 });
                 return;
             }
-            if (dropsSelected && pending.getGrant().canReadDrops) {
+            final FlyGramAdminCapabilityGate.Grant grant = pending.getGrant();
+            dropsSelected = grant.canReadDrops && (dropsSelected || !grant.canReadOverview);
+            if (dropsSelected) {
                 loadDrops(0);
+            } else if (grant.canReadOverview) {
+                loadOverview();
             } else {
                 renderAuthorizedContent();
             }
@@ -129,6 +142,8 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
     @Override
     public void onFragmentDestroy() {
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.starGiftsLoaded);
+        NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.appDidLogout);
+        NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.activeAccountChanged);
         clearAccess();
         column = null;
         super.onFragmentDestroy();
@@ -140,6 +155,9 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
             access = null;
         }
         dropRequest++;
+        overviewRequest++;
+        overview = null;
+        overviewLoading = false;
         dropRows.clear();
         nextBefore = 0;
         dropsLoaded = false;
@@ -153,6 +171,36 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
     private boolean canReadDrops() {
         final FlyGramAdminCapabilityGate.Grant grant = access == null ? null : access.getGrant();
         return grant != null && grant.canReadDrops;
+    }
+
+    private boolean canReadOverview() {
+        final FlyGramAdminCapabilityGate.Grant grant = access == null ? null : access.getGrant();
+        return grant != null && grant.canReadOverview;
+    }
+
+    private void loadOverview() {
+        if (!canReadOverview() || overviewLoading) return;
+        final long user = FlyGramAdminTransport.currentUser(currentAccount);
+        if (user == 0) return;
+        final long request = ++overviewRequest;
+        overview = null;
+        overviewLoading = true;
+        renderAuthorizedContent();
+        final FlyGramAdminTransport.OverviewResult done = result -> {
+            if (request != overviewRequest) return;
+            overviewRequest++;
+            overviewLoading = false;
+            overview = canReadOverview() && FlyGramAdminTransport.currentUser(currentAccount) == user ? result : null;
+            renderAuthorizedContent();
+        };
+        try {
+            FlyGramAdminTransport.readOverview(currentAccount, done);
+            if (request == overviewRequest) {
+                AndroidUtilities.runOnUIThread(() -> done.finish(null), TIMEOUT_MS);
+            }
+        } catch (RuntimeException e) {
+            done.finish(null);
+        }
     }
 
     private void loadDrops(long before) {
@@ -210,14 +258,22 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
         tabs.setOrientation(LinearLayout.HORIZONTAL);
         tabs.setPadding(dp(5), dp(5), dp(5), dp(5));
         tabs.setBackground(Theme.createRoundRectDrawable(dp(18), getThemedColor(Theme.key_windowBackgroundWhite)));
-        final boolean showDrops = grant.canReadDrops && dropsSelected;
-        tabs.addView(tab(context, R.string.FlyGramNativeAdminOverview, !showDrops, false),
-                new LinearLayout.LayoutParams(0, -2, 1));
+        final boolean showDrops = grant.canReadDrops && (dropsSelected || !grant.canReadOverview);
+        if (grant.canReadOverview) {
+            tabs.addView(tab(context, R.string.FlyGramNativeAdminOverview, !showDrops, false),
+                    new LinearLayout.LayoutParams(0, -2, 1));
+        }
         if (grant.canReadDrops) {
             tabs.addView(tab(context, R.string.FlyGramNativeAdminDrops, showDrops, true),
                     new LinearLayout.LayoutParams(0, -2, 1));
         }
-        column.addView(tabs, -1, -2);
+        if (tabs.getChildCount() > 0) {
+            column.addView(tabs, -1, -2);
+        }
+        if (!showDrops && grant.canReadOverview && overview != null) {
+            showOverview(context, overview);
+            return;
+        }
         if (showDrops && !dropRows.isEmpty()) {
             for (FlyGramAdminTransport.Drop drop : dropRows) {
                 showDrop(context, drop);
@@ -256,7 +312,7 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
 
         final TextView status = new TextView(context);
         if (!showDrops) {
-            status.setText(label(R.string.FlyGramNativeAdminOverviewUnavailable));
+            status.setText(label(overviewLoading ? R.string.Loading : R.string.FlyGramNativeAdminOverviewUnavailable));
         } else if (dropsLoading) {
             status.setText(label(R.string.Loading));
         } else if (dropsLoaded) {
@@ -270,7 +326,29 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
         card.addView(status, -1, -2);
         if (showDrops && dropError) {
             appendAction(context, R.string.FlyGramNativeAdminRetry, () -> loadDrops(0));
+        } else if (!showDrops && grant.canReadOverview && !overviewLoading) {
+            appendAction(context, R.string.FlyGramNativeAdminRetry, this::loadOverview);
         }
+    }
+
+    private void showOverview(Context context, FlyGramAdminOverview totals) {
+        final LinearLayout card = new LinearLayout(context);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Theme.createRoundRectDrawable(dp(18), getThemedColor(Theme.key_windowBackgroundWhite)));
+        final LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = dp(10);
+        column.addView(card, lp);
+        final NumberFormat numbers = NumberFormat.getIntegerInstance(LocaleController.getInstance().getCurrentLocale());
+        appendMetric(card, R.string.FlyGramNativeAdminUsersTotal, numbers.format(totals.usersTotal), true);
+        appendMetric(card, R.string.FlyGramNativeAdminPublishedDrops, numbers.format(totals.publishedDrops), true);
+        appendMetric(card, R.string.FlyGramNativeAdminActiveDrops, numbers.format(totals.activeDrops), false);
+        appendAction(context, R.string.FlyGramNativeAdminRefresh, this::loadOverview);
+    }
+
+    private void appendMetric(LinearLayout card, int title, String value, boolean divider) {
+        final TextCell row = new TextCell(card.getContext(), getResourceProvider());
+        row.setTextAndValue(label(title), value, divider);
+        card.addView(row, -1, -2);
     }
 
     private void showDrop(Context context, FlyGramAdminTransport.Drop drop) {
@@ -369,10 +447,14 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
         }
         view.setOnClickListener(v -> {
             final FlyGramAdminCapabilityGate.Grant grant = access == null ? null : access.getGrant();
-            if (grant != null && (!drops || grant.canReadDrops)) {
+            if (grant != null && (drops ? grant.canReadDrops : grant.canReadOverview)) {
                 dropsSelected = drops;
                 if (drops && !dropsLoaded && !dropsLoading) {
                     loadDrops(0);
+                    return;
+                }
+                if (!drops && overview == null && !overviewLoading) {
+                    loadOverview();
                     return;
                 }
             }

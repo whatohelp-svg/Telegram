@@ -22,6 +22,10 @@ final class FlyGramAdminTransport {
         void finish(Drops page);
     }
 
+    interface OverviewResult {
+        void finish(FlyGramAdminOverview overview);
+    }
+
     private interface JsonResult {
         void finish(JSONObject data);
     }
@@ -92,6 +96,16 @@ final class FlyGramAdminTransport {
                 data -> callback.finish(parseDrops(data, before)));
     }
 
+    static void readOverview(int account, OverviewResult callback) {
+        request(account, "overview", data -> callback.finish(parseOverview(data)));
+    }
+
+    static FlyGramAdminOverview parseOverview(JSONObject data) {
+        if (data == null) return null;
+        return FlyGramAdminOverview.parse(data.opt("version"), data.opt("view"), data.opt("users_total"),
+                data.opt("published_drops"), data.opt("active_drops"));
+    }
+
     private static void request(int account, String route, JsonResult callback) {
         final long user = currentUser(account);
         if (user == 0) {
@@ -128,7 +142,8 @@ final class FlyGramAdminTransport {
         }
         final boolean allowDrops = Boolean.TRUE.equals(data.opt("can_read_drops"));
         return new FlyGramAdminCapabilityGate.Grant(allowDrops,
-                allowDrops && Boolean.TRUE.equals(data.opt("can_preview_drops")));
+                allowDrops && Boolean.TRUE.equals(data.opt("can_preview_drops")),
+                FlyGramAdminOverview.isAllowed(data.opt("can_read_overview")));
     }
 
     static final class Preview {

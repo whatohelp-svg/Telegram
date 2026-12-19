@@ -11,14 +11,20 @@ final class FlyGramAdminCapabilityGate {
     static final class Grant {
         final boolean canReadDrops;
         final boolean canPreviewDrops;
+        final boolean canReadOverview;
 
         Grant(boolean canReadDrops) {
             this(canReadDrops, false);
         }
 
         Grant(boolean canReadDrops, boolean canPreviewDrops) {
+            this(canReadDrops, canPreviewDrops, false);
+        }
+
+        Grant(boolean canReadDrops, boolean canPreviewDrops, boolean canReadOverview) {
             this.canReadDrops = canReadDrops;
             this.canPreviewDrops = canPreviewDrops;
+            this.canReadOverview = canReadOverview;
         }
     }
 
