@@ -34,6 +34,7 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
+import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
@@ -213,8 +214,13 @@ public class ProfileWalletCardDialog extends Dialog {
         card.setDiamondOnCard(true);
         card.setProfileCard(fragment.getCurrentAccount(), user, profileCard);
         card.setCardOnClickListener(v -> {
-            if (isSelf && !dismissing) {
-                new org.telegram.ui.Components.QRCodeBottomSheet(getContext(), "Только для FlyGram", profileCard.address, profileCard.address, true, fragment.getResourceProvider()).show();
+            if (isSelf && !dismissing && profileCard != null
+                    && UserConfig.getInstance(fragment.getCurrentAccount()).isClientActivated()) {
+                final BottomSheet sheet = WalletActivity.createWalletAddressQrSheet(
+                        getContext(), profileCard.address, fragment.getResourceProvider());
+                if (sheet != null) {
+                    sheet.show();
+                }
             }
         });
         card.setOnClickListener(v -> { });

@@ -1,0 +1,72 @@
+name: Build FlyGram test APK from source
+
+on:
+  push:
+    branches: [dot/flygram-1425-candidate, dot/flygram-143-candidate]
+  workflow_dispatch:
+
+concurrency:
+  group: flygram-source-test-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: temurin
+
+      - name: Configure RiseGram API credentials
+        env:
+          RISEGRAM_API_ID: ${{ secrets.RISEGRAM_API_ID || secrets.APP_ID }}
+          RISEGRAM_API_HASH: ${{ secrets.RISEGRAM_API_HASH || secrets.APP_HASH }}
+        run: |
+          if [ -z "$RISEGRAM_API_ID" ] || [ -z "$RISEGRAM_API_HASH" ]; then
+            echo "::error::Set RISEGRAM_API_ID and RISEGRAM_API_HASH repository secrets"
+            exit 1
+          fi
+          printf 'RISEGRAM_API_ID=%s\nRISEGRAM_API_HASH=%s\n' "$RISEGRAM_API_ID" "$RISEGRAM_API_HASH" > local.properties
+
+      - name: Install pinned Android build tools
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - name: Compile and verify the universal APK
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon :TMessagesProj_App:assembleAfatDebug --stacktrace
+          mapfile -t APKS < <(find TMessagesProj_App/build/outputs/apk/afat/debug -maxdepth 1 -name '*.apk' -type f)
+          [[ "${#APKS[@]}" -eq 1 ]]
+          cp "${APKS[0]}" FlyGram-Android-source-test.apk
+          python3 - <<'PY'
+          from zipfile import ZipFile
+          with ZipFile("FlyGram-Android-source-test.apk") as apk:
+              assert apk.testzip() is None, "Damaged APK"
+              for abi in ("armeabi-v7a", "arm64-v8a", "x86", "x86_64"):
+                  path = f"lib/{abi}/libtmessages.49.so"
+                  assert apk.getinfo(path).file_size > 0, f"Empty native library for {abi}"
+          PY
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify FlyGram-Android-source-test.apk
+          sha256sum FlyGram-Android-source-test.apk
+
+      - name: Upload FlyGram test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: FlyGram-Android-source-test
+          path: FlyGram-Android-source-test.apk
+          if-no-files-found: error
+          retention-days: 14
