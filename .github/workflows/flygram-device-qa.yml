@@ -1,0 +1,73 @@
+name: FlyGram offline Android install and upgrade
+on:
+  push:
+    branches: [codex/flygram-145-device]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - name: Verify 14.4 and 14.5 artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          fetch_apk() {
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$1/zip" > package.zip
+            echo "$2  package.zip" | sha256sum -c
+            unzip -p package.zip '*.apk' > "$3.apk"
+          }
+          fetch_apk 17296650345 c373115d78b5b57699abe3e6a8ce3d48a4ef6c5bbef39428e3a3b9d9d6f33a94 old
+          fetch_apk 17297434326 1540405f35a82b4c6ba4482cf1d7912dc1906860e513336f34f54d1dbd9d1c13 new
+      - name: Boot disposable Android 34 without network access for apps
+        run: |
+          set -eu
+          sudo chmod 666 /dev/kvm
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image='system-images;android-34;default;x86_64'
+          "$sdk/sdkmanager" "emulator" "$image" > /tmp/sdk.log
+          echo no | "$sdk/avdmanager" create avd --force --name flytest --package "$image"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd flytest -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 3072 > /tmp/boot.log 2>&1 &
+          timeout 150 adb wait-for-device || { tail /tmp/boot.log; exit 1; }
+          timeout 180 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done'
+          adb shell cmd connectivity airplane-mode enable
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb shell input keyevent 82
+      - name: Cold starts and update preserving app sandbox
+        run: |
+          set -eu
+          sdk=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -type d -name '[0-9]*' | sort -V | tail -1)
+          package=$("$sdk/aapt" dump badging new.apk | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
+          test -n "$package"
+          run_app() {
+            adb logcat -c
+            adb shell monkey -p "$package" -c android.intent.category.LAUNCHER 1 >/dev/null
+            sleep 10
+            adb shell pidof "$package" || { adb logcat -d -b crash | tail -30; exit 1; }
+            adb shell dumpsys activity activities | grep 'mResumedActivity\|topResumedActivity' | grep -F "$package"
+            adb shell uiautomator dump /sdcard/screen.xml
+            adb pull /sdcard/screen.xml "$1.xml"
+            adb exec-out screencap -p > "$1.png"
+            if adb logcat -d -b crash | grep -F "Process: $package,"; then exit 1; fi
+            adb shell am force-stop "$package"
+          }
+          adb install old.apk
+          run_app old
+          adb shell run-as "$package" touch files/upgrade-check
+          adb install -r new.apk
+          run_app upgraded
+          adb shell run-as "$package" ls files/upgrade-check
+          adb uninstall "$package"
+          adb install new.apk
+          run_app clean
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: offline-login
+          path: |
+            *.png
+            *.xml
