@@ -150,7 +150,7 @@ final class FlyGramDropPreviewActivity extends BaseFragment {
         if (gift != null && gift.sticker != null) {
             final BackupImageView artwork = new BackupImageView(context);
             artwork.getImageReceiver().setCurrentAccount(currentAccount);
-            artwork.setImage(ImageLocation.getForDocument(gift.sticker), "80_80", null, gift);
+            artwork.setImage(ImageLocation.getForDocument(gift.sticker), "80_80", (android.graphics.drawable.Drawable) null, gift);
             artwork.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             final LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(72), dp(72));
             params.gravity = Gravity.CENTER_HORIZONTAL;

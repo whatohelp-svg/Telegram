@@ -7,6 +7,7 @@ import android.content.IntentFilter;
 import android.graphics.LinearGradient;
 import android.graphics.Shader;
 import android.os.PowerManager;
+import android.view.Choreographer;
 import android.view.ViewTreeObserver;
 import androidx.core.content.ContextCompat;
 import org.telegram.messenger.LiteMode;
@@ -17,7 +18,6 @@ import org.telegram.ui.ActionBar.BaseFragment;
 import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.os.SystemClock;
 import android.view.View;
 import org.telegram.ui.ActionBar.Theme;
 import java.util.Random;
@@ -31,7 +31,9 @@ final class FlySnow extends View implements SharedPreferences.OnSharedPreference
     private final float[] x = new float[202], y = new float[202], depth = new float[202];
     private final float dp;
     private final float[] sway = new float[12];
-    private long last;
+    private long lastDrawNanos, lastRequestedFrameNanos;
+    private boolean framePosted, lowPerformance;
+    private final Choreographer.FrameCallback animationFrame = this::onAnimationFrame;
     private float speed, wind, phase;
     private int count;
     private int chatEffect = -1;
@@ -83,7 +85,7 @@ final class FlySnow extends View implements SharedPreferences.OnSharedPreference
             getContext().unregisterReceiver(powerMode);
             receiverRegistered = false;
         }
-        last = 0;
+        stopAnimation();
         super.onDetachedFromWindow();
     }
     @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
@@ -95,6 +97,7 @@ final class FlySnow extends View implements SharedPreferences.OnSharedPreference
             x[i] = random.nextFloat() * w;
             y[i] = random.nextFloat() * h;
         }
+        updateAnimation();
     }
     @Override public void onSharedPreferenceChanged(SharedPreferences p, String key) { reload(); }
     private void updateChat() {
@@ -116,12 +119,13 @@ final class FlySnow extends View implements SharedPreferences.OnSharedPreference
         snow = useGlobal ? prefs.getBoolean("enabled", false) : chatEffect == 1;
         aurora = useGlobal ? prefs.getBoolean("aurora", false) : chatEffect == 2;
         stars = useGlobal ? prefs.getBoolean("stars", false) : chatEffect == 3;
-        int cap = SharedConfig.getDevicePerformanceClass() == SharedConfig.PERFORMANCE_CLASS_LOW ? 60 : 160;
+        lowPerformance = SharedConfig.getDevicePerformanceClass() == SharedConfig.PERFORMANCE_CLASS_LOW;
+        int cap = lowPerformance ? 60 : 160;
         count = Math.max(0, Math.min(cap, Math.round(prefs.getInt("density", 45) * 1.6f)));
         if (!useGlobal && snow && count == 0) count = Math.min(cap, 72);
         speed = 12 + prefs.getInt("speed", 35) * 1.35f;
         wind = prefs.getBoolean("wind", true) ? (prefs.getInt("drift", 65) - 50) * 2.7f : 0;
-        last = 0;
+        lastDrawNanos = 0;
         updateVisibility();
     }
 
@@ -135,19 +139,69 @@ final class FlySnow extends View implements SharedPreferences.OnSharedPreference
         active = hasEffect && (powerManager == null || !powerManager.isPowerSaveMode()) && !LiteMode.isPowerSaverApplied();
         int visibility = active ? VISIBLE : GONE;
         if (getVisibility() != visibility) setVisibility(visibility);
-        if (active && getWindowVisibility() == VISIBLE) invalidate();
-        else last = 0;
+        updateAnimation();
     }
+
+    @Override protected void onVisibilityChanged(View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (prefs != null) updateAnimation();
+    }
+
+    private boolean canAnimate() {
+        return active && isAttachedToWindow() && isShown() && getWindowVisibility() == VISIBLE
+            && getWidth() > 0 && getHeight() > 0;
+    }
+
+    private void updateAnimation() {
+        if (!canAnimate()) {
+            stopAnimation();
+        } else if (!framePosted) {
+            invalidate();
+            postAnimationFrame();
+        }
+    }
+
+    private void postAnimationFrame() {
+        framePosted = true;
+        Choreographer.getInstance().postFrameCallback(animationFrame);
+    }
+
+    private void stopAnimation() {
+        if (framePosted) {
+            Choreographer.getInstance().removeFrameCallback(animationFrame);
+            framePosted = false;
+        }
+        lastDrawNanos = 0;
+        lastRequestedFrameNanos = 0;
+    }
+
+    private void onAnimationFrame(long frameTimeNanos) {
+        framePosted = false;
+        if (!canAnimate()) {
+            stopAnimation();
+            return;
+        }
+        // Synchronize to display vsync, decimating high refresh modes and keeping the
+        // previous budget for low-end devices, software rendering, and non-snow effects.
+        int targetFps = snow && count > 0 && !lowPerformance && isHardwareAccelerated() ? 60 : 30;
+        // The 0.75 ms tolerance covers timestamp rounding near nominal refresh rates.
+        long frameIntervalNanos = 1_000_000_000L / targetFps - 750_000L;
+        if (lastRequestedFrameNanos == 0 || frameTimeNanos - lastRequestedFrameNanos >= frameIntervalNanos) {
+            lastRequestedFrameNanos = frameTimeNanos;
+            invalidate();
+        }
+        postAnimationFrame();
+    }
+
     @Override protected void onDraw(Canvas canvas) {
-        if (!active || !isShown() || getWindowVisibility() != VISIBLE || getWidth() == 0 || getHeight() == 0) return;
-        long now = SystemClock.uptimeMillis();
-        float dt = last == 0 ? 0 : Math.min(100L, now - last) / 1000f;
-        last = now;
+        if (!canAnimate()) return;
+        long now = System.nanoTime();
+        float dt = lastDrawNanos == 0 ? 0 : Math.min(100_000_000L, now - lastDrawNanos) / 1_000_000_000f;
+        lastDrawNanos = now;
         phase += dt;
         if (aurora && green != null) drawAurora(canvas);
         if (stars) drawStars(canvas);
         if (snow) drawSnow(canvas, dt);
-        postInvalidateDelayed(32);
     }
 
     private void drawAurora(Canvas canvas) {
