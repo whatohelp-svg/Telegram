@@ -17,6 +17,7 @@ import android.text.style.ClickableSpan;
 import android.view.MotionEvent;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.R;
@@ -459,7 +460,9 @@ class ChatMessageFactCheck {
                 contentWidth = (int) (dp(20) + title.getCurrentWidth() + what.getCurrentWidth() + dp(18));
 
                 textLayout = StaticLayoutEx.createStaticLayout(text, Theme.chat_replyTextPaint, maxTextWidth, Layout.Alignment.ALIGN_NORMAL, 1.0f, dp(1), false, TextUtils.TruncateAt.END, maxTextWidth, 99999);
-                footerLayout = StaticLayoutEx.createStaticLayout(getString(R.string.FlyGramFactCheckFooter), Theme.chat_titleLabelTextPaint, maxTextWidth, Layout.Alignment.ALIGN_NORMAL, 1.0f, dp(1), false, TextUtils.TruncateAt.END, maxTextWidth, 99999);
+                // Use the selected app locale's bundled brand text, not a remote language pack.
+                final String footer = ApplicationLoader.applicationContext.getString(R.string.FlyGramFactCheckFooter);
+                footerLayout = StaticLayoutEx.createStaticLayout(footer, Theme.chat_titleLabelTextPaint, maxTextWidth, Layout.Alignment.ALIGN_NORMAL, 1.0f, dp(1), false, TextUtils.TruncateAt.END, maxTextWidth, 99999);
                 textLayoutLeft = textLayout.getWidth();
                 int textLayoutRight = 0;
                 for (int a = 0; a < textLayout.getLineCount(); a++) {
