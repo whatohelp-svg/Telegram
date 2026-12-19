@@ -1,0 +1,109 @@
+name: Build FlyGram 14.5 admin test APK
+
+on:
+  push:
+    branches: [dot/flygram-145-android-test]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 1
+
+    - name: Verify and reuse native libraries from the signed FlyGram 14.3 APK
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        git submodule update --init --recursive --depth=1 -- TMessagesProj/lib/jlatexmath TMessagesProj_Modules/media
+        gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17293489660/zip" > recovery.zip
+        echo 'a5e577312e75cfc483509e5e26fdd5b9e76b547a9d3bb4922fd62ff43766685b  recovery.zip' | sha256sum --check
+        unzip -p recovery.zip FlyGram-Android-source-test.apk > stable.apk
+        sha256sum stable.apk
+        python3 - <<'PY2'
+        from pathlib import Path
+        from zipfile import ZipFile
+
+        with ZipFile('stable.apk') as package:
+            for abi in ('armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'):
+                lib = f'{abi}/libtmessages.49.so'
+                dest = Path('TMessagesProj/src/main/jniLibs') / lib
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                data = package.read('lib/' + lib)
+                assert b'hopper.proxy.rlwy.net' in data and b'centerbeam.proxy.rlwy.net' not in data
+                assert b'MIIBCgKCAQEAyPeCEiYAG+reHrd66kn8enTPbmfztB5pf' in data
+                dest.write_bytes(data)
+                for entry in package.namelist():
+                    if entry.startswith(f'lib/{abi}/') and entry.endswith('.so'):
+                        package.extract(entry, 'stable-native')
+        for gradle_name in ('TMessagesProj/build.gradle', 'TMessagesProj_App/build.gradle'):
+            gradle = Path(gradle_name)
+            source = gradle.read_text().replace(" // ,", " //,")
+            for block in (
+                "    externalNativeBuild {\n        cmake {\n            path 'jni/CMakeLists.txt'\n        }\n    }\n",
+                "        externalNativeBuild {\n            cmake {\n                version '3.22.1'\n                arguments '-DANDROID_STL=c++_static', '-DANDROID_PLATFORM=android-23' //, '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'\n                targets 'tmessages.49'\n            }\n        }\n",
+            ):
+                source = source.replace(block, '')
+            assert 'externalNativeBuild' not in source, f'Unmatched CMake configuration in {gradle_name}'
+            gradle.write_text(source)
+        app = Path('TMessagesProj_App/build.gradle')
+        with app.open('a') as out:
+            out.write("""
+        tasks.matching { it.name == 'stripAfatDebugDebugSymbols' }.configureEach {
+            doLast {
+                outputs.files.asFileTree.matching { include '**/*.so' }.each { lib ->
+                    def original = rootProject.file("stable-native/lib/" + lib.parentFile.name + "/" + lib.name)
+                    java.nio.file.Files.copy(original.toPath(), lib.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                }
+            }
+        }
+        """)
+        PY2
+
+    - uses: actions/setup-java@v4
+      with:
+        java-version: '17'
+        distribution: temurin
+
+    - name: Build and verify universal APK
+      env:
+        APP_ID: ${{ secrets.APP_ID }}
+        APP_HASH: ${{ secrets.APP_HASH }}
+      run: |
+        set -euo pipefail
+        [[ -n "$APP_ID" && -n "$APP_HASH" ]]
+        printf 'RISEGRAM_API_ID=%s\nRISEGRAM_API_HASH=%s\n' "$APP_ID" "$APP_HASH" > local.properties
+        chmod +x gradlew
+        ./gradlew :TMessagesProj_App:assembleAfatDebug --stacktrace
+        python3 - <<'PY2'
+        from pathlib import Path
+        from zipfile import ZipFile
+
+        binaries = list(Path('TMessagesProj_App/build/outputs/apk/afat/debug').glob('*.apk'))
+        assert len(binaries) == 1, binaries
+        with ZipFile(binaries[0]) as apk, ZipFile('stable.apk') as stable:
+            libs = {n for n in stable.namelist() if n.startswith('lib/') and n.endswith('.so')}
+            assert libs == {n for n in apk.namelist() if n.startswith('lib/') and n.endswith('.so')}
+            for lib in libs:
+                assert apk.read(lib) == stable.read(lib), lib
+        binaries[0].rename('FlyGram-Android-14.5-admin-test.apk')
+        PY2
+
+    - name: Verify Android signature
+      run: |
+        set -euo pipefail
+        sdk=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -type d -name '[0-9]*' | sort -V | tail -1)
+        "$sdk/apksigner" verify FlyGram-Android-14.5-admin-test.apk
+
+    - uses: actions/upload-artifact@v4
+      with:
+        name: FlyGram-Android-14.5-admin-test
+        path: FlyGram-Android-14.5-admin-test.apk
+        if-no-files-found: error

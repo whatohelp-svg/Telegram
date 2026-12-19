@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="FlyGramAdminPreviewTitle">Drop preview</string>
+    <string name="FlyGramAdminPreviewReadOnly">Read only. Preview does not publish or modify a gift drop.</string>
+    <string name="FlyGramAdminPreviewQuantity">Quantity</string>
+    <string name="FlyGramAdminPreviewPrice">Price per gift (Stars)</string>
+    <string name="FlyGramAdminPreviewStart">Start time (optional)</string>
+    <string name="FlyGramAdminPreviewZone">Time zone: %1$s. Leave blank for immediate preview.</string>
+    <string name="FlyGramAdminPreviewUpgrade">Allow upgrade</string>
+    <string name="FlyGramAdminPreviewCheck">Check drop parameters</string>
+    <string name="FlyGramAdminPreviewInvalid">Enter positive whole numbers and an unambiguous future date, or leave the time blank.</string>
+    <string name="FlyGramAdminPreviewUnavailable">Preview unavailable. Check your access or reopen this drop; nothing was published.</string>
+    <string name="FlyGramAdminPreviewImmediate">Immediate</string>
+    <string name="FlyGramAdminPreviewResult">%1$s · quantity %2$d · %3$d Stars each · %4$s · %5$s</string>
+    <string name="FlyGramAdminPreviewUpgradeOn">Upgrade enabled</string>
+    <string name="FlyGramAdminPreviewUpgradeOff">Upgrade disabled</string>
+</resources>
