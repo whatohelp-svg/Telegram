@@ -4,5 +4,11 @@
     <string name="FlyGramNativeAdminOverview">Overview</string>
     <string name="FlyGramNativeAdminDrops">Gift drops</string>
     <string name="FlyGramNativeAdminOverviewUnavailable">Server metrics and actions are not available in this Android panel yet.</string>
-    <string name="FlyGramNativeAdminDropsUnavailable">Gift drop details and NFT previews are not available from the server yet.</string>
+    <string name="FlyGramNativeAdminDropsUnavailable">Couldn’t load gift drops. Check your connection or access, then try again.</string>
+    <string name="FlyGramNativeAdminDropsEmpty">There are no app-published gift drops.</string>
+    <string name="FlyGramNativeAdminMore">Load more</string>
+    <string name="FlyGramNativeAdminRetry">Try again</string>
+    <string name="FlyGramNativeAdminDropDetails">%1$d Stars · %2$d / %3$d left · %4$s</string>
+    <string name="FlyGramNativeAdminDropEnabled">Active</string>
+    <string name="FlyGramNativeAdminDropDisabled">Paused</string>
 </resources>
