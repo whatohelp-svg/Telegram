@@ -35,7 +35,7 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
     private static final int TIMEOUT_MS = 8_000;
     private FlyGramAdminCapabilityGate access;
     private LinearLayout column;
-    private boolean dropsSelected;
+    private boolean dropsSelected, catalog;
     private final ArrayList<FlyGramAdminTransport.Drop> dropRows = new ArrayList<>();
     private long nextBefore;
     private long dropRequest;
@@ -191,7 +191,12 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
             renderAuthorizedContent();
         };
         try {
-            FlyGramAdminTransport.readDrops(currentAccount, before, done);
+            if (catalog) {
+                FlyActions.send(currentAccount, "catalog", before == 0 ? "" : Long.toString(before), 0, null,
+                        json -> done.finish(FlyGramAdminTransport.parseDrops(json, before)));
+            } else {
+                FlyGramAdminTransport.readDrops(currentAccount, before, done);
+            }
             if (request == dropRequest) {
                 AndroidUtilities.runOnUIThread(() -> done.finish(null), TIMEOUT_MS);
             }
@@ -215,6 +220,7 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
         tabs.setPadding(dp(5), dp(5), dp(5), dp(5));
         tabs.setBackground(Theme.createRoundRectDrawable(dp(18), getThemedColor(Theme.key_windowBackgroundWhite)));
         final boolean showDrops = grant.canReadDrops && dropsSelected;
+        actionBar.setTitle(showDrops && catalog ? label(R.string.FlySelectArt) : title());
         tabs.addView(tab(context, R.string.FlyGramNativeAdminOverview, !showDrops, false),
                 new LinearLayout.LayoutParams(0, -2, 1));
         if (grant.canReadDrops) {
@@ -222,9 +228,19 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
                     new LinearLayout.LayoutParams(0, -2, 1));
         }
         column.addView(tabs, -1, -2);
-        if (grant.canReadDrops && !showDrops) {
+        if (grant.canWriteDrops && !showDrops) {
+            appendAction(context, R.string.FlySelectArt, () -> {
+                if (!canReadDrops()) return;
+                catalog = true;
+                dropsSelected = true;
+                dropRows.clear();
+                dropsLoaded = false;
+                loadDrops(0);
+            });
             appendAction(context, R.string.FlyMyDrops, () -> history("drafts", ""));
             appendAction(context, R.string.FlyDropAudit, () -> history("audit", ""));
+        }
+        if (grant.canTestTrades && !showDrops) {
             appendAction(context, R.string.FlyTestTrades, () -> history("trades", ""));
         }
         if (showDrops && !dropRows.isEmpty()) {
@@ -379,6 +395,13 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
         view.setOnClickListener(v -> {
             final FlyGramAdminCapabilityGate.Grant grant = access == null ? null : access.getGrant();
             if (grant != null && (!drops || grant.canReadDrops)) {
+                if (catalog || dropsLoading) {
+                    catalog = false;
+                    dropRequest++;
+                    dropsLoading = dropsLoaded = false;
+                    dropRows.clear();
+                    nextBefore = 0;
+                }
                 dropsSelected = drops;
                 if (drops && !dropsLoaded && !dropsLoading) {
                     loadDrops(0);

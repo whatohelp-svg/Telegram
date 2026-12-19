@@ -10,13 +10,19 @@ import java.util.function.LongSupplier;
 final class FlyGramAdminCapabilityGate {
     static final class Grant {
         final boolean canReadDrops;
-        final boolean canPreviewDrops;
+        final boolean canPreviewDrops, canWriteDrops, canTestTrades;
 
         Grant(boolean canReadDrops) {
             this(canReadDrops, false);
         }
 
         Grant(boolean canReadDrops, boolean canPreviewDrops) {
+            this(canReadDrops, canPreviewDrops, false, false);
+        }
+
+        Grant(boolean canReadDrops, boolean canPreviewDrops, boolean canWriteDrops, boolean canTestTrades) {
+            this.canWriteDrops = canReadDrops && canPreviewDrops && canWriteDrops;
+            this.canTestTrades = canReadDrops && canTestTrades;
             this.canReadDrops = canReadDrops;
             this.canPreviewDrops = canPreviewDrops;
         }

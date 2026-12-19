@@ -229,7 +229,7 @@ final class FlyGramDropPreviewActivity extends BaseFragment {
                     label(upgradeAllowed ? R.string.FlyGramAdminPreviewUpgradeOn : R.string.FlyGramAdminPreviewUpgradeOff)));
             final String draft = selected.id + "/" + count + "/" + starPrice + "/" +
                     (upgradeAllowed ? "1" : "0") + "/" + startsAt + "/" + checkedRevision;
-            if (getParentActivity() == null) return;
+            if (getParentActivity() == null || !access.getGrant().canWriteDrops) return;
             showDialog(new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity())
                     .setTitle("Сохранить черновик?").setMessage(message.getText())
                     .setNegativeButton("Изменить", null)

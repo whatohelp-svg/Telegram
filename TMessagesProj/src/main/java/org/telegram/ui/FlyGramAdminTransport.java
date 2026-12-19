@@ -128,7 +128,9 @@ final class FlyGramAdminTransport {
         }
         final boolean allowDrops = Boolean.TRUE.equals(data.opt("can_read_drops"));
         return new FlyGramAdminCapabilityGate.Grant(allowDrops,
-                allowDrops && Boolean.TRUE.equals(data.opt("can_preview_drops")));
+                allowDrops && Boolean.TRUE.equals(data.opt("can_preview_drops")),
+                Boolean.TRUE.equals(data.opt("can_write_drops")),
+                Boolean.TRUE.equals(data.opt("can_test_trades")));
     }
 
     static final class Preview {
