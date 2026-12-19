@@ -1,13 +1,20 @@
 package org.telegram.ui;
 
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.view.View;
+import androidx.core.content.ContextCompat;
+import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.Cells.TextCell;
@@ -47,6 +54,10 @@ public final class FlyWinterActivity extends BaseFragment {
         column.setOrientation(LinearLayout.VERTICAL);
         column.setPadding(dp(14), dp(18), dp(14), dp(32));
         scroll.addView(column);
+        final PowerStatusView powerStatus = new PowerStatusView(context, prefs, ru);
+        powerStatus.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
+        powerStatus.setBackground(Theme.createRoundRectDrawable(dp(18), getThemedColor(Theme.key_windowBackgroundWhite)));
+        column.addView(powerStatus, -1, -2);
         group();
         toggle("enabled", ru ? "Снег в приложении" : "Snow in FlyGram", false);
         slider("density", ru ? "Количество снежинок" : "Snowfall", 45);
@@ -209,4 +220,84 @@ public final class FlyWinterActivity extends BaseFragment {
         if (n == 50) return ru ? "Штиль" : "Calm";
         return (n < 50 ? "← " : "→ ") + Math.abs(n - 50) * 2 + "%";
     }
+    private static final class PowerStatusView extends TextView implements SharedPreferences.OnSharedPreferenceChangeListener {
+        private final SharedPreferences prefs;
+        private final PowerManager powerManager;
+        private final boolean russian;
+        private boolean observersAttached;
+        private final Utilities.Callback<Boolean> onLiteMode = ignored -> refresh();
+        private final BroadcastReceiver onAndroidPower = new BroadcastReceiver() {
+            @Override public void onReceive(Context context, Intent intent) {
+                refresh();
+            }
+        };
+
+        PowerStatusView(Context context, SharedPreferences prefs, boolean russian) {
+            super(context);
+            this.prefs = prefs;
+            this.russian = russian;
+            powerManager = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+            setTextSize(14);
+            setPadding(dp(16), dp(12), dp(16), dp(12));
+            setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
+            setVisibility(GONE);
+        }
+
+        @Override protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            if (!observersAttached) {
+                ContextCompat.registerReceiver(getContext(), onAndroidPower,
+                        new IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED);
+                prefs.registerOnSharedPreferenceChangeListener(this);
+                LiteMode.addOnPowerSaverAppliedListener(onLiteMode);
+                observersAttached = true;
+            }
+            refresh();
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            if (observersAttached) {
+                observersAttached = false;
+                getContext().unregisterReceiver(onAndroidPower);
+                prefs.unregisterOnSharedPreferenceChangeListener(this);
+                LiteMode.removeOnPowerSaverAppliedListener(onLiteMode);
+            }
+            super.onDetachedFromWindow();
+        }
+
+        @Override public void onSharedPreferenceChanged(SharedPreferences prefs, String key) {
+            if (key == null || "enabled".equals(key) || "density".equals(key)
+                    || "aurora".equals(key) || "stars".equals(key)) {
+                refresh();
+            }
+        }
+
+        private void refresh() {
+            if (!observersAttached) {
+                return;
+            }
+            final boolean configured = FlyWinterPowerPolicy.hasEffect(prefs.getBoolean("enabled", false),
+                    prefs.getInt("density", 45), prefs.getBoolean("aurora", false), prefs.getBoolean("stars", false));
+            final int blockers = configured ? FlySnow.readPowerBlockers(powerManager) : FlyWinterPowerPolicy.NONE;
+            if (blockers == FlyWinterPowerPolicy.NONE) {
+                setVisibility(GONE);
+                return;
+            }
+            final String text;
+            if (blockers == FlyWinterPowerPolicy.ANDROID) {
+                text = russian ? "Эффекты на паузе: включено энергосбережение Android."
+                        : "Effects paused: Android Battery Saver is on.";
+            } else if (blockers == FlyWinterPowerPolicy.FLYGRAM) {
+                text = russian ? "Эффекты на паузе: включено энергосбережение FlyGram."
+                        : "Effects paused: FlyGram power saving is on.";
+            } else {
+                text = russian ? "Эффекты на паузе: включено энергосбережение Android и FlyGram."
+                        : "Effects paused: Android and FlyGram power saving are on.";
+            }
+            setText(text + (russian ? " Настройки сохранены; эффекты возобновятся автоматически."
+                    : " Your choices are saved; effects resume automatically."));
+            setVisibility(VISIBLE);
+        }
+    }
+
 }
