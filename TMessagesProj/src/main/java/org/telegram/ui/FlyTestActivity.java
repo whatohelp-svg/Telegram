@@ -26,13 +26,21 @@ public final class FlyTestActivity extends BaseFragment {
         if (root != null && getParentActivity()!=null) render();
     };
 
-    FlyTestActivity(boolean santa) { this.santa=santa; }
+    static boolean previewTrades;
+    private final boolean exchange;
+    FlyTestActivity(boolean santa) { this(santa,false); }
+    FlyTestActivity(boolean santa, boolean exchange) { this.santa=santa; this.exchange=exchange; }
+    private void preview(boolean active){
+        if(santa || exchange || context==null)return;
+        previewTrades=active;
+        context.getSharedPreferences(FlySnow.PREFS, Context.MODE_PRIVATE).edit().putBoolean("preview_open",active).apply();
+    }
 
     @Override public View createView(Context context) {
         this.context=context;
         room=new FlyTestRoom(context);
         actionBar.setBackButtonDrawable(new BackDrawable(false));
-        actionBar.setTitle(santa ? "Тайный Санта" : "Трейды");
+        actionBar.setTitle(santa ? "Тайный Санта" : exchange ? "Обмен GRAM" : "Трейды");
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override public void onItemClick(int id){if(id==-1) finishFragment();}
         });
@@ -47,8 +55,8 @@ public final class FlyTestActivity extends BaseFragment {
         return view;
     }
 
-    @Override public void onResume(){super.onResume();if(root!=null)render();}
-    @Override public void onPause(){AndroidUtilities.cancelRunOnUIThread(remind);super.onPause();}
+    @Override public void onResume(){super.onResume();preview(true);if(root!=null)render();}
+    @Override public void onPause(){preview(false);AndroidUtilities.cancelRunOnUIThread(remind);super.onPause();}
     @Override public void onFragmentDestroy(){
         AndroidUtilities.cancelRunOnUIThread(remind);root=null;context=null;super.onFragmentDestroy();
     }
@@ -103,7 +111,17 @@ public final class FlyTestActivity extends BaseFragment {
             roles.addView(t,LayoutHelper.createLinear(0,-2,1f,2,0,2,0));
         }
         root.addView(roles,LayoutHelper.createLinear(-1,-2,0,0,0,12));
-        if(santa) showSanta(s); else showTrades(s);
+        if(santa) showSanta(s);
+        else if(exchange){
+            caption("Тестовый баланс · "+s.stars[s.me]+" RiseStars");
+            if(s.sender>=0)caption("Сначала завершите или отмените сделку.");
+            else for(boolean reverse : new boolean[]{false,true}){
+                String offer=reverse?"100 RiseStars → 1 GRAM":"1 GRAM → 100 RiseStars";
+                row(offer,(reverse?s.stars[s.me]>=100:s.balance[s.me]>0)?
+                    ()->confirm("Обмен GRAM",offer+"\nКомиссия 0 GRAM","Обменять",()->change(s,n->n.exchange(reverse))):null);
+            }
+            caption("Учебный обмен. Средства хранятся только на этом устройстве.");
+        } else showTrades(s);
     }
     private void showSanta(State s){
         if(s.drawn==0){
@@ -125,7 +143,7 @@ public final class FlyTestActivity extends BaseFragment {
                 long left=s.drawn+REMIND_MS-System.currentTimeMillis();
                 caption("Личные сообщения · "+NAME[s.me]);
                 row("🎁  Ваш получатель — "+NAME[s.pairs[s.me]]+"\nБюджет до "+s.budget+" GRAM",null);
-                row(left>0?"Напоминание появится через минуту после жеребьёвки.":"🔔  Не забудьте подготовить подарок для "+NAME[s.pairs[s.me]]+".",null);
+                row(left>0?"Напоминание появится через минуту после жеребьёвки.":"🔔  Не забудьте подготовить подарок. Получатель — "+NAME[s.pairs[s.me]]+".",null);
                 if(left>0)AndroidUtilities.runOnUIThread(remind,Math.min(left+100,REMIND_MS));
             }else row("Вы не участвовали в этой жеребьёвке.",null);
             if(s.me==0)row("Новый розыгрыш",()->confirm("Начать заново?","Пары этого тестового розыгрыша будут удалены.","Начать",()->change(s,State::resetSanta)));

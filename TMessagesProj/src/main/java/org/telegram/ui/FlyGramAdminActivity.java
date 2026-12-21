@@ -50,7 +50,7 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
     }
 
     static String title() {
-        return label(R.string.FlyGramNativeAdminTitle);
+        return "FlyGram Admin";
     }
 
     private static String label(int id) {
@@ -228,6 +228,12 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
                     new LinearLayout.LayoutParams(0, -2, 1));
         }
         column.addView(tabs, -1, -2);
+        if (!showDrops) {
+            if (grant.team) {
+                adminRow(context,column,"Доступ к FlyGram Admin",this::team);
+            }
+            adminRow(context,column,"Сводка сервера",()->command("summary","",data->notice(data.optString("message"))));
+        }
         if (grant.canWriteDrops && !showDrops) {
             appendAction(context, R.string.FlySelectArt, () -> {
                 if (!canReadDrops()) return;
@@ -242,6 +248,10 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
         }
         if (grant.canTestTrades && !showDrops) {
             appendAction(context, R.string.FlyTestTrades, () -> history("trades", ""));
+        }
+        if (!showDrops) {
+            webSections(context,grant.owner);
+            return;
         }
         if (showDrops && !dropRows.isEmpty()) {
             for (FlyGramAdminTransport.Drop drop : dropRows) {
@@ -508,5 +518,138 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
         FlyActions.send(currentAccount, action, id, version, token, result ->
                 android.widget.Toast.makeText(ApplicationLoader.applicationContext,
                         result == null ? "Обновите сделку и проверьте статус." : result.optString("status"), 1).show());
+    }
+
+    private void adminRow(Context ctx, LinearLayout parent, String title, Runnable click) {
+        org.telegram.ui.Cells.TextCell row = new org.telegram.ui.Cells.TextCell(ctx,getResourceProvider());
+        row.setText(title,false);
+        row.setBackground(Theme.getSelectorDrawable(false));
+        row.setOnClickListener(v->{if(canReadDrops())click.run();});
+        parent.addView(row,-1,-2);
+    }
+
+    private void webSections(Context ctx, boolean owner) {
+        android.widget.EditText search = new android.widget.EditText(ctx);
+        search.setHint("Найти раздел");
+        search.setTextSize(16);
+        search.setSingleLine(true);
+        search.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+        search.setHintTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
+        search.setPadding(dp(16),0,dp(16),0);
+        search.setBackground(Theme.createRoundRectDrawable(dp(18),getThemedColor(Theme.key_windowBackgroundWhite)));
+        column.addView(search,-1,dp(46));
+        LinearLayout list = new LinearLayout(ctx);
+        list.setOrientation(LinearLayout.VERTICAL);
+        column.addView(list,-1,-2);
+        String[][] menu = {
+            {"Управление","overview","Обзор","shared"},
+            {"Управление","stats","Аналитика","shared"},
+            {"Аккаунты","users","Пользователи","shared"},
+            {"Аккаунты","vermenu","Верификации","shared"},
+            {"Аккаунты","nftmenu","NFT-юзернеймы","shared"},
+            {"Аккаунты","legacy","Перенос номеров","shared"},
+            {"Аккаунты","recoverlist","Восстановление","owner"},
+            {"Аккаунты","restorephone","Поиск восстановления","owner"},
+            {"Аккаунты","delphone","Отложенное удаление","owner"},
+            {"Аккаунты","purgephone","Удаление навсегда","owner"},
+            {"Экономика","localgifts","Подарки","shared"},
+            {"Экономика","mkt","Маркет","shared"},
+            {"Экономика","buys","Покупки","shared"},
+            {"Экономика","grant","Валюта","owner"},
+            {"Экономика","postmenu","Звёзды поста","owner"},
+            {"Экономика","compensation","Массовая компенсация","owner"},
+            {"Модерация","scam","Жалобы","shared"},
+            {"Модерация","risks","Выдать SCAM / FAKE","shared"},
+            {"Модерация","riskclear","Снять SCAM / FAKE","shared"},
+            {"Модерация","ban","Блокировки","shared"},
+            {"Модерация","sup","Поддержка","owner"},
+            {"Настройки","feat","Функции","shared"},
+            {"Настройки","tasks","Задания","shared"},
+            {"Настройки","testers","Тестеры","shared"},
+            {"Настройки","cast","Рассылка","shared"},
+            {"Настройки","logs","Журнал действий","shared"},
+            {"Настройки","autojoin","Автовступление","owner"},
+            {"Настройки","maint","Техработы","shared"},
+            {"Настройки","admins","Администраторы","owner"},
+            {"Настройки","dbmenu","База данных","owner"},
+            {"Настройки","command","Команды администратора","owner"},
+        };
+        Runnable filter=()->{
+            list.removeAllViews();
+            String query=search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
+            LinearLayout box=null;
+            String group="";
+            for(String[] item:menu){
+                if(!owner && item[3].equals("owner"))continue;
+                if(!(item[0]+" "+item[2]).toLowerCase(java.util.Locale.ROOT).contains(query))continue;
+                if(!group.equals(item[0])){
+                    group=item[0];
+                    TextView heading=new TextView(ctx); heading.setText(group);
+                    heading.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueText4));
+                    heading.setPadding(dp(16),dp(18),dp(10),dp(8));
+                    heading.setTypeface(AndroidUtilities.bold());
+                    list.addView(heading,-1,-2);
+                    box=new LinearLayout(ctx);
+                    box.setOrientation(LinearLayout.VERTICAL);
+                    box.setBackground(Theme.createRoundRectDrawable(dp(18),getThemedColor(Theme.key_windowBackgroundWhite)));
+                    box.setClipToOutline(true);
+                    list.addView(box,-1,-2);
+                }
+                adminRow(ctx,box,item[2],()->org.telegram.messenger.browser.Browser.openUrl(ctx,
+                        org.telegram.messenger.BuildVars.RISEGRAM_API_URL+"/admin#"+item[1]));
+            }
+            TextView note=new TextView(ctx);
+            note.setText(box==null?"Разделы не найдены":"Разделы сайта открываются с отдельной проверкой прав. Для входа используйте /webadmin.");
+            note.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
+            note.setPadding(dp(12),dp(12),dp(12),dp(16));
+            list.addView(note,-1,-2);
+        };
+        search.addTextChangedListener(new android.text.TextWatcher(){
+            public void beforeTextChanged(CharSequence s,int a,int b,int c){}
+            public void onTextChanged(CharSequence s,int a,int b,int c){filter.run();}
+            public void afterTextChanged(android.text.Editable s){}
+        });
+        filter.run();
+    }
+    private void command(String action,String target,FlyActions.Result result){
+        if(!canReadDrops())return;
+        FlyGramAdminCapabilityGate current=access;
+        FlyActions.send(currentAccount,action,target,0,null,data->{
+            if(access!=current||!canReadDrops()||getParentActivity()==null)return;
+            if(data==null){notice("Запрос отклонён. Проверьте аккаунт и доступ.");return;}
+            result.accept(data);
+        });
+    }
+    private void team(){
+        command("team","",data->{
+            JSONArray rows=data.optJSONArray("items");
+            if(rows==null)return;
+            String[] labels=new String[rows.length()+2];
+            labels[0]="Добавить по @имени или ID";
+            labels[1]="Журнал доступа";
+            for(int i=0;i<rows.length();i++)labels[i+2]=rows.optJSONObject(i).optString("label");
+            showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Доступ к FlyGram Admin")
+                .setItems(labels,(d,i)->{
+                    if(i==0)lookupAdmin();
+                    else if(i==1)command("access_log","",log->notice(log.optString("message")));
+                    else changeAccess(rows.optJSONObject(i-2),false);
+                }).create());
+        });
+    }
+    private void lookupAdmin(){
+        android.widget.EditText field=new android.widget.EditText(getParentActivity());
+        field.setSingleLine(true);
+        field.setHint("@username или ID FlyGram");
+        field.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+        field.setHintTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
+        field.setPadding(dp(22),dp(10),dp(22),dp(10));
+        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Добавить администратора").setView(field)
+            .setNegativeButton("Отмена",null).setPositiveButton("Найти",(d,i)->command("lookup",field.getText().toString().trim(),u->changeAccess(u,true))).create());
+    }
+    private void changeAccess(JSONObject member,boolean add){
+        String title=add?"Выдать доступ":"Отозвать доступ";
+        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(title+"?")
+            .setMessage(member.optString("label")+"\n\n"+(add?"Администратор увидит панель и дропы. Права на сайте выдаются отдельно. Управлять доступом можете только вы.":"Доступ к меню и операциям приложения будет закрыт."))
+            .setNegativeButton("Отмена",null).setPositiveButton(title,(d,i)->command(add?"grant":"revoke",member.optString("id"),ok->team())).create());
     }
 }
