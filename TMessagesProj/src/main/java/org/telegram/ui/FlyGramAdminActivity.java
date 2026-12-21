@@ -573,23 +573,6 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
             {"Настройки","admins","Администраторы","owner"},
             {"Настройки","dbmenu","База данных","owner"},
             {"Настройки","command","Команды администратора","owner"},
-            {"@имя или +номер","usearch","Имя или номер","shared"},
-            {"@имя или +номер","delete_phone","Аккаунт","shared"},
-            {"@имя или +номер","purge_phone","Аккаунт","shared"},
-            {"@имя или +номер","restore_phone","Аккаунт","shared"},
-            {"@имя или +номер","grant_target","Получатель","shared"},
-            {"100 или −100","g_amount","Изменение баланса","shared"},
-            {"@имя","ban_target","Пользователь","shared"},
-            {"@имя","tester_add","Новый тестер","shared"},
-            {"@имя","admin_add","Новый администратор","shared"},
-            {"@имя","autojoin_add","Канал или группа","shared"},
-            {"+номер","legacy_add","Старый номер","shared"},
-            {"Сообщение для игроков","cast_text","Текст рассылки","shared"},
-            {"3–60 символов","t_title","Название задания","shared"},
-            {"Количество RiseStars","t_reward","Награда","shared"},
-            {"@канал или -","t_channel","Канал","shared"},
-            {"0 — без лимита","t_max","Лимит","shared"},
-
         };
         Runnable filter=()->{
             list.removeAllViews();
