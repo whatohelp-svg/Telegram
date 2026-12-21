@@ -1,0 +1,127 @@
+name: FlyGram 15.0 isolated winter acceptance
+on:
+  push:
+    branches: [codex/flygram-150-device]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - name: Boot disposable Android 34 without network access for apps
+        run: |
+          set -eu
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          sudo chmod 666 /dev/kvm
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image='system-images;android-34;default;x86_64'
+          "$sdk/sdkmanager" "emulator" "platform-tools" "$image" > /tmp/sdk.log
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$sdk/avdmanager" create avd --force --name flytest --package "$image"
+          folder=$(find "$HOME" -name flytest.ini -print -quit 2>/dev/null || true)
+          test -n "$folder"
+          export ANDROID_AVD_HOME=$(dirname "$folder")
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx flytest
+          adb start-server
+          nohup "$ANDROID_HOME/emulator/emulator" -avd flytest -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 3072 > /tmp/boot.log 2>&1 &
+          timeout 100 adb wait-for-device || { tail -55 /tmp/boot.log; exit 1; }
+          timeout 180 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done' || { tail -55 /tmp/boot.log; exit 1; }
+          adb shell cmd connectivity airplane-mode enable
+          adb shell svc wifi disable
+          adb shell svc data disable
+          adb shell svc power stayon true
+          adb shell settings put system screen_off_timeout 1800000
+          adb shell input keyevent 82
+      - name: Verify 15.0 artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          fetch_apk() {
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$1/zip" > package.zip
+            echo "$2  package.zip" | sha256sum -c
+            unzip -p package.zip '*.apk' > "$3.apk"
+          }
+          repo="repos/$GITHUB_REPOSITORY/actions/runs/50716484465"
+          [[ $(gh api "$repo" --jq .head_sha) == 80c8eef12e4a84da5355c895a61ec81ebd33ab75 ]]
+          for attempt in {1..55}; do
+            if [[ $(gh api "$repo" --jq .status) == completed ]]; then break; fi
+            sleep 12
+          done
+          [[ $(gh api "$repo" --jq .conclusion) == success ]]
+          read -r artifact digest < <(gh api "$repo/artifacts" --jq '.artifacts[] | select(.name=="FlyGram-Android-15.0-test") | [.id,.digest] | @tsv')
+          fetch_apk "$artifact" "${digest#sha256:}" new
+      - name: Verify offline Santa and bilateral trades
+        run: |
+          set -eu
+          adb install new.apk
+          adb logcat -c
+          adb shell monkey -p org.telegram.messenger.flytest15 -c android.intent.category.LAUNCHER 1
+          sleep 10
+          adb shell pidof org.telegram.messenger.flytest15 || { adb logcat -d -b crash | tail -40; exit 1; }
+          python3 -u - <<'PYTHON'
+          import xml.etree.ElementTree as ET, re, subprocess, time
+          from pathlib import Path
+          def adb(*args):
+              return subprocess.check_output(['adb',*args],timeout=22)
+          def screen(key=None):
+              time.sleep(.7)
+              adb('shell','uiautomator','dump','/sdcard/screen.xml')
+              xml=adb('exec-out','cat','/sdcard/screen.xml')
+              if key:
+                  Path(key+'.xml').write_bytes(xml)
+                  Path(key+'.png').write_bytes(adb('exec-out','screencap','-p'))
+              return [(n.get('text') or n.get('content-desc') or '', n.get('bounds')) for n in ET.fromstring(xml).iter('node')]
+          def tap(label):
+              items=screen()
+              hit=[b for t,b in items if t.casefold()==label.casefold()] or [b for t,b in items if label.casefold() in t.casefold()]
+              if not hit:
+                  screen('failure')
+                  raise RuntimeError((label, [t[:90] for t,b in items if t]))
+              a,b,c,d=map(int,re.findall('[0-9]+',hit[-1]))
+              print('tap',label)
+              adb('shell','input','tap',str((a+c)//2),str((b+d)//2))
+          def check(key,*labels):
+              values=' '.join(t for t,b in screen(key))
+              for label in labels: assert label in values,(label,values)
+          tap('Тест 15.0')
+          check('winter','Тайный Санта','Трейды')
+          for label in ['Тайный Санта','Записаться','Миша','Записаться','Аня','Провести жеребьёвку','Распределить']: tap(label)
+          check('draw','Ваш получатель — Миша')
+          tap('Миша')
+          check('recipient','Ваш получатель — Аня')
+          adb('shell','input','keyevent','4')
+          for label in ['Трейды','Предложить обмен','Саша','Коробка','Варежки','5 GRAM','Подтвердить обмен','Подтверждаю']: tap(label)
+          check('pending','100 GRAM','Ожидается подтверждение')
+          for label in ['Саша','Подтвердить обмен','Подтверждаю']: tap(label)
+          check('settled','105 GRAM','Коробка','Последний обмен')
+          tap('Миша')
+          check('payer','95 GRAM','Варежки')
+          adb('shell','input','keyevent','4')
+          tap('Тайный Санта')
+          time.sleep(25)
+          check('reminder','Не забудьте подготовить подарок для Аня')
+          PYTHON
+      - name: Review test screens
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import base64, pathlib, xml.etree.ElementTree as ET
+          for image in pathlib.Path('.').glob('*.png'):
+              labels = [node.get('text') or node.get('content-desc') for node in ET.parse(image.with_suffix('.xml')).iter('node')]
+              print(image.stem, [s[:100] for s in labels if s][:16])
+              data=base64.b64encode(image.read_bytes()).decode()
+              for i in range(0,len(data),3000):
+                  print('OFFLINE_UI',image.stem,i,data[i:i+3000])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: winter-15-qa
+          path: |
+            *.png
+            *.xml
