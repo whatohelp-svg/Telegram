@@ -32,6 +32,17 @@ final class FlySnow extends View implements SharedPreferences.OnSharedPreference
     private final float dp;
     private final float[] sway = new float[12];
     private long last;
+    private int frameLimit;
+    private final Runnable nextFrame = () -> {
+        if (activeForFrame()) invalidate();
+    };
+    private boolean activeForFrame() {
+        return active && isShown() && getWindowVisibility()==VISIBLE;
+    }
+    static int fps(SharedPreferences prefs) {
+        int v = prefs.getInt("fps", 30);
+        return v==60 || v==90 || v==120 ? v : 30;
+    }
     private float speed, wind, phase;
     private int count;
     private int chatEffect = -1;
@@ -84,6 +95,7 @@ final class FlySnow extends View implements SharedPreferences.OnSharedPreference
             receiverRegistered = false;
         }
         last = 0;
+        removeCallbacks(nextFrame);
         super.onDetachedFromWindow();
     }
     @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
@@ -112,6 +124,8 @@ final class FlySnow extends View implements SharedPreferences.OnSharedPreference
 
     private void reload() {
         chatEffect = chatOwner == 0 || chatId == 0 ? -1 : prefs.getInt(chatKey(chatOwner, chatId), -1);
+        frameLimit = fps(prefs);
+        if (FlyTestRoom.available() && FlyTestActivity.previewTrades) chatEffect = prefs.getInt("test_chat",-1);
         boolean useGlobal = chatEffect < 0 || chatEffect > 3;
         snow = useGlobal ? prefs.getBoolean("enabled", false) : chatEffect == 1;
         aurora = useGlobal ? prefs.getBoolean("aurora", false) : chatEffect == 2;
@@ -120,7 +134,7 @@ final class FlySnow extends View implements SharedPreferences.OnSharedPreference
         count = Math.max(0, Math.min(cap, Math.round(prefs.getInt("density", 45) * 1.6f)));
         if (!useGlobal && snow && count == 0) count = Math.min(cap, 72);
         speed = 12 + prefs.getInt("speed", 35) * 1.35f;
-        wind = prefs.getBoolean("wind", true) ? (prefs.getInt("drift", 65) - 50) * 2.7f : 0;
+        wind = prefs.getBoolean("wind", true) ? (prefs.getInt("drift", 50) - 50) * 2.7f : 0;
         last = 0;
         updateVisibility();
     }
@@ -147,7 +161,10 @@ final class FlySnow extends View implements SharedPreferences.OnSharedPreference
         if (aurora && green != null) drawAurora(canvas);
         if (stars) drawStars(canvas);
         if (snow) drawSnow(canvas, dt);
-        postInvalidateDelayed(32);
+        removeCallbacks(nextFrame);
+        float hz = getDisplay() == null ? 60f : getDisplay().getRefreshRate();
+        long delay = Math.max(0L, Math.round(1000f/frameLimit - 1000f/Math.max(1f,hz)));
+        postOnAnimationDelayed(nextFrame, delay);
     }
 
     private void drawAurora(Canvas canvas) {

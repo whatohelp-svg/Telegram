@@ -130,7 +130,9 @@ final class FlyGramAdminTransport {
         return new FlyGramAdminCapabilityGate.Grant(allowDrops,
                 allowDrops && Boolean.TRUE.equals(data.opt("can_preview_drops")),
                 Boolean.TRUE.equals(data.opt("can_write_drops")),
-                Boolean.TRUE.equals(data.opt("can_test_trades")));
+                Boolean.TRUE.equals(data.opt("can_test_trades")),
+                Boolean.TRUE.equals(data.opt("is_owner")),
+                Boolean.TRUE.equals(data.opt("manage_team")));
     }
 
     static final class Preview {

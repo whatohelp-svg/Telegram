@@ -77,11 +77,17 @@ final class FlyTestRoom {
             sender=-1;
             approvals=0;
         }
+        int[] stars = new int[3];
+        void exchange(boolean reverse) {
+            check(sender<0 && (reverse ? stars[me]>=100 : balance[me]>0));
+            balance[me]+=reverse ? 1 : -1;
+            stars[me]+=reverse ? -100 : 100;
+        }
         void decline(){check(party());sender=-1;approvals=0;}
         private static void check(boolean valid){if(!valid) throw new IllegalStateException();}
         JSONObject encode() throws JSONException {
             return new JSONObject().put("rev",revision).put("me",me).put("entered",joined).put("draw",drawn)
-                    .put("budget",budget).put("pairs",new JSONArray(pairs)).put("balance",new JSONArray(balance))
+                    .put("stars",new JSONArray(stars)).put("budget",budget).put("pairs",new JSONArray(pairs)).put("balance",new JSONArray(balance))
                     .put("owner",new JSONArray(owner)).put("from",sender).put("to",receiver)
                     .put("give",give).put("take",take).put("amount",amount).put("votes",approvals).put("receipt",receipt);
         }
@@ -92,6 +98,7 @@ final class FlyTestRoom {
             s.revision=o.getInt("rev");s.me=o.getInt("me");s.joined=o.getInt("entered");
             s.drawn=o.getLong("draw");s.budget=o.getInt("budget");
             for(int i=0;i<3;i++){
+                if(o.has("stars"))s.stars[i]=o.getJSONArray("stars").getInt(i);
                 s.pairs[i]=o.getJSONArray("pairs").getInt(i);
                 s.balance[i]=o.getJSONArray("balance").getInt(i);
             }
