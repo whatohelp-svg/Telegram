@@ -46,8 +46,8 @@ jobs:
             echo "$2  package.zip" | sha256sum -c
             unzip -p package.zip '*.apk' > "$3.apk"
           }
-          repo="repos/$GITHUB_REPOSITORY/actions/runs/50716484465"
-          [[ $(gh api "$repo" --jq .head_sha) == 80c8eef12e4a84da5355c895a61ec81ebd33ab75 ]]
+          repo="repos/$GITHUB_REPOSITORY/actions/runs/50850559617"
+          [[ $(gh api "$repo" --jq .head_sha) == 663f01f2bcff7cced99fcb0c7b6de4e86f5fb55b ]]
           for attempt in {1..55}; do
             if [[ $(gh api "$repo" --jq .status) == completed ]]; then break; fi
             sleep 12
@@ -89,7 +89,25 @@ jobs:
               values=' '.join(t for t,b in screen(key))
               for label in labels: assert label in values,(label,values)
           tap('Тест 15.0')
-          check('winter','Тайный Санта','Трейды')
+          check('winter','Снег в приложении','Частота кадров эффектов')
+          tap('Частота кадров эффектов')
+          tap('120 FPS')
+          tap('Снег в приложении')
+          check('snow','Скорость падения','Штиль')
+          tap('Снег в приложении')
+          check('fps','120 FPS')
+          def bottom():
+              adb('shell','input','swipe','300','1050','300','180','280')
+              time.sleep(1)
+          bottom()
+          check('lower','Тайный Санта','Трейды','Обмен GRAM')
+          tap('Обмен GRAM')
+          tap('1 GRAM → 100 RiseStars')
+          tap('Обменять')
+          check('exchange','99 GRAM','100 RiseStars')
+          adb('shell','input','keyevent','4')
+          time.sleep(1)
+          bottom()
           for label in ['Тайный Санта','Записаться','Миша','Записаться','Аня','Провести жеребьёвку','Распределить']: tap(label)
           check('draw','Ваш получатель — Миша')
           tap('Миша')
@@ -104,7 +122,7 @@ jobs:
           adb('shell','input','keyevent','4')
           tap('Тайный Санта')
           time.sleep(25)
-          check('reminder','Не забудьте подготовить подарок для Аня')
+          check('reminder','Получатель — Аня')
           PYTHON
       - name: Review test screens
         if: always()
