@@ -36,7 +36,7 @@ public final class FlyWinterActivity extends BaseFragment {
     @Override public View createView(Context context) {
         prefs = context.getSharedPreferences(FlySnow.PREFS, Context.MODE_PRIVATE);
         ru = russian();
-        actionBar.setTitle(titleForLocale());
+        actionBar.setTitle(FlyTestRoom.available() ? "Новый год · 15.0" : titleForLocale());
         actionBar.setBackButtonDrawable(new BackDrawable(false));
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override public void onItemClick(int id) { if (id == -1) finishFragment(); }
@@ -47,6 +47,17 @@ public final class FlyWinterActivity extends BaseFragment {
         column.setOrientation(LinearLayout.VERTICAL);
         column.setPadding(dp(14), dp(18), dp(14), dp(32));
         scroll.addView(column);
+        if (FlyTestRoom.available()) {
+            group();
+            holidayRow(context, "Тайный Санта", () -> presentFragment(new FlyTestActivity(true)), true);
+            holidayRow(context, "Трейды", () -> presentFragment(new FlyTestActivity(false)), false);
+            TextView help = new TextView(context);
+            help.setText("Три тестовых игрока на одном телефоне. Подарки и GRAM не связаны с вашими аккаунтами.");
+            help.setTextSize(14);
+            help.setPadding(dp(14), dp(5), dp(14), dp(14));
+            help.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
+            column.addView(help);
+        }
         group();
         toggle("enabled", ru ? "Снег в приложении" : "Snow in FlyGram", false);
         slider("density", ru ? "Количество снежинок" : "Snowfall", 45);
@@ -59,6 +70,7 @@ public final class FlyWinterActivity extends BaseFragment {
         group();
         toggle("aurora", ru ? "Северное сияние" : "Northern lights", false);
         toggle("stars", ru ? "Звёздное небо" : "Starry sky", false);
+        if (FlyTestRoom.available()) return fragmentView = scroll;
         TextCell chat = new TextCell(context, getResourceProvider());
         chat.setText(ru ? "Эффект для отдельного чата" : "Effect for a specific chat", false);
         chat.setBackground(Theme.getSelectorDrawable(false));
@@ -71,24 +83,15 @@ public final class FlyWinterActivity extends BaseFragment {
         column.addView(note);
         group();
         section.setClipToOutline(true);
-        holidayRow(context, org.telegram.messenger.R.string.FlyWinterSecretSanta, null, true);
-        holidayRow(context, org.telegram.messenger.R.string.FlyWinterTrades, null, true);
-        holidayRow(context, org.telegram.messenger.R.string.FlyWinterGramExchange,
+        holidayRow(context, ru ? "Обмен GRAM" : "Exchange GRAM",
                 () -> presentFragment(new RiseGramEarningsActivity()), false);
         return fragmentView = scroll;
     }
-    private void holidayRow(Context context, int labelRes, Runnable open, boolean divider) {
+    private void holidayRow(Context context, String label, Runnable open, boolean divider) {
         TextCell row = new TextCell(context, getResourceProvider());
-        String label = org.telegram.messenger.LocaleController.getString(labelRes);
-        if (open == null) {
-            row.setTextAndValue(label, org.telegram.messenger.LocaleController.getString(
-                    org.telegram.messenger.R.string.FlyWinterNotConnected), divider);
-            row.setEnabled(false);
-        } else {
-            row.setText(label, divider);
-            row.setBackground(Theme.getSelectorDrawable(false));
-            row.setOnClickListener(v -> open.run());
-        }
+        row.setText(label, divider);
+        row.setBackground(Theme.getSelectorDrawable(false));
+        row.setOnClickListener(v -> open.run());
         section.addView(row, -1, -2);
     }
 
