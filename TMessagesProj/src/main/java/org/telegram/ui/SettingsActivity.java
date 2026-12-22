@@ -994,7 +994,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 presentSettingFragment(new WalletActivity());
                 break;
             case 13:
-                presentSettingFragment(new RiseGramEarningsActivity());
+                presentSettingFragment(new org.telegram.ui.TON.TONIntroActivity());
                 break;
             case 15:
                 presentSettingFragment(new PremiumPreviewFragment(PremiumPreviewFragment.FEATURES_BUSINESS, "settings"));
