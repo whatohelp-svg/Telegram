@@ -1,8 +1,8 @@
-name: Build FlyGram test APK from source
+name: FlyGram 15.0 network test from source
 
 on:
   push:
-    branches: [dot/flygram-1425-candidate, dot/flygram-143-candidate]
+    branches: [codex/flygram-150-network]
   workflow_dispatch:
 
 concurrency:
@@ -54,22 +54,28 @@ jobs:
           ./gradlew --no-daemon :TMessagesProj_App:assembleAfatDebug --stacktrace
           mapfile -t APKS < <(find TMessagesProj_App/build/outputs/apk/afat/debug -maxdepth 1 -name '*.apk' -type f)
           [[ "${#APKS[@]}" -eq 1 ]]
-          cp "${APKS[0]}" FlyGram-Android-source-test.apk
+          cp "${APKS[0]}" FlyGram-15.0-network.apk
           python3 - <<'PY'
           from zipfile import ZipFile
-          with ZipFile("FlyGram-Android-source-test.apk") as apk:
+          with ZipFile("FlyGram-15.0-network.apk") as apk:
               assert apk.testzip() is None, "Damaged APK"
               for abi in ("armeabi-v7a", "arm64-v8a", "x86", "x86_64"):
                   path = f"lib/{abi}/libtmessages.49.so"
-                  assert apk.getinfo(path).file_size > 0, f"Empty native library for {abi}"
+                  lib = apk.read(path)
+                  assert b'tokaido.proxy.rlwy.net' in lib and b'hopper.proxy.rlwy.net' not in lib
+                  assert b'MIIBCgKCAQEAyPeCEiYAG+reHrd66kn8enTPbmfztB5pf' in lib
           PY
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify FlyGram-Android-source-test.apk
-          sha256sum FlyGram-Android-source-test.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify FlyGram-15.0-network.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions FlyGram-15.0-network.apk > permissions.txt
+          grep -F "android.permission.INTERNET" permissions.txt
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging FlyGram-15.0-network.apk > info.txt
+          grep -F "org.telegram.messenger.flynet15" info.txt
+          sha256sum FlyGram-15.0-network.apk
 
       - name: Upload FlyGram test APK
         uses: actions/upload-artifact@v4
         with:
-          name: FlyGram-Android-source-test
-          path: FlyGram-Android-source-test.apk
+          name: FlyGram-15.0-network
+          path: FlyGram-15.0-network.apk
           if-no-files-found: error
           retention-days: 14

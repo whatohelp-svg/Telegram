@@ -1840,8 +1840,8 @@ void ConnectionsManager::initDatacenters() {
 
     // RiseGram is a single-DC self-hosted network. Do not seed Telegram's
     // public DC addresses or silently send accounts to Telegram.
-    static const std::string risegramHost = "hopper.proxy.rlwy.net";
-    static const uint32_t risegramPort = 55637;
+    static const std::string risegramHost = "tokaido.proxy.rlwy.net";
+    static const uint32_t risegramPort = 10237;
 
     Datacenter *datacenter = nullptr;
     auto iter = datacenters.find(2);
@@ -3502,7 +3502,7 @@ void ConnectionsManager::updateDcSettings(uint32_t dcNum, bool workaround, bool 
                         datacenters[2] = datacenter;
                     }
                     std::vector<TcpAddress> pinned;
-                    pinned.emplace_back("hopper.proxy.rlwy.net", 55637, TcpAddressFlagStatic, "");
+                    pinned.emplace_back("tokaido.proxy.rlwy.net", 10237, TcpAddressFlagStatic, "");
                     std::vector<TcpAddress> empty;
                     datacenter->replaceAddresses(pinned, 0);
                     datacenter->replaceAddresses(empty, TcpAddressFlagTemp);

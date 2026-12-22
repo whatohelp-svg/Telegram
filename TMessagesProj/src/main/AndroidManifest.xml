@@ -264,7 +264,7 @@
                 <data android:host="telegram.dog" android:scheme="https" />
                 <data android:host="t.me" android:scheme="http" />
                 <data android:host="t.me" android:scheme="https" />
-                <data android:host="flygram.up.railway.app" android:scheme="https" />
+                <data android:host="flygram15.up.railway.app" android:scheme="https" />
             </intent-filter>
             <intent-filter android:icon="@drawable/risegram_launcher_icon" android:roundIcon="@drawable/risegram_launcher_icon" android:priority="1">
                 <action android:name="android.intent.action.VIEW"/>
