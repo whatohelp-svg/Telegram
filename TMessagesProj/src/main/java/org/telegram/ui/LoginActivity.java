@@ -2889,11 +2889,15 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             if (BuildVars.DEBUG_VERSION) {
                 FileLog.d("sim status = " + tm.getSimState());
             }
-            if (codeField.length() == 0 || phoneField.length() == 0) {
+            // A three-digit FlyGram login may fit entirely in the calling-code field.
+            String loginDigits = PhoneFormat.stripExceptNumbers("" + codeField.getText() + phoneField.getText());
+            if (codeField.length() == 0 || (activityMode == MODE_LOGIN
+                    ? loginDigits.length() < 3 || loginDigits.length() > 15
+                    : phoneField.length() == 0)) {
                 onFieldError(phoneOutlineView, false);
                 return;
             }
-            String phoneNumber = "+" + codeField.getText() + " " + phoneField.getText();
+            String phoneNumber = ("+" + codeField.getText() + " " + phoneField.getText()).trim();
             if (!confirmedNumber) {
                 if (AndroidUtilities.displaySize.x > AndroidUtilities.displaySize.y && !isCustomKeyboardVisible() && sizeNotifierFrameLayout.measureKeyboardHeight() > AndroidUtilities.dp(20)) {
                     keyboardHideCallback = () -> postDelayed(()-> onNextPressed(code), 200);
