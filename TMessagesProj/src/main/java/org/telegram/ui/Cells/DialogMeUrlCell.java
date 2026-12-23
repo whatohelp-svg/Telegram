@@ -183,7 +183,7 @@ public class DialogMeUrlCell extends BaseCell {
         } else {
             avatarImage.setImage(null, null, avatarDrawable, null, recentMeUrl, 0);
         }
-        messageString = MessagesController.getInstance(currentAccount).linkPrefix + "/" + recentMeUrl.url;
+        messageString = org.telegram.ui.FlyUsernameInput.DISPLAY_PREFIX + recentMeUrl.url;
 
         if (TextUtils.isEmpty(nameString)) {
             nameString = LocaleController.getString(R.string.HiddenName);

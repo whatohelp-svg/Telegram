@@ -450,10 +450,8 @@ public class LinkActionView extends LinearLayout {
         this.link = link;
         if (link == null) {
             linkView.setText(LocaleController.getString(R.string.Loading));
-        } else if (link.startsWith("https://")) {
-            linkView.setText(link.substring("https://".length()));
         } else {
-            linkView.setText(link);
+            linkView.setText(org.telegram.ui.FlyUsernameInput.displayLink(link));
         }
     }
 

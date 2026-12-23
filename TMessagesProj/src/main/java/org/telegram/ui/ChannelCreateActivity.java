@@ -800,10 +800,11 @@ public class ChannelCreateActivity extends BaseFragment implements NotificationC
 
             publicContainer = new LinearLayout(context);
             publicContainer.setOrientation(LinearLayout.HORIZONTAL);
+            publicContainer.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
             linkContainer.addView(publicContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 36, 21, 7, 21, 0));
 
             editText = new EditTextBoldCursor(context);
-            editText.setText(MessagesController.getInstance(currentAccount).linkPrefix + "/");
+            editText.setText(FlyUsernameInput.DISPLAY_PREFIX);
             editText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
             ThemeBind.hintTextColor(editText, Theme.key_windowBackgroundWhiteHintText);
             ThemeBind.textColor(editText, Theme.key_windowBackgroundWhiteBlackText);
@@ -828,6 +829,8 @@ public class ChannelCreateActivity extends BaseFragment implements NotificationC
             descriptionTextView.setSingleLine(true);
             descriptionTextView.setInputType(InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT);
             descriptionTextView.setImeOptions(EditorInfo.IME_ACTION_DONE);
+            descriptionTextView.setTextDirection(View.TEXT_DIRECTION_LTR);
+            descriptionTextView.setFilters(new android.text.InputFilter[]{FlyUsernameInput.filter(getMessagesController().linkPrefix)});
             descriptionTextView.setHint(LocaleController.getString(R.string.ChannelUsernamePlaceholder));
             ThemeBind.cursorColor(descriptionTextView, Theme.key_windowBackgroundWhiteBlackText);
             descriptionTextView.setCursorSize(AndroidUtilities.dp(20));
@@ -1230,7 +1233,7 @@ public class ChannelCreateActivity extends BaseFragment implements NotificationC
                         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
                         builder.setTitle(LocaleController.getString(R.string.AppName));
                         if (channel.megagroup) {
-                            builder.setMessage(AndroidUtilities.replaceTags(LocaleController.formatString("RevokeLinkAlert", R.string.RevokeLinkAlert, MessagesController.getInstance(currentAccount).linkPrefix + "/" + ChatObject.getPublicUsername(channel), channel.title)));
+                            builder.setMessage(AndroidUtilities.replaceTags(LocaleController.formatString("RevokeLinkAlert", R.string.RevokeLinkAlert, FlyUsernameInput.DISPLAY_PREFIX + ChatObject.getPublicUsername(channel), channel.title)));
                         } else {
                             builder.setMessage(AndroidUtilities.replaceTags(LocaleController.formatString("RevokeLinkAlertChannel", R.string.RevokeLinkAlertChannel, MessagesController.getInstance(currentAccount).linkPrefix  + "/" + ChatObject.getPublicUsername(channel), channel.title)));
                         }

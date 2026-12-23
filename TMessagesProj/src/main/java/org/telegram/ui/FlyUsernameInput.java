@@ -3,7 +3,17 @@ package org.telegram.ui;
 import android.text.InputFilter;
 
 /** Keeps the editable value bare while accepting copied FlyGram usernames/links. */
-final class FlyUsernameInput {
+public final class FlyUsernameInput {
+    // Presentation only. Clipboard, QR and share actions must still use the FlyGram host.
+    public static final String DISPLAY_PREFIX = "t.me/";
+
+    public static String displayLink(String link) {
+        String bare = link.startsWith("https://") ? link.substring(8) : link;
+        String host = org.telegram.messenger.BuildVars.RISEGRAM_LINK_HOST + "/";
+        return bare.regionMatches(true, 0, host, 0, host.length())
+                ? DISPLAY_PREFIX + bare.substring(host.length()) : bare;
+    }
+
     private FlyUsernameInput() {}
 
     static InputFilter filter(String linkPrefix) {
@@ -27,6 +37,9 @@ final class FlyUsernameInput {
         final String prefix = linkPrefix + "/";
         final int offset = input.regionMatches(true, 0, "https://", 0, 8) ? 8 :
             input.regionMatches(true, 0, "http://", 0, 7) ? 7 : 0;
+        if (input.regionMatches(true, offset, DISPLAY_PREFIX, 0, DISPLAY_PREFIX.length())) {
+            return input.substring(offset + DISPLAY_PREFIX.length());
+        }
         if (input.regionMatches(true, offset, prefix, 0, prefix.length())
                 && input.length() > offset + prefix.length()) {
             return input.substring(offset + prefix.length());

@@ -1366,14 +1366,8 @@ public class ManageLinksActivity extends BaseFragment implements NotificationCen
                 SpannableStringBuilder builder = new SpannableStringBuilder(invite.title);
                 Emoji.replaceEmoji(builder, titleView.getPaint().getFontMetricsInt(), false);
                 titleView.setText(builder);
-            } else if (invite.link.startsWith("https://t.me/+")) {
-                titleView.setText(MessagesController.getInstance(currentAccount).linkPrefix + "/" + invite.link.substring("https://t.me/+".length()));
-            } else if (invite.link.startsWith("https://t.me/joinchat/")) {
-                titleView.setText(invite.link.substring("https://t.me/joinchat/".length()));
-            } else if (invite.link.startsWith("https://")) {
-                titleView.setText(invite.link.substring("https://".length()));
             } else {
-                titleView.setText(invite.link);
+                titleView.setText(FlyUsernameInput.displayLink(invite.link));
             }
 
             String joinedString = "";

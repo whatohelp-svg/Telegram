@@ -290,7 +290,7 @@ public class ChatEditTypeActivity extends BaseFragment implements NotificationCe
                     if (isPrivate && !TextUtils.isEmpty(publicUsername)) {
                         AlertDialog.Builder builder = new AlertDialog.Builder(context, getResourceProvider());
                         builder.setTitle(LocaleController.getString(isChannel ? R.string.MakeChannelPrivateTitle : R.string.MakeGroupPrivateTitle));
-                        builder.setMessage(AndroidUtilities.replaceTags(LocaleController.formatString(isChannel ? R.string.MakeChannelPrivateText : R.string.MakeGroupPrivateText, getMessagesController().linkPrefix + "/" + publicUsername)));
+                        builder.setMessage(AndroidUtilities.replaceTags(LocaleController.formatString(isChannel ? R.string.MakeChannelPrivateText : R.string.MakeGroupPrivateText, FlyUsernameInput.DISPLAY_PREFIX + publicUsername)));
                         builder.setPositiveButton(LocaleController.getString(R.string.Continue), (dialogInterface, i) -> processDone());
                         builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
                         showDialog(builder.create());
@@ -416,7 +416,7 @@ public class ChatEditTypeActivity extends BaseFragment implements NotificationCe
         linkContainer.addView(publicContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 36, 23, 7, 23, 0));
 
         TextView usernamePrefix = new TextView(context);
-        usernamePrefix.setText("@");
+        usernamePrefix.setText(FlyUsernameInput.DISPLAY_PREFIX);
         usernamePrefix.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
         ThemeBind.textColor(usernamePrefix, Theme.key_windowBackgroundWhiteBlackText);
         usernamePrefix.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -1332,9 +1332,9 @@ public class ChatEditTypeActivity extends BaseFragment implements NotificationCe
                         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
                         builder.setTitle(LocaleController.getString(R.string.AppName));
                         if (isChannel) {
-                            builder.setMessage(AndroidUtilities.replaceTags(LocaleController.formatString("RevokeLinkAlertChannel", R.string.RevokeLinkAlertChannel, getMessagesController().linkPrefix + "/" + ChatObject.getPublicUsername(channel), channel.title)));
+                            builder.setMessage(AndroidUtilities.replaceTags(LocaleController.formatString("RevokeLinkAlertChannel", R.string.RevokeLinkAlertChannel, FlyUsernameInput.DISPLAY_PREFIX + ChatObject.getPublicUsername(channel), channel.title)));
                         } else {
-                            builder.setMessage(AndroidUtilities.replaceTags(LocaleController.formatString("RevokeLinkAlert", R.string.RevokeLinkAlert, getMessagesController().linkPrefix + "/" + ChatObject.getPublicUsername(channel), channel.title)));
+                            builder.setMessage(AndroidUtilities.replaceTags(LocaleController.formatString("RevokeLinkAlert", R.string.RevokeLinkAlert, FlyUsernameInput.DISPLAY_PREFIX + ChatObject.getPublicUsername(channel), channel.title)));
                         }
                         builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
                         builder.setPositiveButton(LocaleController.getString(R.string.RevokeButton), (dialogInterface, i) -> {

@@ -13657,10 +13657,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             }
                             if (ChatObject.isPublic(chat)) {
                                 containsQr = !myProfile;
-                                text = getMessagesController().linkPrefix + "/" + username + (topicId != 0 ? "/" + topicId : "");
+                                text = FlyUsernameInput.DISPLAY_PREFIX + username + (topicId != 0 ? "/" + topicId : "");
                                 value = LocaleController.getString(R.string.InviteLink);
                             } else {
-                                text = getMessagesController().linkPrefix + "/c/" + chatId + (topicId != 0 ? "/" + topicId : "");
+                                text = FlyUsernameInput.DISPLAY_PREFIX + "c/" + chatId + (topicId != 0 ? "/" + topicId : "");
                                 value = LocaleController.getString(R.string.InviteLinkPrivate);
                             }
                         } else {

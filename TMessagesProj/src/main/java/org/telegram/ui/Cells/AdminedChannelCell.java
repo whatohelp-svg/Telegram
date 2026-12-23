@@ -88,7 +88,7 @@ public class AdminedChannelCell extends FrameLayout implements Theme.Colorable {
     }
 
     public void setChannel(TLRPC.Chat channel, boolean last) {
-        final String url = MessagesController.getInstance(currentAccount).linkPrefix + "/";
+        final String url = org.telegram.ui.FlyUsernameInput.DISPLAY_PREFIX;
         currentChannel = channel;
         avatarDrawable.setInfo(currentAccount, channel);
         nameTextView.setText(channel.title);

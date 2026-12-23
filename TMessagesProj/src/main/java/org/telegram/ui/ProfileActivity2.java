@@ -622,10 +622,10 @@ public class ProfileActivity2 extends BaseFragment implements
             usernames = new ArrayList<>(chat.usernames);
             username = ChatObject.getPublicUsername(chat);
             if (ChatObject.isPublic(chat)) {
-                text = getMessagesController().linkPrefix + "/" + username + (topicId != 0 ? "/" + topicId : "");
+                text = FlyUsernameInput.DISPLAY_PREFIX + username + (topicId != 0 ? "/" + topicId : "");
                 value = LocaleController.getString(R.string.InviteLink);
             } else {
-                text = getMessagesController().linkPrefix + "/c/" + chat.id + (topicId != 0 ? "/" + topicId : "");
+                text = FlyUsernameInput.DISPLAY_PREFIX + "c/" + chat.id + (topicId != 0 ? "/" + topicId : "");
                 value = LocaleController.getString(R.string.InviteLinkPrivate);
             }
         } else return;

@@ -2644,9 +2644,9 @@ public class LimitReachedBottomSheet extends BottomSheetWithRecyclerListView imp
         if (channels.size() == 1) {
             TLRPC.Chat channel = channels.get(0);
             if (parentIsChannel) {
-                builder.setMessage(AndroidUtilities.replaceTags(LocaleController.formatString("RevokeLinkAlertChannel", R.string.RevokeLinkAlertChannel, MessagesController.getInstance(currentAccount).linkPrefix + "/" + ChatObject.getPublicUsername(channel), channel.title)));
+                builder.setMessage(AndroidUtilities.replaceTags(LocaleController.formatString("RevokeLinkAlertChannel", R.string.RevokeLinkAlertChannel, org.telegram.ui.FlyUsernameInput.DISPLAY_PREFIX + ChatObject.getPublicUsername(channel), channel.title)));
             } else {
-                builder.setMessage(AndroidUtilities.replaceTags(LocaleController.formatString("RevokeLinkAlert", R.string.RevokeLinkAlert, MessagesController.getInstance(currentAccount).linkPrefix + "/" + ChatObject.getPublicUsername(channel), channel.title)));
+                builder.setMessage(AndroidUtilities.replaceTags(LocaleController.formatString("RevokeLinkAlert", R.string.RevokeLinkAlert, org.telegram.ui.FlyUsernameInput.DISPLAY_PREFIX + ChatObject.getPublicUsername(channel), channel.title)));
             }
         } else {
             if (parentIsChannel) {

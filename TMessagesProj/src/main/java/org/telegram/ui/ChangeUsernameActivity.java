@@ -840,7 +840,7 @@ public class ChangeUsernameActivity extends BaseFragment {
             tme.setLines(1);
             tme.setPadding(0, 0, 0, 0);
             tme.setSingleLine(true);
-            tme.setText("@");
+            tme.setText(FlyUsernameInput.DISPLAY_PREFIX);
             tme.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             tme.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
             ThemeBind.textColor(tme, Theme.key_windowBackgroundWhiteBlackText);
