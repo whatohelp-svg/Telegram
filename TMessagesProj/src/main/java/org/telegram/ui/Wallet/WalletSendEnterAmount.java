@@ -1448,23 +1448,7 @@ public class WalletSendEnterAmount extends UniversalFragment implements Notifica
     }
 
     private void loadFee() {
-        if (!WalletEngine2.isValidRecipientAddress(getAddress())) return;
-
-        fee = -1;
-        updateBalance();
-
-        final GramWallet wallet = GramWallet.getInstance(currentAccount);
-        if (
-            wallet.isGaslessAvailable() &&
-            !(GramWallet.addressEquals(wallet.getAddress(), getAddress())) &&
-            (recipientUser != null && TextUtils.isEmpty(recipientDomain))
-        ) return;
-        wallet.emulateSend(getAddress(), 0, comment, comment_encrypted ? getPublicKey() : null, (transaction, error) -> {
-            if (transaction != null) {
-                fee = transaction.fee;
-                updateBalance();
-            }
-        });
+        fee = 0; // internal ledger, no TON emulation
     }
 
     private void openAddCommentAlert() {
@@ -1931,7 +1915,7 @@ public class WalletSendEnterAmount extends UniversalFragment implements Notifica
             return;
         }
         final boolean valid = (
-            WalletEngine2.isValidRecipientAddress(getAddress())
+            ledgerPeer()
             && !loadingRecipient
             && amount > 0
             && amount <= balance
@@ -1941,7 +1925,7 @@ public class WalletSendEnterAmount extends UniversalFragment implements Notifica
 
         final String amountText = getGramsText();
         sendButton.setLoading(loadingRecipient || sendingToUser);
-        sendButton.setText(TextUtils.isEmpty(amountText) ? LocaleController.getString(R.string.WalletSendGrams) : LocaleController.formatSpannable(R.string.WalletSendAmount, GramWallet.formatGramsWithUnit(amountText)), true);
+        sendButton.setText(!getMessagesController().config.riseGramTransfers.get() ? "Переводы отключены" : TextUtils.isEmpty(amountText) ? LocaleController.getString(R.string.WalletSendGrams) : LocaleController.formatSpannable(R.string.WalletSendAmount, GramWallet.formatGramsWithUnit(amountText)), true);
         sendButton.setEnabled(valid);
         updateBalance();
 
@@ -1982,115 +1966,94 @@ public class WalletSendEnterAmount extends UniversalFragment implements Notifica
         return super.onCustomTransitionAnimation(isOpen, callback);
     }
 
+    private boolean ledgerPeer() {
+        return recipientUser != null && !recipientUser.bot && !recipientUser.self &&
+            !org.telegram.messenger.UserObject.isDeleted(recipientUser) &&
+            !org.telegram.messenger.UserObject.isService(recipientUser.id) &&
+            recipientUser.id > 0 && recipientUser.id != getUserConfig().getClientUserId() &&
+            (recipient == null || recipient.user_id == recipientUser.id);
+    }
+
+    private void transferNotice(String message) {
+        if (getParentActivity() != null && !isFinished)
+            showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("GRAM")
+                .setMessage(message).setPositiveButton("OK",null).create());
+    }
+
     private void send() {
-        if (!sendButton.isEnabled() || sendButton.isLoading()) return;
-        final GramWallet wallet = GramWallet.getInstance(currentAccount);
-        long _amount = getGramNanoAmount();
-        final long balance = wallet.getBalance();
-        if (loadingRecipient || !WalletEngine2.isValidRecipientAddress(getAddress()) || _amount <= 0) {
+        if (!sendButton.isEnabled() || sendButton.isLoading() || !ledgerPeer()) return;
+        final long amount = getGramNanoAmount();
+        if (amount <= 0 || amount > GramWallet.getInstance(currentAccount).getBalance()) return;
+        if (!getMessagesController().config.riseGramTransfers.get()) {
+            transferNotice("Переводы GRAM отключены на этом сервере. Списание не проводилось.");
             return;
         }
-        final long minAmount = MessagesController.getInstance(currentAccount).config.walletTransferMinNanos.get();
-        if (_amount < minAmount) {
-            final String minimum = inputInCurrency
-                    ? formatCurrencyInput(minAmount, getCurrencyPerGram())
-                    : getGramsInputText(minAmount);
-            amountInput.setAmountText(minimum);
-            amountEdit.setSelection(minimum.length());
-            AndroidUtilities.shakeViewSpring(amountEdit, shakeDp = -shakeDp);
+        if (comment_encrypted && !TextUtils.isEmpty(comment)) {
+            transferNotice("Зашифрованный комментарий не поддерживается. Уберите комментарий для перевода.");
             return;
         }
-        if (_amount > balance) {
-            BotWebViewVibrationEffect.APP_ERROR.vibrate();
-            AndroidUtilities.shakeViewSpring(insufficientFundsView, shakeDp = -shakeDp);
-            return;
-        }
-        if (fee >= 0 && _amount + fee > balance) {
-            _amount -= fee;
-        }
-        final long amount = _amount;
+        final long from = getUserConfig().getClientUserId(), to = recipientUser.id;
+        final String note = comment == null ? "" : comment.toString();
+        if (note.codePointCount(0,note.length()) > 140) {transferNotice("До 140 символов в комментарии.");return;}
+        final String amountText = BigDecimal.valueOf(amount,9).stripTrailingZeros().toPlainString();
         hideAmountKeyboard();
-        sendButton.setLoading(true);
-        queuedTransaction = null;
-        if (recipientUser != null && TextUtils.isEmpty(recipientDomain)) {
-            // Queuing publishes wallet updates before navigation. Keep the spinner
-            // through those updates and the transition's asynchronous readiness wait.
-            sendingToUser = true;
-            wallet.send(recipientUser, recipientAddress, amount, comment, comment_encrypted ? getPublicKey() : null, null, error2 -> {
-                if ("PASSCODE_FAILED".equalsIgnoreCase(error2)) {
-                    sendingToUser = false;
-                    sendButton.setLoading(false);
-                    return;
-                }
-                if (error2 != null) {
-                    sendingToUser = false;
-                    sendButton.setLoading(false);
-                    BulletinFactory.of(WalletSendEnterAmount.this).showForError(error2);
-                    return;
-                }
-                if (openChat) {
-                    returnToChat();
-                } else {
-                    returnToWallet();
-                }
-            }, transaction -> queuedTransaction = transaction);
-        } else {
-            final String sendingComment = comment;
-            final byte[] sendingCommentPublicKey = comment_encrypted ? getPublicKey() : null;
-            final boolean sendingCommentEncrypted = sendingCommentPublicKey != null;
-            if (wallet.isGaslessAvailable()) {
-                final TL_wallet.walletTransaction transaction = new TL_wallet.walletTransaction();
-                transaction.peer = GramWallet.createRecipientPeer(recipientUser, recipientAddress, recipientDomain);
-                transaction.comment = sendingComment;
-                transaction.comment_encrypted = sendingCommentEncrypted;
-                transaction.date = getConnectionsManager().getCurrentTime();
-                transaction.fee = Math.max(0, fee);
-                transaction.gasless = true;
-                transaction.amount = amount;
-                AndroidUtilities.hideKeyboard(amountEdit);
-                WalletActivity.openTransactionSheet(getContext(), getCurrentAccount(), transaction, (comment, comment_encrypted, done) -> {
-                    wallet.send(recipientUser, recipientAddress, amount, comment, comment_encrypted ? getPublicKey() : null, recipientDomain, error2 -> {
-                        if ("PASSCODE_FAILED".equalsIgnoreCase(error2)) return;
-                        done.run(error2);
-                        if (error2 == null) fragmentView.postDelayed(this::returnToWallet, 220);
-                    }, queued -> queuedTransaction = queued);
-                }, (updatedComment, updatedCommentEncrypted) -> {
-                    comment = updatedComment;
-                    comment_encrypted = updatedCommentEncrypted;
-                    commentView.setText(comment);
-                    commentView.setVisibility(TextUtils.isEmpty(comment) ? View.GONE : View.VISIBLE);
-                    updateCenterBottom();
-                }, getPublicKey(), null, getResourceProvider());
-                AndroidUtilities.runOnUIThread(() -> sendButton.setLoading(false), 1000);
-            } else {
-                wallet.emulateSend(recipientAddress, amount, sendingComment, sendingCommentPublicKey, (transaction, error) -> {
-                    if (error != null) {
-                        sendButton.setLoading(false);
-                        BulletinFactory.of(this).showForError(error);
-                        return;
-                    }
-                    transaction.peer = GramWallet.createRecipientPeer(recipientUser, recipientAddress, recipientDomain);
-                    transaction.comment = sendingComment;
-                    transaction.comment_encrypted = sendingCommentEncrypted;
-                    transaction.date = getConnectionsManager().getCurrentTime();
-                    AndroidUtilities.hideKeyboard(amountEdit);
-                    WalletActivity.openTransactionSheet(getContext(), getCurrentAccount(), transaction, (comment, comment_encrypted, done) -> {
-                        wallet.send(recipientUser, recipientAddress, amount, comment, comment_encrypted ? getPublicKey() : null, recipientDomain, error2 -> {
-                            if ("PASSCODE_FAILED".equalsIgnoreCase(error2)) return;
-                            done.run(error2);
-                            if (error2 == null) fragmentView.postDelayed(this::returnToWallet, 220);
-                        }, queued -> queuedTransaction = queued);
-                    }, (updatedComment, updatedCommentEncrypted) -> {
-                        comment = updatedComment;
-                        comment_encrypted = updatedCommentEncrypted;
-                        commentView.setText(comment);
-                        commentView.setVisibility(TextUtils.isEmpty(comment) ? View.GONE : View.VISIBLE);
-                        updateCenterBottom();
-                    }, getPublicKey(), null, getResourceProvider());
-                    AndroidUtilities.runOnUIThread(() -> sendButton.setLoading(false), 1000);
+        showDialog(new AlertDialog.Builder(getParentActivity()).setTitle("Подтвердить перевод")
+            .setMessage(amountText+" GRAM → "+org.telegram.messenger.UserObject.getUserName(recipientUser)
+                +"\nID "+to+(note.isEmpty()?"":"\n"+note))
+            .setNegativeButton("Отмена",null).setPositiveButton("Продолжить",(d,i)->{
+                if(!ledgerPeer() || to!=recipientUser.id || from!=getUserConfig().getClientUserId())return;
+                final org.telegram.ui.TwoStepVerificationActivity page = new org.telegram.ui.TwoStepVerificationActivity();
+                page.setCurrentAccount(currentAccount);
+                final long key = org.telegram.messenger.Utilities.random.nextLong();
+                final java.util.concurrent.atomic.AtomicBoolean submitted = new java.util.concurrent.atomic.AtomicBoolean();
+                page.setDelegate(0,password->{
+                    if(from!=getUserConfig().getClientUserId() || !submitted.compareAndSet(false,true))return;
+                    org.telegram.tgnet.tl.TL_account.getTmpPassword proof=new org.telegram.tgnet.tl.TL_account.getTmpPassword();
+                    proof.period=60;
+                    proof.password=password;
+                    getConnectionsManager().sendRequest(proof,(result,error)->AndroidUtilities.runOnUIThread(()->{
+                        if(page.getParentActivity()==null || isFinished || from!=getUserConfig().getClientUserId())return;
+                        page.finishFragment();
+                        if(!(result instanceof org.telegram.tgnet.tl.TL_account.tmpPassword)){
+                            transferNotice("Не удалось подтвердить пароль. Перевод не отправлен.");return;
+                        }
+                        byte[] token=((org.telegram.tgnet.tl.TL_account.tmpPassword)result).tmp_password;
+                        TL_wallet.sendTransfer req=new TL_wallet.sendTransfer();
+                        req.random_id=key;
+                        req.user_id=getMessagesController().getInputUser(recipientUser);
+                        try {
+                            req.data_normal=new org.json.JSONObject().put("version",1).put("recipient_user_id",to)
+                                .put("amount_nanoton",amount).put("random_id",key).put("comment",note)
+                                .put("tmp_password",android.util.Base64.encodeToString(token,android.util.Base64.NO_WRAP))
+                                .toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                        } catch(Exception invalid){transferNotice("Не удалось подготовить перевод.");return;}
+                        finally {if(token!=null)java.util.Arrays.fill(token,(byte)0);}
+                        sendingToUser=true;
+                        sendButton.setLoading(true);
+                        getConnectionsManager().sendRequest(req,(updates,err)->{
+                            if(updates instanceof TLRPC.Updates && from==getUserConfig().getClientUserId())
+                                getMessagesController().processUpdates((TLRPC.Updates)updates,false);
+                            AndroidUtilities.runOnUIThread(()->{
+                                if(from!=getUserConfig().getClientUserId())return;
+                                GramWallet wallet=GramWallet.getInstance(currentAccount);
+                                wallet.invalidateState();
+                                wallet.getTransactions().invalidate();
+                                if(isFinished || getParentActivity()==null)return;
+                                sendingToUser=false;
+                                sendButton.setLoading(false);
+                                if(updates instanceof TLRPC.Updates){
+                                    android.widget.Toast.makeText(getParentActivity(),"Перевод выполнен",0).show();
+                                    returnToWallet();
+                                }else{
+                                    transferNotice(err!=null && "WALLET_TRANSFER_DISABLED".equals(err.text)
+                                        ?"Переводы отключены сервером.":"Нет подтверждения. Проверьте историю перед повтором.");
+                                }
+                            });
+                        });
+                    }));
                 });
-            }
-        }
+                page.preload(()->{if(!isFinished && from==getUserConfig().getClientUserId())presentFragment(page);});
+            }).create());
     }
 
     private void returnToChat() {
@@ -2203,7 +2166,7 @@ public class WalletSendEnterAmount extends UniversalFragment implements Notifica
         final GramWallet wallet = GramWallet.getInstance(currentAccount);
         balanceView.setText(LocaleController.formatSpannable(R.string.WalletBalanceAmount, GramWallet.formatGramsBalanceWithUnit(wallet.getBalance(), false)));
         hasEnteredAmount |= amountEdit != null && !TextUtils.isEmpty(amountEdit.getText());
-        final boolean showFee = !(wallet.isGaslessAvailable() && !GramWallet.addressEquals(wallet.getAddress(), getAddress())) && hasEnteredAmount;
+        final boolean showFee = false;
         if (showFee) {
             if (fee >= 0) {
                 feeView.setText(LocaleController.formatSpannable(R.string.WalletNetworkFeeAmount, GramWallet.formatGramsWithUnit(fee)));

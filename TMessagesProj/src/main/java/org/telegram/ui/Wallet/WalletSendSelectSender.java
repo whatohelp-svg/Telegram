@@ -535,13 +535,19 @@ public class WalletSendSelectSender extends UniversalFragment {
     }
 
     /** The recipient of a scanned wallet link: an address, or "@username"; null when there is none. */
+    static boolean flyAddress(String value) {
+        return value != null && value.matches("(?:[A-Za-z0-9_-]{48}|0:[0-9a-fA-F]{64})");
+    }
+
     @Nullable
-    private static String scannedRecipient(String text) {
+    static String scannedRecipient(String text) {
+        if (text == null) return null;
+        if (flyAddress(text.trim())) return text.trim();
         final Uri uri = WalletActivity.walletQrUri(text);
         if ("ton".equalsIgnoreCase(uri.getScheme())) {
             if (!"transfer".equalsIgnoreCase(uri.getAuthority()) || uri.getPathSegments().size() != 1) return null;
             final String address = uri.getPathSegments().get(0);
-            return WalletEngine2.isValidRecipientAddress(address) ? address : null;
+            return flyAddress(address) ? address : null;
         }
         if (!WalletActivity.isWalletQrLink(uri)) return null;
         final String username = WalletActivity.walletQrUsername(uri);
@@ -553,7 +559,7 @@ public class WalletSendSelectSender extends UniversalFragment {
             final String name = to.startsWith("@") ? to.substring(1) : to;
             return TextUtils.isEmpty(name) ? null : "@" + name;
         }
-        return WalletEngine2.isValidRecipientAddress(to) ? to : null;
+        return flyAddress(to) ? to : null;
     }
 
     private void destroyScanOverlay() {
@@ -636,7 +642,7 @@ public class WalletSendSelectSender extends UniversalFragment {
             dnsRequestId = 0;
         }
         validAddress = isValidAddress(query) ? query : null;
-        recipientDomain = validAddress == null ? GramWalletDns.normalizeDomain(query) : null;
+        recipientDomain = collectible != null && validAddress == null ? GramWalletDns.normalizeDomain(query) : null;
         final int id = ++searchId;
         searchLoading = !TextUtils.isEmpty(query) && validAddress == null;
         searchAdapterHelper.queryServerSearch(null, true, false, false, false, false, 0, false, 0, id);
@@ -744,7 +750,7 @@ public class WalletSendSelectSender extends UniversalFragment {
     }
 
     private boolean isValidAddress(String value) {
-        return WalletEngine2.isValidRecipientAddress(value);
+        return collectible == null ? flyAddress(value) : WalletEngine2.isValidRecipientAddress(value);
     }
 
     @Override

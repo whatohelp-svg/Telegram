@@ -81,7 +81,7 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
             @Override
             public void onItemClick(int id) {
                 if (id == -1) {
-                    finishFragment();
+                    if(inSection) leaveSection(); else finishFragment();
                 }
             }
         });
@@ -139,6 +139,9 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
     }
 
     private void clearAccess() {
+        if(console!=null)console.close();
+        console=null;
+        inSection=sending=false;
         if (access != null) {
             access.invalidate();
             access = null;
@@ -250,7 +253,7 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
             appendAction(context, R.string.FlyTestTrades, () -> history("trades", ""));
         }
         if (!showDrops) {
-            webSections(context,grant.owner);
+            nativeSections(context,grant.owner);
             return;
         }
         if (showDrops && !dropRows.isEmpty()) {
@@ -528,7 +531,232 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
         parent.addView(row,-1,-2);
     }
 
-    private void webSections(Context ctx, boolean owner) {
+    private FlyAdminApi console;
+    private boolean inSection, sending;
+    private int revision;
+    private String sectionTitle, sectionKey;
+    private long sessionUser;
+
+    @Override public boolean onBackPressed(boolean invoked) {
+        if (!inSection) return super.onBackPressed(invoked);
+        if (invoked) leaveSection();
+        return false;
+    }
+
+    private void leaveSection() {
+        if (sending) return;
+        inSection=false;
+        renderAuthorizedContent();
+        top();
+    }
+
+    private void top() {
+        if (column != null && column.getParent() instanceof ScrollView)
+            ((ScrollView)column.getParent()).scrollTo(0,0);
+    }
+
+    private void openSection(String key,String label) {
+        if (!canReadDrops() || sending) return;
+        if (console==null) {
+            console=new FlyAdminApi();
+            sessionUser=FlyGramAdminTransport.currentUser(currentAccount);
+        }
+        inSection=true;
+        sectionKey=key;
+        sectionTitle=label;
+        actionBar.setTitle(label);
+        if (!console.signedIn()) loginForm();
+        else requestConsole("overview",null,true);
+    }
+
+    private TextView line(String text, boolean accent) {
+        TextView t=new TextView(column.getContext());
+        t.setText(text);
+        t.setTextSize(accent?16:15);
+        t.setTextColor(getThemedColor(accent?Theme.key_windowBackgroundWhiteBlueText4:Theme.key_windowBackgroundWhiteBlackText));
+        t.setPadding(dp(15),dp(13),dp(15),dp(13));
+        t.setBackground(Theme.createRoundRectDrawable(dp(14),getThemedColor(Theme.key_windowBackgroundWhite)));
+        if(accent) t.setTypeface(AndroidUtilities.bold());
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+        lp.bottomMargin=dp(5);
+        column.addView(t,lp);
+        return t;
+    }
+
+    private void button(String label,Runnable tap) {
+        TextView t=line(label,true);
+        t.setMinHeight(dp(48));
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setOnClickListener(v->{if(!sending && canReadDrops() && inSection)tap.run();});
+    }
+
+    private android.widget.EditText entry(String hint) {
+        android.widget.EditText field=new android.widget.EditText(column.getContext());
+        field.setTextSize(16);
+        field.setHint(hint);
+        field.setHintTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
+        field.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+        field.setPadding(dp(14),dp(14),dp(14),dp(14));
+        field.setSaveEnabled(false);
+        field.setMaxLines(8);
+        column.addView(field,-1,-2);
+        return field;
+    }
+
+    private void loginForm() {
+        column.removeAllViews();
+        line("Подтвердите доступ",true);
+        line("Отправьте /webadmin в личный чат с ботом FlyGram. Вставьте одноразовый код сюда в течение трёх минут.",false);
+        android.widget.EditText code=entry("Код администратора");
+        code.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        button("Подтвердить",()->{
+            String s=code.getText().toString().replaceAll("[\\s-]","");
+            if(!s.matches("[a-fA-F0-9]{20}")){code.setError("Нужно 20 символов");return;}
+            code.setText("");
+            requestConsole("login",s,true);
+        });
+        top();
+    }
+
+    private void requestConsole(String mode,Object value,boolean navigate) {
+        if(sending || !activeConsole())return;
+        sending=true;
+        column.removeAllViews();
+        line("Загрузка…",false);
+        top();
+        console.request(mode,value,revision,(data,error)->{
+            sending=false;
+            if(!activeConsole())return;
+            column.removeAllViews();
+            if(error!=null){
+                if(!console.signedIn()) loginForm();
+                else button("Обновить состояние",()->requestConsole("current",null,false));
+                line(error,false);
+                return;
+            }
+            revision=data.optInt("revision");
+            if(navigate && !"overview".equals(sectionKey) && !"stats".equals(sectionKey)){
+                if("command".equals(sectionKey) && data.optBoolean("owner") && access.getGrant().owner){
+                    inputForm("command","/команда");
+                    return;
+                }
+                JSONArray nav=data.optJSONArray("nav");
+                for(int i=0;nav!=null && i<nav.length();i++){
+                    String action=nav.optJSONObject(i).optString("action");
+                    String[] parts=action.split(":");
+                    if(parts.length>1 && parts[1].equals(sectionKey)){
+                        requestConsole("action",action,false);
+                        return;
+                    }
+                }
+                line("У вашего аккаунта нет доступа к этому разделу.",false);
+                return;
+            }
+            renderScreen(data);
+        });
+    }
+
+    private boolean activeConsole() {
+        return inSection && console!=null && canReadDrops() && sessionUser==FlyGramAdminTransport.currentUser(currentAccount);
+    }
+
+    private void inputForm(String mode,String hint) {
+        android.widget.EditText field=entry(hint);
+        button("Продолжить",()->{
+            String value=field.getText().toString().trim();
+            if(value.isEmpty()||value.length()>4096){field.setError("Введите от 1 до 4096 символов");return;}
+            confirmAction(value,()->requestConsole(mode,value,false));
+        });
+    }
+
+    private void confirmAction(String text,Runnable action){
+        final FlyAdminApi active=console;
+        final int expected=revision;
+        showDialog(new AlertDialog.Builder(column.getContext()).setTitle(sectionTitle).setMessage(text)
+            .setNegativeButton("Отмена",null).setPositiveButton("Подтвердить",(d,i)->{
+                if(active==console && revision==expected && activeConsole())action.run();
+            }).create());
+    }
+
+    private void controls(JSONArray items) {
+        for(int i=0;items!=null && i<items.length();i++){
+            JSONObject b=items.optJSONObject(i);
+            if(b==null)continue;
+            String action=b.optString("action"), label=b.optString("label");
+            button(label,()->{
+                if(action.equals("adm:home")){leaveSection();return;}
+                Runnable go=()->requestConsole("action",action,false);
+                if("danger".equals(b.optString("style")) || label.matches("(?iu).*(удалить|выдать|снять|подтверд|отправить|опубликовать|заблокировать|начислить).*"))confirmAction(label,go);
+                else go.run();
+            });
+        }
+    }
+
+    private void renderScreen(JSONObject data){
+        if(!data.isNull("notice"))line(data.optString("notice"),false);
+        JSONObject stats=data.optJSONObject("stats");
+        if(stats!=null){
+            String[][] keys={{"users","Пользователи"},{"new_day","Новые за сутки"},{"new_week","Новые за неделю"},{"verified","Верифицированные"},{"banned","Блокировки"},{"testers","Тестеры"},{"purchases","Покупки"},{"stars_total","Звёзды за покупки"},{"scam_pending","Открытые жалобы"}};
+            for(String[] pair:keys)line(pair[1]+"    "+stats.optLong(pair[0]),false);
+            JSONArray days=data.optJSONArray("days");
+            if(days!=null){
+                line("Регистрации за неделю",true);
+                for(int i=0;i<days.length();i++){
+                    JSONArray day=days.optJSONArray(i);
+                    if(day!=null)line(day.optString(0)+"    "+day.optInt(1),false);
+                }
+            }
+            button("Обновить",()->requestConsole("overview",null,false));
+            return;
+        }
+        JSONObject screen=data.optJSONObject("screen");
+        if(screen==null)return;
+        if(!screen.optString("text").isEmpty())line(screen.optString("text"),false).setTextIsSelectable(true);
+        JSONObject table=screen.optJSONObject("table");
+        if(table!=null){
+            JSONArray cols=table.optJSONArray("columns"), rows=table.optJSONArray("rows");
+            if(!table.optString("note").isEmpty())line(table.optString("note"),false);
+            for(int i=0;rows!=null && i<rows.length();i++){
+                JSONObject row=rows.optJSONObject(i);
+                JSONArray cells=row.optJSONArray("cells");
+                StringBuilder text=new StringBuilder();
+                for(int j=0;cells!=null && j<cells.length();j++){
+                    if(j>0)text.append("\n");
+                    if(cols!=null)text.append(cols.optString(j)).append("   ");
+                    text.append(cells.optString(j,"—"));
+                }
+                line(text.toString(),false);
+                controls(row.optJSONArray("buttons"));
+            }
+            controls(table.optJSONArray("actions"));
+        }else controls(screen.optJSONArray("buttons"));
+        if(screen.optJSONObject("editor")!=null)giftForm(screen.optJSONObject("editor"));
+        else if(data.optBoolean("input"))inputForm("input","Введите ответ");
+        button("К разделам",this::leaveSection);
+        top();
+    }
+
+    private void giftForm(JSONObject editor) {
+        line(editor.optString("title"),true);
+        android.widget.EditText price=entry("Цена в звёздах"), qty=entry("Тираж"), time=entry("ГГГГ-ММ-ДД ЧЧ:ММ (UTC+5) или пусто для старта сейчас");
+        price.setInputType(2);qty.setInputType(2);
+        android.widget.CheckBox upgrade=new android.widget.CheckBox(column.getContext());
+        upgrade.setText("Можно улучшить");
+        upgrade.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+        if(editor.optBoolean("upgrade"))column.addView(upgrade);
+        button("Предпросмотр",()->{
+            try{
+                int p=Integer.parseInt(price.getText().toString()),q=Integer.parseInt(qty.getText().toString());
+                if(p<=0||q<=0)throw new NumberFormatException();
+                String start=time.getText().toString().trim().replace(' ','T');
+                JSONObject form=new JSONObject().put("price",p).put("qty",q).put("upgrade",upgrade.isChecked())
+                    .put("when",start.isEmpty()?"now":"later").put("start",start);
+                requestConsole("dropPreview",form,false);
+            }catch(Exception bad){notice("Введите положительные целые цену и тираж.");}
+        });
+    }
+
+    private void nativeSections(Context ctx, boolean owner) {
         android.widget.EditText search = new android.widget.EditText(ctx);
         search.setHint("Найти раздел");
         search.setTextSize(16);
@@ -545,7 +773,7 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
             {"Управление","overview","Обзор","shared"},
             {"Управление","stats","Аналитика","shared"},
             {"Аккаунты","users","Пользователи","shared"},
-            {"Аккаунты","vermenu","Верификации","shared"},
+            {"Аккаунты","vermenu","Верификации и метки","shared"},
             {"Аккаунты","nftmenu","NFT-юзернеймы","shared"},
             {"Аккаунты","legacy","Перенос номеров","shared"},
             {"Аккаунты","recoverlist","Восстановление","owner"},
@@ -595,11 +823,11 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
                     box.setClipToOutline(true);
                     list.addView(box,-1,-2);
                 }
-                adminRow(ctx,box,item[2],()->org.telegram.messenger.browser.Browser.openUrl(ctx,
-                        org.telegram.messenger.BuildVars.RISEGRAM_API_URL+"/admin#"+item[1]));
+                adminRow(ctx,box,item[2],()->openSection(item[1],item[2]));
             }
+            if(box!=null)return;
             TextView note=new TextView(ctx);
-            note.setText(box==null?"Разделы не найдены":"Разделы сайта открываются с отдельной проверкой прав. Для входа используйте /webadmin.");
+            note.setText("Разделы не найдены");
             note.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
             note.setPadding(dp(12),dp(12),dp(12),dp(16));
             list.addView(note,-1,-2);
@@ -649,7 +877,7 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
     private void changeAccess(JSONObject member,boolean add){
         String title=add?"Выдать доступ":"Отозвать доступ";
         showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(title+"?")
-            .setMessage(member.optString("label")+"\n\n"+(add?"Администратор увидит панель и дропы. Права на сайте выдаются отдельно. Управлять доступом можете только вы.":"Доступ к меню и операциям приложения будет закрыт."))
+            .setMessage(member.optString("label")+"\n\n"+(add?"Администратор увидит панель и дропы. Права на расширенные операции проверяются отдельно. Управлять доступом можете только вы.":"Доступ к меню и операциям приложения будет закрыт."))
             .setNegativeButton("Отмена",null).setPositiveButton(title,(d,i)->command(add?"grant":"revoke",member.optString("id"),ok->team())).create());
     }
 }

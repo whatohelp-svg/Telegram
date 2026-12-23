@@ -345,11 +345,13 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         actionBar.setClipToPadding(false);
 
         final ActionBarMenu menu = actionBar.createMenu();
+        scanItem = menu.addItem(2, R.drawable.scan_qr);
+        scanItem.setContentDescription("Сканировать QR-код");
+        scanItem.setOnClickListener(v -> openWalletQrScanner());
         menu.addItem(1, R.drawable.ic_ab_other).setOnClickListener(v -> {
             ItemOptions options = ItemOptions.makeOptions(WalletActivity.this, v, true);
-            if (getMessagesController().config.riseGramTransfers.get()) {
-                options.add(R.drawable.ic_gram, "Перевести GRAM", () -> Browser.openUrl(context, BuildVars.RISEGRAM_API_URL + "/web/?wallet=1"));
-            }
+            options.add(R.drawable.ic_gram, "Обмен GRAM и звёзд", () -> presentFragment(new org.telegram.ui.RiseGramEarningsActivity()));
+            options.add(R.drawable.msg_sticker, "Fragment", () -> Browser.openUrl(context, BuildVars.RISEGRAM_API_URL + "/market/"));
             options.add(R.drawable.ic_gram, "Блокчейн FlyGram", () -> presentFragment(new org.telegram.ui.RiseGramMoneyActivity()));
             options.add(R.drawable.msg_sticker, "Карточка в профиле", () -> showDialog(new AlertDialog.Builder(context, getResourceProvider())
                     .setTitle("Карточка в профиле")
@@ -646,12 +648,12 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         buttonsContainer.setPadding(dp(16), 0, dp(16), dp(12));
 
         addFundsButton = new ButtonWithCounterView(context, resourceProvider).setRound();
-        addFundsButton.setText("Обмен");
+        addFundsButton.setText("Пополнить");
         buttonsContainer.addView(addFundsButton, LayoutHelper.createLinear(0, 48, 1.0f, 0, 0, 4, 0));
-        addFundsButton.setOnClickListener(v -> presentFragment(new org.telegram.ui.RiseGramEarningsActivity()));
+        addFundsButton.setOnClickListener(v -> openWalletQRAlert(context, currentAccount, getResourceProvider()));
         sendButton = new ButtonWithCounterView(context, resourceProvider).setRound();
-        sendButton.setText("Fragment");
-        sendButton.setOnClickListener(v -> Browser.openUrl(context, BuildVars.RISEGRAM_API_URL + "/market/"));
+        sendButton.setText("Отправить");
+        sendButton.setOnClickListener(v -> presentFragment(new WalletSendSelectSender()));
         buttonsContainer.addView(sendButton, LayoutHelper.createLinear(0, 48, 1.0f, 4, 0, 0, 0));
         updateButtonColors(card.getStickerStyle());
 
@@ -1441,14 +1443,20 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             );
             return;
         }
-        scanOverlay = QrScanOverlay.open(this, scanItem, text -> isWalletQrLink(walletQrUri(text)), text -> {
+        scanOverlay = QrScanOverlay.open(this, scanItem, text -> WalletSendSelectSender.scannedRecipient(text) != null, text -> {
+            String target = WalletSendSelectSender.scannedRecipient(text);
+            if (target == null) return;
+            if (!target.startsWith("@")) {
+                presentFragment(new WalletSendSelectSender(target));
+                return;
+            }
             final Uri uri = walletQrUri(text);
-            final String username = walletQrUsername(uri);
+            final String username = target.substring(1);
             if (username != null) {
                 // t.me/<username>: straight to the amount for that user
                 resolveWalletQrUser(currentAccount, username, user -> {
                     if (isFinished) return;
-                    if (user == null) {
+                    if (user == null || user.self || user.bot || org.telegram.messenger.UserObject.isService(user.id)) {
                         showInvalidWalletQr();
                     } else {
                         presentFragment(new WalletSendEnterAmount(user));
@@ -1462,7 +1470,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
     }
 
     private static boolean isTelegramHost(@Nullable String host) {
-        return host != null && ("t.me".equalsIgnoreCase(host) || "telegram.me".equalsIgnoreCase(host) || "telegram.dog".equalsIgnoreCase(host));
+        return host != null && (BuildVars.RISEGRAM_LINK_HOST.equalsIgnoreCase(host) || "t.me".equalsIgnoreCase(host) || "telegram.me".equalsIgnoreCase(host) || "telegram.dog".equalsIgnoreCase(host));
     }
 
     /** A scanned text as a link; a t.me link without a scheme gets https. */
@@ -3553,7 +3561,9 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         final boolean animated = walletTopPanel.isAttachedToWindow() && walletTopPanel.isLaidOut();
         walletTopPanel.setViewVisible(waltButton, false, animated);
         walletTopPanel.setViewVisible(oldWalletsButton, false, animated);
-        walletTopPanel.setViewVisible(gramEarningsButton, false, animated);
+        long earnings = org.telegram.ui.Stars.StarsController.getTonInstance(currentAccount).getBalance().amount;
+        if (earnings > 0) gramEarningsButtonText.setText(formatWalletNoticeBalance(earnings, R.string.WalletGramEarningsBalance));
+        walletTopPanel.setViewVisible(gramEarningsButton, earnings > 0, animated);
     }
 
     @Override

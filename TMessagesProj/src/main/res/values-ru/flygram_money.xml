@@ -1,0 +1,30 @@
+<resources>
+    <string name="WalletSendGrams">Отправить GRAM</string>
+    <string name="WalletSendMoneyTo">Получатель</string>
+    <string name="WalletRecipient">Получатель</string>
+    <string name="WalletAddressOrName">Адрес или имя</string>
+    <string name="WalletSendAmount">Отправить %1$s</string>
+    <string name="WalletContinue">Продолжить</string>
+    <string name="WalletUnknown">Операция GRAM</string>
+    <string name="WalletIncomingTransfer">Входящий перевод</string>
+    <string name="WalletOutgoingTransfer">Исходящий перевод</string>
+    <string name="WalletCopyAddress">Скопировать адрес</string>
+    <string name="WalletProtectAccount">Защитить аккаунт</string>
+    <string name="WalletPaste">Вставить</string>
+    <string name="WalletBalanceAmount">Баланс: %1$s</string>
+    <string name="WalletNetworkFeeAmount">Комиссия: %1$s</string>
+    <string name="WalletMinimumAmount">Минимум: %1$s</string>
+    <string name="WalletDepositFunds">Пополнить</string>
+    <string name="WalletHiddenTransactions">Операции меньше %1$s скрыты.</string>
+    <string name="WalletGramEarningsBalance">В Gram Earnings ещё %1$s</string>
+    <string name="GramEarningsText">GRAM за подарки, рекламу и операции на Fragment.</string>
+    <string name="GramEarningsHint">Операции с GRAM доступны внутри FlyGram.</string>
+    <string name="Gift2TabLimited">Лимитированные</string>
+    <string name="Gift2TabInStock">В наличии</string>
+    <string name="Gift2AuctionEnded">Аукцион завершён</string>
+    <string name="Gift2AuctionPriceView">Смотреть</string>
+    <string name="Gift2AuctionPriceJoin">Участвовать</string>
+    <string name="Gift2TabAll">Все подарки</string>
+    <string name="Gift2TabCollectibles">Коллекционные</string>
+    <string name="Gift2TabMine">Мои подарки</string>
+</resources>

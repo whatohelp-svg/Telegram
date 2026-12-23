@@ -985,15 +985,13 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
                 items.add(UItem.asSpace(dp(16)));
             }
             items.add(UItem.asCustom(starsHeaderView));
-            boolean hasResale = false;
-            final TreeSet<Long> prices = new TreeSet<>();
+            boolean hasLimited = false, hasStock = false;
+
             if (userSettings == null || !userSettings.disallow_unique_stargifts) {
                 for (int i = 0; i < gifts.size(); ++i) {
                     final TL_stars.StarGift gift = gifts.get(i);
-                    prices.add(gift.stars);
-                    if (gift.availability_resale > 0) {
-                        hasResale = true;
-                    }
+                    hasLimited |= gift.auction || gift.limited;
+                    hasStock |= !gift.sold_out && !gift.auction && (!gift.limited || gift.availability_remains > 0);
                 }
             }
 
@@ -1002,6 +1000,14 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
             if (!gifts.isEmpty()) {
                 TAB_ALL = tabs.size();
                 tabs.add(getString(R.string.Gift2TabAll));
+                if (hasStock) {
+                    TAB_IN_STOCK = tabs.size();
+                    tabs.add(getString(R.string.Gift2TabInStock));
+                }
+                if (hasLimited) {
+                    TAB_LIMITED = tabs.size();
+                    tabs.add(getString(R.string.Gift2TabLimited));
+                }
             }
             if ((userSettings == null || !userSettings.disallow_unique_stargifts) && myGiftsHaveUnique) {
                 TAB_MY_GIFTS = tabs.size();
@@ -1014,6 +1020,7 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
                 selectedTab = TAB_COLLECTIBLES;
             }
 
+            if (selectedTab < 0 || selectedTab >= tabs.size()) selectedTab = 0;
             items.add(Tabs.Factory.asTabs(1, tabs, selectedTab, this::selectTab));
             setShowCollectiblesInfo(selectedTab == TAB_COLLECTIBLES && !self && dialogId >= 0);
 
@@ -1033,6 +1040,8 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
                 final TL_stars.StarGift gift = finalGifts.get(i);
                 if (
                     selectedTab == TAB_ALL ||
+                    selectedTab == TAB_IN_STOCK && !gift.auction && !gift.sold_out && (!gift.limited || gift.availability_remains > 0) ||
+                    selectedTab == TAB_LIMITED && (gift.auction || gift.limited) ||
                     selectedTab == TAB_MY_GIFTS ||
                     selectedTab == TAB_COLLECTIBLES && (gift.availability_resale > 0 || gift.require_premium || gift.locked_until_date != 0)
                 ) {
