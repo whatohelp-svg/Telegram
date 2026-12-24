@@ -99,17 +99,18 @@ public final class FlyWinterActivity extends BaseFragment {
             help.setPadding(dp(15),dp(12),dp(15),dp(12));
             column.addView(help);
         } else {
-            for (String name : new String[]{ru ? "Тайный Санта" : "Secret Santa", ru ? "Трейды" : "Trades"}) {
-                TextCell row = new TextCell(context, getResourceProvider());
-                row.setTextAndValue(name, ru ? "Пока недоступно" : "Not available yet", true);
-                row.setEnabled(false);
-                row.setAlpha(.55f);
-                section.addView(row,-1,-2);
-            }
+            holidayRow(context, ru ? "Тайный Санта" : "Secret Santa", () -> openWinter(true), true);
+            holidayRow(context, ru ? "Трейды" : "Trades", () -> openWinter(false), true);
             holidayRow(context, ru ? "Обмен GRAM" : "Exchange GRAM", () -> presentFragment(new RiseGramEarningsActivity()), false);
         }
         return fragmentView = scroll;
     }
+    private void openWinter(boolean santa) {
+        FlyWinterLiveActivity screen = new FlyWinterLiveActivity(santa);
+        screen.setCurrentAccount(currentAccount);
+        presentFragment(screen);
+    }
+
     private void holidayRow(Context context, String label, Runnable open, boolean divider) {
         TextCell row = new TextCell(context, getResourceProvider());
         row.setText(label, divider);
