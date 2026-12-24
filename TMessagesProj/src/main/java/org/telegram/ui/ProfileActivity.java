@@ -382,6 +382,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private CrossfadeDrawable verifiedCrossfadeDrawable;
     private CrossfadeDrawable premiumCrossfadeDrawable;
     private ScamDrawable scamDrawable;
+    private int profileWarningType = -1;
     private UndoView undoView;
     private OverlaysView overlaysView;
     public SharedMediaLayout sharedMediaLayout;
@@ -11332,8 +11333,47 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
+    // The collapsed header is a separate view and must own its own drawables.
+    private void bindProfileBadges(boolean verified, boolean scam, boolean fake) {
+        SimpleTextView compact = simpleActionBar == null ? null : simpleActionBar.getTitleTextView();
+        int warningType = scam ? 0 : 1;
+        Drawable warning = scam || fake ? getScamDrawable(warningType) : null;
+        Drawable badge = verified ? getVerifiedCrossfadeDrawable() : null;
+        String description = warning == null ? null : getString(scam ? R.string.ScamMessage : R.string.FakeMessage);
+        if (verified) {
+            description = (description == null ? "" : description + ", ") + getString(R.string.AccDescrVerified);
+        }
+        if (warning != null && badge != null) {
+            android.graphics.drawable.LayerDrawable pair = new android.graphics.drawable.LayerDrawable(new Drawable[]{warning, badge});
+            pair.setLayerInset(0, 0, 0, badge.getIntrinsicWidth() + dp(4), 0);
+            pair.setLayerInset(1, warning.getIntrinsicWidth() + dp(4), 0, 0, 0);
+            badge = pair;
+        } else if (warning != null) {
+            badge = warning;
+        }
+        nameTextView.setRightDrawable2(badge);
+        nameTextViewRightDrawable2ContentDescription = description;
+        if (compact != null && compact != nameTextView) {
+            ScamDrawable label = warning == null ? null : new ScamDrawable(11, warningType);
+            if (label != null) label.setColor(getThemedColor(Theme.key_actionBarDefaultSubtitle));
+            compact.setRightDrawableOutside(true);
+            compact.setRightDrawable(label);
+            Drawable check = null;
+            if (verified) {
+                Drawable base = Theme.profile_verifiedDrawable.getConstantState().newDrawable().mutate();
+                Drawable tick = Theme.profile_verifiedCheckDrawable.getConstantState().newDrawable().mutate();
+                base.setColorFilter(getThemedColor(Theme.key_profile_verifiedBackground), PorterDuff.Mode.MULTIPLY);
+                tick.setColorFilter(getThemedColor(Theme.key_profile_verifiedCheck), PorterDuff.Mode.MULTIPLY);
+                check = new CombinedDrawable(base, tick);
+            }
+            compact.setRightDrawable2(check);
+            compact.setContentDescription(description == null ? null : compact.getText() + ", " + description);
+        }
+    }
+
     private Drawable getScamDrawable(int type) {
-        if (scamDrawable == null) {
+        if (scamDrawable == null || profileWarningType != type) {
+            profileWarningType = type;
             scamDrawable = new ScamDrawable(11, type);
             scamDrawable.setColor(getThemedColor(Theme.key_avatar_subtitleInProfileBlue));
         }
@@ -11688,16 +11728,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 Drawable leftIcon = currentEncryptedChat != null ? getLockIconDrawable() : null;
                 boolean rightIconIsPremium = false, rightIconIsStatus = false;
                 nameTextView.setRightDrawableOutside(false);
-                if (user.scam || user.fake) {
-                    nameTextView.setRightDrawable2(getScamDrawable(user.scam ? 0 : 1));
-                    nameTextViewRightDrawable2ContentDescription = LocaleController.getString(R.string.ScamMessage);
-                } else if (user.verified) {
-                    nameTextView.setRightDrawable2(getVerifiedCrossfadeDrawable());
-                    nameTextViewRightDrawable2ContentDescription = LocaleController.getString(R.string.AccDescrVerified);
-                } else {
-                    nameTextView.setRightDrawable2(null);
-                    nameTextViewRightDrawable2ContentDescription = null;
-                }
+                bindProfileBadges(user.verified, user.scam, user.fake);
                 if (user != null && !MessagesController.isSupportUser(user) && DialogObject.getEmojiStatusDocumentId(user.emoji_status) != 0) {
                     rightIconIsStatus = true;
                     nameTextView.setRightDrawable(getEmojiStatusDrawable(user.emoji_status, true, true));
@@ -11958,16 +11989,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 nameTextView.setRightDrawableOutside(false);
                 nameTextView.setRightDrawableOnClick(null);
                 nameTextViewRightDrawable2ContentDescription = null;
-                if (chat.scam || chat.fake) {
-                    nameTextView.setRightDrawable2(getScamDrawable(chat.scam ? 0 : 1));
-                    nameTextViewRightDrawableContentDescription = LocaleController.getString(R.string.ScamMessage);
-                } else if (chat.verified) {
-                    nameTextView.setRightDrawable2(getVerifiedCrossfadeDrawable());
-                    nameTextViewRightDrawableContentDescription = LocaleController.getString(R.string.AccDescrVerified);
-                } else {
-                    nameTextView.setRightDrawable2(null);
-                    nameTextViewRightDrawableContentDescription = null;
-                }
+                bindProfileBadges(chat.verified, chat.scam, chat.fake);
                 if (DialogObject.getEmojiStatusDocumentId(chat.emoji_status) != 0) {
                     nameTextView.setRightDrawable(getEmojiStatusDrawable(chat.emoji_status, true, false));
                     nameTextView.setRightDrawableOutside(true);
