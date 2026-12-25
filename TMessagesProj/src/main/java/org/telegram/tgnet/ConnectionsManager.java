@@ -291,11 +291,12 @@ public class ConnectionsManager extends BaseController {
     }
 
     public boolean isPushConnectionEnabled() {
-        SharedPreferences preferences = MessagesController.getGlobalNotificationsSettings();
+        SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences(
+                currentAccount == 0 ? "Notifications" : "Notifications" + currentAccount, Activity.MODE_PRIVATE);
         if (preferences.contains("pushConnection")) {
             return preferences.getBoolean("pushConnection", true);
         } else {
-            return MessagesController.getMainSettings(UserConfig.selectedAccount).getBoolean("backgroundConnection", false);
+            return true;
         }
     }
 
@@ -789,7 +790,12 @@ public class ConnectionsManager extends BaseController {
         native_checkProxy(currentAccount, "127.0.0.1", port, "", "", settings.getSecret(), requestTimeDelegate);
     }
 
+    private final Runnable delayedPause = () -> {
+        if (appResumeCount == 0) native_pauseNetwork(currentAccount);
+    };
+
     public void setAppPaused(final boolean value, final boolean byScreenState) {
+        AndroidUtilities.cancelRunOnUIThread(delayedPause);
         if (!byScreenState) {
             appPaused = value;
             if (BuildVars.LOGS_ENABLED) {
@@ -811,7 +817,9 @@ public class ConnectionsManager extends BaseController {
             if (lastPauseTime == 0) {
                 lastPauseTime = System.currentTimeMillis();
             }
-            native_pauseNetwork(currentAccount);
+            // Avoid tearing down the live connection on brief app switches.
+            if (byScreenState || !isPushConnectionEnabled()) native_pauseNetwork(currentAccount);
+            else AndroidUtilities.runOnUIThread(delayedPause, 15000);
         } else {
             if (appPaused) {
                 return;

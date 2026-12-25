@@ -3827,11 +3827,19 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (getParentActivity() == null) {
                     return;
                 }
-                if (userInfo != null && userInfo.wallet_card != null) {
+                if (userId != 0 && userId == getUserConfig().getClientUserId()) {
+                    showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider())
+                        .setTitle("Мои карточки")
+                        .setItems(new CharSequence[]{"GRAM", "★ Звёзды"}, (dialog, choice) -> {
+                            if (choice == 1) presentFragment(new org.telegram.ui.Wallet.FlyStarsCardActivity());
+                            else if (userInfo != null && userInfo.wallet_card != null)
+                                showDialog(new ProfileWalletCardDialog(ProfileActivity.this, balanceView,
+                                    getMessagesController().getUser(userId), userInfo.wallet_card));
+                            else presentFragment(new WalletActivity());
+                        }).create());
+                } else if (userInfo != null && userInfo.wallet_card != null) {
                     showDialog(new ProfileWalletCardDialog(this, balanceView,
                             getMessagesController().getUser(userId), userInfo.wallet_card));
-                } else if (userId != 0 && userId == getUserConfig().getClientUserId()) {
-                    presentFragment(new WalletActivity());
                 }
             });
             musicView.setColor(peerColor);

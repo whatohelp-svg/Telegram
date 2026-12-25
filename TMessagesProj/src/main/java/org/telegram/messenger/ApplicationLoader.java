@@ -376,7 +376,9 @@ public class ApplicationLoader extends Application {
         }
         if (enabled) {
             try {
-                applicationContext.startService(new Intent(applicationContext, NotificationsService.class));
+                Intent keepAlive = new Intent(applicationContext, NotificationsService.class);
+                if (android.os.Build.VERSION.SDK_INT >= 26) applicationContext.startForegroundService(keepAlive);
+                else applicationContext.startService(keepAlive);
             } catch (Throwable ignore) {
 
             }

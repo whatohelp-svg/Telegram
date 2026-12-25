@@ -18,6 +18,17 @@ public class NotificationsService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            String channel = "flygram_background";
+            android.app.NotificationManager manager = getSystemService(android.app.NotificationManager.class);
+            manager.createNotificationChannel(new android.app.NotificationChannel(channel,
+                    "Фоновое подключение", android.app.NotificationManager.IMPORTANCE_LOW));
+            android.app.Notification status = new android.app.Notification.Builder(this, channel)
+                    .setSmallIcon(R.drawable.notification).setContentTitle("FlyGram")
+                    .setContentText("Фоновая доставка сообщений включена")
+                    .setOngoing(true).setShowWhen(false).build();
+            startForeground(7509, status);
+        }
         ApplicationLoader.postInitApplication();
     }
 

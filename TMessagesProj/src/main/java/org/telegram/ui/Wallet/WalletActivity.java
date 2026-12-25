@@ -350,6 +350,8 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         scanItem.setOnClickListener(v -> openWalletQrScanner());
         menu.addItem(1, R.drawable.ic_ab_other).setOnClickListener(v -> {
             ItemOptions options = ItemOptions.makeOptions(WalletActivity.this, v, true);
+            options.add(R.drawable.msg_sticker, "★ Карточка звёзд", () -> presentFragment(new FlyStarsCardActivity()));
+            options.add(R.drawable.msg_sticker, "Казино · без ставок", () -> presentFragment(new FlyReelsActivity()));
             options.add(R.drawable.ic_gram, "Обмен GRAM и звёзд", () -> presentFragment(new org.telegram.ui.RiseGramEarningsActivity()));
             options.add(R.drawable.msg_sticker, "Fragment", () -> Browser.openUrl(context, BuildVars.RISEGRAM_API_URL + "/market/"));
             options.add(R.drawable.ic_gram, "Блокчейн FlyGram", () -> presentFragment(new org.telegram.ui.RiseGramMoneyActivity()));
