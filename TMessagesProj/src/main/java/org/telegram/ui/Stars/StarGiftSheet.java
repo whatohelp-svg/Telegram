@@ -5774,7 +5774,7 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
     private String getLink() {
         final TL_stars.StarGift starGift = getGift();
         if (starGift instanceof TL_stars.TL_starGiftUnique && starGift.slug != null) {
-            return MessagesController.getInstance(currentAccount).linkPrefix + "/nft/" + starGift.slug;
+            return "https://" + MessagesController.getInstance(currentAccount).linkPrefix + "/nft/" + starGift.slug;
         }
         return null;
     }

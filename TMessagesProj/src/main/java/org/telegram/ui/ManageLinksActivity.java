@@ -1106,7 +1106,7 @@ public class ManageLinksActivity extends BaseFragment implements NotificationCen
                         try {
                             if (invite.link == null) return;
                             android.content.ClipboardManager clipboard = (android.content.ClipboardManager) ApplicationLoader.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE);
-                            android.content.ClipData clip = android.content.ClipData.newPlainText("label", invite.link);
+                            android.content.ClipData clip = android.content.ClipData.newPlainText("label", org.telegram.messenger.FlyPublicLinks.copy(invite.link));
                             clipboard.setPrimaryClip(clip);
                             BulletinFactory.createCopyLinkBulletin(ManageLinksActivity.this).show();
                         } catch (Exception e) {

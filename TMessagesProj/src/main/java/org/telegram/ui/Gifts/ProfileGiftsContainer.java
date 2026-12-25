@@ -923,7 +923,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
                     final TL_stars.TL_starGiftUnique gift = (TL_stars.TL_starGiftUnique) savedStarGift.gift;
                     final String link;
                     if (savedStarGift.gift.slug != null) {
-                        link = MessagesController.getInstance(currentAccount).linkPrefix + "/nft/" + savedStarGift.gift.slug;
+                        link = "https://" + MessagesController.getInstance(currentAccount).linkPrefix + "/nft/" + savedStarGift.gift.slug;
                     } else {
                         link = null;
                     }

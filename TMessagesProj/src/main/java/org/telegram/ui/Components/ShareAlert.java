@@ -2771,7 +2771,7 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         try {
             final String link = getLink();
             android.content.ClipboardManager clipboard = (android.content.ClipboardManager) ApplicationLoader.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE);
-            android.content.ClipData clip = android.content.ClipData.newPlainText("label", link != null ? link : exportedMessageLink.link);
+            android.content.ClipData clip = android.content.ClipData.newPlainText("label", org.telegram.messenger.FlyPublicLinks.copy(link != null ? link : exportedMessageLink.link));
             clipboard.setPrimaryClip(clip);
             if ((delegate == null || !delegate.didCopy()) && parentActivity instanceof LaunchActivity) {
                 final boolean isPrivate = exportedMessageLink != null && exportedMessageLink.link.contains("/c/");

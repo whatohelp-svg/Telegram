@@ -768,6 +768,7 @@ public class Browser {
             return false;
         }
 
+        if (org.telegram.messenger.FlyPublicLinks.isLegacyLink(uri.toString())) return true;
         Matcher prefixMatcher = LaunchActivity.PREFIX_T_ME_PATTERN.matcher(host);
         if (prefixMatcher.find()) {
             uri = Uri.parse("https://t.me/" + prefixMatcher.group(1) + (TextUtils.isEmpty(uri.getPath()) ? "" : "/" + uri.getPath()) + (TextUtils.isEmpty(uri.getQuery()) ? "" : "?" + uri.getQuery()));

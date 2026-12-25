@@ -180,7 +180,7 @@ public class InviteMembersBottomSheet extends UsersAlertBase implements Notifica
                         return;
                     }
                     android.content.ClipboardManager clipboard = (android.content.ClipboardManager) ApplicationLoader.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE);
-                    android.content.ClipData clip = android.content.ClipData.newPlainText("label", link);
+                    android.content.ClipData clip = android.content.ClipData.newPlainText("label", org.telegram.messenger.FlyPublicLinks.copy(link));
                     clipboard.setPrimaryClip(clip);
                     dismiss();
                     BulletinFactory.createCopyLinkBulletin(parentFragment).show();
@@ -1292,7 +1292,7 @@ public class InviteMembersBottomSheet extends UsersAlertBase implements Notifica
                     return;
                 }
                 android.content.ClipboardManager clipboard = (android.content.ClipboardManager) ApplicationLoader.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE);
-                android.content.ClipData clip = android.content.ClipData.newPlainText("label", invite.link);
+                android.content.ClipData clip = android.content.ClipData.newPlainText("label", org.telegram.messenger.FlyPublicLinks.copy(invite.link));
                 clipboard.setPrimaryClip(clip);
                 BulletinFactory.createCopyLinkBulletin(parentFragment).show();
                 dismiss();

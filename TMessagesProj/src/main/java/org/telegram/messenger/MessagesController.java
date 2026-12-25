@@ -1587,7 +1587,7 @@ public class MessagesController extends BaseController implements NotificationCe
         maxFaveStickersCount = mainPreferences.getInt("maxFaveStickersCount", 5);
         maxEditTime = mainPreferences.getInt("maxEditTime", 3600);
         ratingDecay = mainPreferences.getInt("ratingDecay", 2419200);
-        linkPrefix = BuildVars.RISEGRAM_LINK_HOST;
+        linkPrefix = FlyPublicLinks.HOST;
         callReceiveTimeout = mainPreferences.getInt("callReceiveTimeout", 20000);
         callRingTimeout = mainPreferences.getInt("callRingTimeout", 90000);
         callConnectTimeout = mainPreferences.getInt("callConnectTimeout", 30000);
@@ -5666,7 +5666,7 @@ public class MessagesController extends BaseController implements NotificationCe
             revokeTimePmLimit = config.revoke_pm_time_limit;
             canRevokePmInbox = config.revoke_pm_inbox;
             fpnvAllowed = config.fpnv_allowed;
-            linkPrefix = BuildVars.RISEGRAM_LINK_HOST;
+            linkPrefix = FlyPublicLinks.HOST;
             boolean forceTryIpV6 = config.force_try_ipv6;
             callReceiveTimeout = config.call_receive_timeout_ms;
             callRingTimeout = config.call_ring_timeout_ms;

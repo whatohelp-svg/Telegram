@@ -163,7 +163,7 @@ public class LinkActionView extends LinearLayout {
                     return;
                 }
                 android.content.ClipboardManager clipboard = (android.content.ClipboardManager) ApplicationLoader.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE);
-                android.content.ClipData clip = android.content.ClipData.newPlainText("label", link);
+                android.content.ClipData clip = android.content.ClipData.newPlainText("label", org.telegram.messenger.FlyPublicLinks.copy(link));
                 clipboard.setPrimaryClip(clip);
                 if (bottomSheet != null && bottomSheet.getContainer() != null) {
                     BulletinFactory.createCopyLinkBulletin(bottomSheet.getContainer()).show();

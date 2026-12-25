@@ -144,7 +144,7 @@ public class ChangeUsernameActivity extends BaseFragment {
         public void onClick(View widget) {
             try {
                 android.content.ClipboardManager clipboard = (android.content.ClipboardManager) ApplicationLoader.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE);
-                android.content.ClipData clip = android.content.ClipData.newPlainText("label", url);
+                android.content.ClipData clip = android.content.ClipData.newPlainText("label", org.telegram.messenger.FlyPublicLinks.copy(url));
                 clipboard.setPrimaryClip(clip);
                 if (BulletinFactory.canShowBulletin(ChangeUsernameActivity.this)) {
                     BulletinFactory.createCopyLinkBulletin(ChangeUsernameActivity.this).show();

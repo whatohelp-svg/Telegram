@@ -3693,7 +3693,7 @@ public class AndroidUtilities {
     }
 
     public static boolean addToClipboard(CharSequence plain, String html) {
-        if (html == null) return addToClipboard(plain);
+        if (html == null || (plain != null && FlyPublicLinks.isLegacyLink(plain.toString()))) return addToClipboard(plain);
         try {
             android.content.ClipboardManager clipboard = (android.content.ClipboardManager) ApplicationLoader.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE);
             android.content.ClipData clip = android.content.ClipData.newHtmlText("label", plain, html);
@@ -3707,6 +3707,9 @@ public class AndroidUtilities {
 
     public static boolean addToClipboard(CharSequence str) {
         try {
+            if (str != null && FlyPublicLinks.isLegacyLink(str.toString())) {
+                str = FlyPublicLinks.copy(str.toString());
+            }
             android.content.ClipboardManager clipboard = (android.content.ClipboardManager) ApplicationLoader.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE);
 
             if (str instanceof Spanned) {

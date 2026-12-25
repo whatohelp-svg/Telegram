@@ -138,7 +138,7 @@ public class GroupInviteActivity extends BaseFragment implements NotificationCen
                 }
                 try {
                     android.content.ClipboardManager clipboard = (android.content.ClipboardManager) ApplicationLoader.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE);
-                    android.content.ClipData clip = android.content.ClipData.newPlainText("label", invite.link);
+                    android.content.ClipData clip = android.content.ClipData.newPlainText("label", org.telegram.messenger.FlyPublicLinks.copy(invite.link));
                     clipboard.setPrimaryClip(clip);
                     BulletinFactory.createCopyLinkBulletin(this).show();
                 } catch (Exception e) {
