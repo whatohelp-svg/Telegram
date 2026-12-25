@@ -558,15 +558,14 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
     private void openSection(String key,String label) {
         if (!canReadDrops() || sending) return;
         if (console==null) {
-            console=new FlyAdminApi();
             sessionUser=FlyGramAdminTransport.currentUser(currentAccount);
+            console=new FlyAdminApi(currentAccount, sessionUser);
         }
         inSection=true;
         sectionKey=key;
         sectionTitle=label;
         actionBar.setTitle(label);
-        if (!console.signedIn()) loginForm();
-        else requestConsole("overview",null,true);
+        requestConsole("restore",null,true);
     }
 
     private TextView line(String text, boolean accent) {
@@ -606,7 +605,7 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
     private void loginForm() {
         column.removeAllViews();
         line("Подтвердите доступ",true);
-        line("Отправьте /webadmin в личный чат с ботом FlyGram. Вставьте одноразовый код сюда в течение трёх минут.",false);
+        line("Отправьте /webadmin в личный чат с ботом FlyGram. Вставьте одноразовый код сюда в течение трёх минут. Для владельцев вход сохраняется на этом устройстве на 30 дней. Завершить все сеансы можно командой /webout.",false);
         android.widget.EditText code=entry("Код администратора");
         code.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
         button("Подтвердить",()->{
@@ -631,7 +630,11 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
             if(error!=null){
                 if(!console.signedIn()) loginForm();
                 else button("Обновить состояние",()->requestConsole("current",null,false));
-                line(error,false);
+                if (!error.isEmpty()) line(error,false);
+                return;
+            }
+            if ("logout".equals(mode)) {
+                leaveSection();
                 return;
             }
             revision=data.optInt("revision");
@@ -696,6 +699,7 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
         if(!data.isNull("notice"))line(data.optString("notice"),false);
         JSONObject stats=data.optJSONObject("stats");
         if(stats!=null){
+            button("Выйти из панели на этом устройстве",()->requestConsole("logout",null,false));
             String[][] keys={{"users","Пользователи"},{"new_day","Новые за сутки"},{"new_week","Новые за неделю"},{"verified","Верифицированные"},{"banned","Блокировки"},{"testers","Тестеры"},{"purchases","Покупки"},{"stars_total","Звёзды за покупки"},{"scam_pending","Открытые жалобы"}};
             for(String[] pair:keys)line(pair[1]+"    "+stats.optLong(pair[0]),false);
             JSONArray days=data.optJSONArray("days");
