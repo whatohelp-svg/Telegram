@@ -198,6 +198,15 @@ public class UserObject {
         return null;
     }
 
+    // Built-in service accounts do not run a Bot API gift receiver.
+    public static boolean isGiftRecipientBot(TLRPC.User user) {
+        if (!isBot(user) || isDeleted(user) || isService(user.id) || MessagesController.isSupportUser(user)) return false;
+        final long id = user.id;
+        return id > 0 && id != 93372553L && id != 1063110917L && id != 1250000007L &&
+            id != 1250000011L && id != 1250000013L && id != 1250000015L && id != 1250000017L &&
+            id != 1250000019L && id != 1250000021L && id != 1250000022L;
+    }
+
     public static boolean isService(long user_id) {
         return user_id == 333000 || user_id == 777000 || user_id == 42777;
     }

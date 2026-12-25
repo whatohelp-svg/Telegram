@@ -1407,7 +1407,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         }
 
         final TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(dialogId);
-        final boolean sendToSpecificDialog = dialogId < 0 || user != null && !UserObject.isUserSelf(user) && !UserObject.isBot(user);
+        final boolean sendToSpecificDialog = dialogId < 0 || user != null && !UserObject.isUserSelf(user) && (!UserObject.isBot(user) || UserObject.isGiftRecipientBot(user));
 
         final SpannableStringBuilder sb = new SpannableStringBuilder("G " + (sendToSpecificDialog ? (dialogId < 0 ? getString(R.string.ProfileGiftsSendChannel) : formatString(R.string.ProfileGiftsSendUser, DialogObject.getShortName(dialogId))) : getString(R.string.ProfileGiftsSend)));
         final ColoredImageSpan span = new ColoredImageSpan(R.drawable.filled_gift_simple);

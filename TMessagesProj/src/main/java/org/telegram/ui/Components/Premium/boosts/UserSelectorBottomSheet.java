@@ -222,10 +222,15 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
         }
     }
 
+    private boolean excludeBot(TLRPC.User user) {
+        return user.bot && ((type != TYPE_TRANSFER && type != TYPE_STAR_GIFT) || !UserObject.isGiftRecipientBot(user));
+    }
+
     private void search(String query) {
         cancelSearch();
         final TLRPC.TL_contacts_search req = new TLRPC.TL_contacts_search();
-        req.q = query;
+        req.q = (type == TYPE_TRANSFER || type == TYPE_STAR_GIFT) && query.startsWith("@")
+                ? query.substring(1) : query;
         runningRequest = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
             searchResult.clear();
             runningRequest = -1;
@@ -843,7 +848,7 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
         int count = 0;
         boolean allSelected = true;
         for (TLRPC.User user : users) {
-            if (user == null || user.bot || UserObject.isService(user.id)) continue;
+            if (user == null || excludeBot(user) || UserObject.isService(user.id)) continue;
             if (user.id == userId) {
                 continue;
             }
@@ -904,7 +909,7 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
                 long did;
                 if (peer instanceof TLRPC.User) {
                     final TLRPC.User user = (TLRPC.User) peer;
-                    if (user.bot || UserObject.isService(user.id)) continue;
+                    if (excludeBot(user) || UserObject.isService(user.id)) continue;
                     did = user.id;
                     h += dp(56);
                     if (excludeUserIds.contains(user.id)) continue;
@@ -990,7 +995,7 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
                 final List<Item> userItems = new ArrayList<>();
                 for (final TLRPC.TL_topPeer hint : hints) {
                     final TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(hint.peer.user_id);
-                    if (user == null || user.id == userId || user.self || user.bot || UserObject.isService(user.id) || UserObject.isDeleted(user)) {
+                    if (user == null || user.id == userId || user.self || excludeBot(user) || UserObject.isService(user.id) || UserObject.isDeleted(user)) {
                         continue;
                     }
                     if (birthdays != null && birthdays.contains(user.id)) {
@@ -1020,7 +1025,7 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
                     }
                     if (excludeUserIds.contains(contact.user_id)) continue;
                     final TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(contact.user_id);
-                    if (user == null || user.bot || UserObject.isService(user.id)) continue;
+                    if (user == null || excludeBot(user) || UserObject.isService(user.id)) continue;
                     h += dp(56);
                     if (selectedIds.contains(user.id)) selected.add(user.id);
                     userItems.add(decorate(Item.asUser(user, selectedIds.contains(user.id))));
