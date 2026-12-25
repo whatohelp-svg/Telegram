@@ -22626,6 +22626,31 @@ public class ChatActivity extends BaseFragment implements
                     return;
                 }
             }
+            if ((Integer) args[0] == classGuid && args.length >= 5 && !isFinished) {
+                int failedIndex = (Integer) args[3];
+                if (!waitingForLoad.remove(Integer.valueOf(failedIndex))) return;
+                boolean forward = (Integer) args[4] == 1;
+                if (forward) loadingForward = false;
+                else loading = false;
+                if (waitingForLoad.isEmpty()) {
+                    firstLoading = false;
+                    showProgressView(false);
+                    checkDispatchHideSkeletons(true);
+                    resumeDelayedFragmentAnimation();
+                }
+                if (fragmentView != null && args.length > 5 && args[5] instanceof Runnable) {
+                    int generation = lastLoadIndex;
+                    BulletinFactory.of(this).createSimpleBulletin(R.raw.chats_infotip,
+                            getString(R.string.ErrorOccurred), getString(R.string.Retry), () -> {
+                        if (isFinished || lastLoadIndex != generation || waitingForLoad.contains(failedIndex)) return;
+                        waitingForLoad.add(failedIndex);
+                        if (forward) loadingForward = true;
+                        else loading = true;
+                        if (messages.isEmpty()) showProgressView(true);
+                        ((Runnable) args[5]).run();
+                    }).show();
+                }
+            }
         } else if (id == NotificationCenter.customStickerCreated) {
             boolean isSending = args.length > 0 ? (Boolean) args[0] : false;
             if (chatAttachAlert != null && chatAttachAlert.isShowing()) {

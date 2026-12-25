@@ -11538,6 +11538,54 @@ public class MessagesController extends BaseController implements NotificationCe
         loadMessagesInternal(dialogId, mergeDialogId, loadInfo, count, max_id, offset_date, fromCache, midDate, classGuid, load_type, last_message_id, mode, threadMessageId, loadIndex, first_unread, unread_count, last_date, queryFromServer, mentionsCount, true, true, isTopic, null, 0L);
     }
 
+    // Repair a stale peer once using this account's own authorized dialogs.
+    private void requestChatHistory(long did, int guid, TLRPC.TL_messages_getHistory history, RequestDelegate done) {
+        int flags = ConnectionsManager.RequestFlagFailOnServerErrors;
+        int token = getConnectionsManager().sendRequest(history, (response, error) -> {
+            if (error == null || !("PEER_ID_INVALID".equals(error.text) || "CHANNEL_INVALID".equals(error.text))) {
+                done.run(response, error);
+                return;
+            }
+            TLRPC.TL_messages_getDialogs refresh = new TLRPC.TL_messages_getDialogs();
+            refresh.offset_peer = new TLRPC.TL_inputPeerEmpty();
+            refresh.limit = 100;
+            int refreshToken = getConnectionsManager().sendRequest(refresh, (result, refreshError) -> {
+                TLRPC.InputPeer peer = null;
+                if (result instanceof TLRPC.messages_Dialogs) {
+                    TLRPC.messages_Dialogs dialogs = (TLRPC.messages_Dialogs) result;
+                    for (TLRPC.User user : dialogs.users) {
+                        if (did > 0 && user.id == did && !user.min && !user.deleted && user.access_hash != 0) {
+                            peer = getInputPeer(user);
+                            AndroidUtilities.runOnUIThread(() -> putUser(user, false));
+                            break;
+                        }
+                    }
+                    for (TLRPC.Chat chat : dialogs.chats) {
+                        if (did < 0 && chat.id == -did && !chat.min && ChatObject.isChannel(chat) && chat.access_hash != 0) {
+                            peer = getInputPeer(chat);
+                            AndroidUtilities.runOnUIThread(() -> putChat(chat, false));
+                            break;
+                        }
+                    }
+                }
+                if (peer == null) {
+                    done.run(null, refreshError != null ? refreshError : error);
+                    return;
+                }
+                TLRPC.TL_messages_getHistory retry = new TLRPC.TL_messages_getHistory();
+                retry.peer = peer;
+                retry.limit = history.limit;
+                retry.offset_id = history.offset_id;
+                retry.offset_date = history.offset_date;
+                retry.add_offset = history.add_offset;
+                int retryId = getConnectionsManager().sendRequest(retry, done, flags);
+                getConnectionsManager().bindRequestToGuid(retryId, guid);
+            }, flags);
+            getConnectionsManager().bindRequestToGuid(refreshToken, guid);
+        }, flags);
+        getConnectionsManager().bindRequestToGuid(token, guid);
+    }
+
     private void loadMessagesInternal(long dialogId, long mergeDialogId, boolean loadInfo, int count, int max_id, int offset_date, boolean fromCache, int minDate, int classGuid, int load_type, int last_message_id, int mode, long threadMessageId, int loadIndex, int first_unread, int unread_count, int last_date, boolean queryFromServer, int mentionsCount, boolean loadDialog, boolean processMessages, boolean isTopic, Timer loaderLogger, long hash) {
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d("load messages in chat " + dialogId + " topic_id " + threadMessageId + " count " + count + " max_id " + max_id + " cache " + fromCache + " mindate = " + minDate + " guid " + classGuid + " load_type " + load_type + " last_message_id " + last_message_id + " mode " + mode + " index " + loadIndex + " firstUnread " + first_unread + " unread_count " + unread_count + " last_date " + last_date + " queryFromServer " + queryFromServer + " isTopic " + isTopic);
@@ -11742,7 +11790,7 @@ public class MessagesController extends BaseController implements NotificationCe
                     inputDialogPeer.peer = inputPeer;
                     req.peers.add(inputDialogPeer);
 
-                    getConnectionsManager().sendRequest(req, (response, error) -> {
+                    int metaId = getConnectionsManager().sendRequest(req, (response, error) -> {
                         if (response != null) {
                             TLRPC.TL_messages_peerDialogs res = (TLRPC.TL_messages_peerDialogs) response;
                             if (!res.dialogs.isEmpty()) {
@@ -11758,13 +11806,19 @@ public class MessagesController extends BaseController implements NotificationCe
                                 }
 
                                 loadMessagesInternal(dialogId, mergeDialogId, loadInfo, count, max_id, offset_date, false, minDate, classGuid, load_type, dialog.top_message, 0, threadMessageId, loadIndex, first_unread, dialog.unread_count, last_date, queryFromServer, dialog.unread_mentions_count, false, processMessages, isTopic, null, 0L);
+                                return;
                             }
-                        } else {
-                            AndroidUtilities.runOnUIThread(() -> {
-                                getNotificationCenter().postNotificationName(NotificationCenter.loadingMessagesFailed, classGuid, req, error);
-                            });
                         }
-                    });
+                        if (error != null && (error.code == 420 || error.code == 401 || error.code == 403 || "FROZEN_METHOD_INVALID".equals(error.text))) {
+                            AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.loadingMessagesFailed, classGuid, req, error, loadIndex, load_type));
+                            return;
+                        }
+                        // Metadata may be empty or temporarily unavailable. Fetch history directly.
+                        loadMessagesInternal(dialogId, mergeDialogId, loadInfo, count, max_id, offset_date, false, minDate, classGuid,
+                                load_type, last_message_id, mode, threadMessageId, loadIndex, first_unread, unread_count, last_date,
+                                queryFromServer, mentionsCount, false, processMessages, isTopic, null, 0L);
+                    }, ConnectionsManager.RequestFlagFailOnServerErrors);
+                    getConnectionsManager().bindRequestToGuid(metaId, classGuid);
                     return;
                 }
                 TLRPC.TL_messages_getHistory req = new TLRPC.TL_messages_getHistory();
@@ -11789,7 +11843,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 req.offset_id = max_id;
                 req.offset_date = offset_date;
 //                req.hash = hash;
-                int reqId = getConnectionsManager().sendRequest(req, (response, error) -> {
+                requestChatHistory(dialogId, classGuid, req, (response, error) -> {
                     if (response != null) {
                         TLRPC.messages_Messages res = (TLRPC.messages_Messages) response;
                         removeDeletedMessagesFromArray(dialogId, res.messages);
@@ -11809,10 +11863,13 @@ public class MessagesController extends BaseController implements NotificationCe
                         }
                         processLoadedMessages(res, res.messages.size(), dialogId, mergeDialogId, count, mid, offset_date, false, classGuid, first_unread, last_message_id, unread_count, last_date, load_type, false, mode, threadMessageId, loadIndex, queryFromServer, mentionsCount, processMessages, isTopic, null);
                     } else {
-                        AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.loadingMessagesFailed, classGuid, req, error));
+                        Runnable retryHistory = () -> loadMessagesInternal(dialogId, mergeDialogId, loadInfo, count, max_id, offset_date, false, minDate, classGuid,
+                                load_type, last_message_id, mode, threadMessageId, loadIndex, first_unread, unread_count, last_date, queryFromServer,
+                                mentionsCount, false, processMessages, isTopic, null, 0L);
+                        AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.loadingMessagesFailed,
+                                classGuid, req, error, loadIndex, load_type, retryHistory));
                     }
                 });
-                getConnectionsManager().bindRequestToGuid(reqId, classGuid);
             }
         }
     }
@@ -11976,6 +12033,9 @@ public class MessagesController extends BaseController implements NotificationCe
             }
         }
         if (!isCache) {
+            if (mode == ChatActivity.MODE_DEFAULT && max_id == 0 && offset_date == 0 && threadMessageId == 0) {
+                lastServerQueryTime.put(dialogId, SystemClock.elapsedRealtime());
+            }
             ImageLoader.saveMessagesThumbs(messagesRes.messages);
         }
         final boolean isInitialLoading = offset_date == 0 && max_id == 0;
@@ -12012,8 +12072,6 @@ public class MessagesController extends BaseController implements NotificationCe
                 lastWelcomeMessagesServerQueryTime.put(dialogId, SystemClock.elapsedRealtime());
             } else if (mode == ChatActivity.MODE_SAVED) {
                 lastSavedServerQueryTime.put(threadMessageId, SystemClock.elapsedRealtime());
-            } else if (mode == ChatActivity.MODE_DEFAULT) {
-                lastServerQueryTime.put(dialogId, SystemClock.elapsedRealtime());
             }
             long hash = 0;
             if (mode == ChatActivity.MODE_SCHEDULED) {
