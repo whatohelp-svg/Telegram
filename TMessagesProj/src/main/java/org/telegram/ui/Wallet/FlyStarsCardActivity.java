@@ -113,7 +113,7 @@ public final class FlyStarsCardActivity extends BaseFragment implements Notifica
     private BackupImageView image(TL_wallet.nftItem nft) {
         BackupImageView v = new BackupImageView(card.getContext());
         v.setContentDescription(nft.name);
-        v.setImage(ImageLocation.getForDocument(nft.gift.getDocument()), "96_96", null, nft.gift);
+        v.setImage(ImageLocation.getForDocument(nft.gift.getDocument()), "96_96", (android.graphics.drawable.Drawable) null, nft.gift);
         return v;
     }
 
