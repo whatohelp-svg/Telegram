@@ -62,12 +62,13 @@ jobs:
         assert config.count(abis) == 2
         config = config.replace(abis, 'abiFilters "arm64-v8a"')
         config = config.replace("debuggable true", "debuggable false").replace("jniDebuggable true", "jniDebuggable false")
+        config = config.replace("useLegacyPackaging = true", "useLegacyPackaging = true\n            excludes += ['**/armeabi-v7a/*.so', '**/x86/*.so', '**/x86_64/*.so']")
         app.write_text(config)
         with app.open('a') as out:
             out.write("""
         tasks.matching { it.name == 'stripAfatDebugDebugSymbols' }.configureEach {
             doLast {
-                outputs.files.asFileTree.matching { include '**/*.so' }.each { lib ->
+                outputs.files.asFileTree.matching { include '**/arm64-v8a/*.so' }.each { lib ->
                     def original = rootProject.file("stable-native/lib/" + lib.parentFile.name + "/" + lib.name)
                     java.nio.file.Files.copy(original.toPath(), lib.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
                 }
@@ -86,7 +87,7 @@ jobs:
         javac -d "$RUNNER_TEMP" TMessagesProj/src/main/java/org/telegram/ui/Stars/GiftBatchWindow.java tests/flygram/GiftBatchWindowTest.java
         java -cp "$RUNNER_TEMP" org.telegram.ui.Stars.GiftBatchWindowTest
 
-    - name: Build and verify universal APK
+    - name: Build and verify ARM64 APK
       env:
         APP_ID: ${{ secrets.APP_ID }}
         APP_HASH: ${{ secrets.APP_HASH }}
@@ -123,7 +124,8 @@ jobs:
         grep -Fq "android.permission.INTERNET" permissions.txt
         diff stable.apk.digest FlyGram-15.0-network-update.apk.digest
         "$sdk/aapt" dump badging FlyGram-15.0-network-update.apk > all.txt
-        grep -q "^native-code: 'arm64-v8a'$" all.txt
+        grep -E '^package:|^native-code:|^application-debuggable|^testOnly' all.txt
+        grep -Eq "^native-code: 'arm64-v8a'[[:space:]]*$" all.txt
         if grep -qE '^application-debuggable|^testOnly' all.txt; then exit 1; fi
         "$sdk/zipalign" -c -P 16 4 FlyGram-15.0-network-update.apk
         python3 - <<'PY'
