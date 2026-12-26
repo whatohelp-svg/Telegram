@@ -1,4 +1,4 @@
-name: FlyGram 7514 Android install check
+name: FlyGram 7514 ARM64 Android install check
 on:
   push:
     branches: [codex/flygram-install-7514]
@@ -51,16 +51,18 @@ jobs:
           adb start-server
           sleep 7
           kill -0 "$(cat emulator.pid)" || { tail -35 emu.log; exit 1; }
-      - name: Fetch only the verified public APKs
+      - name: Verify 7513 and ARM64 candidate
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           gh api repos/whatohelp-svg/Telegram/actions/artifacts/17862311783/zip > prior.zip
           unzip -p prior.zip FlyGram-15.0-network-update.apk > prior.apk
-          curl -fLsS --retry 2 https://github.com/whatohelp-svg/Telegram/releases/download/android-v15.0-7514/FlyGram-15.0-7514.apk -o update.apk
+          gh api repos/whatohelp-svg/Telegram/actions/artifacts/17897401296/zip > arm64.zip
+          echo '848f88d44a6278c9709df5741aafbcdc23b9a1e205ac68d9d9206c110d58b44d  arm64.zip' | sha256sum -c -
+          unzip -p arm64.zip FlyGram-15.0-7514-arm64.apk > update.apk
           echo '5f19a6cac50ce6469f2e3a6b069551b70bf19b8713888a7e4e602cefc0d0838e  prior.apk' | sha256sum -c -
-          echo 'd2727b0c134c09a1109c8b1d9016e5cb845ec8ff704a3a5ba389b2c09454911d  update.apk' | sha256sum -c -
+          echo '60632a6c400d9d8f2f0ff57c5ba88bdbbaf7e6ac6429454e27c3520bfda842f8  update.apk' | sha256sum -c -
           sdk=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -type d -name '[0-9]*' | sort -V | tail -1)
           for f in prior.apk update.apk;do
             "$sdk/apksigner" verify "$f"
@@ -80,6 +82,7 @@ jobs:
           [[ "$app" == *.flynet15 ]]
           adb install --no-streaming update.apk
           adb shell dumpsys package "$app" | grep 'versionCode='
+          adb shell dumpsys package "$app" | grep 'primaryCpuAbi=arm64-v8a'
           adb uninstall "$app"
           adb install --no-streaming prior.apk
           adb install --no-streaming -r update.apk
