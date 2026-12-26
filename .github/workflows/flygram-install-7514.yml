@@ -1,0 +1,71 @@
+name: FlyGram 7514 Android install check
+on:
+  push:
+    branches: [codex/flygram-install-7514]
+    paths: [.github/workflows/flygram-install-7514.yml]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [37, 36]
+    steps:
+      - name: Prepare Android image
+        env:
+          API: ${{ matrix.api }}
+        run: |
+          set -euo pipefail
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          sudo setfacl -m u:"$(whoami)":rw /dev/kvm
+          sdkmanager --list > available
+          grep -E 'system-images;android-(37|36|CinnamonBun).*;x86_64 ' available | head -24 || true
+          image=
+          for target in google_apis default google_apis_playstore; do
+            id="system-images;android-$API;$target;x86_64"
+            if grep -qF "$id " available; then image="$id"; break; fi
+          done
+          test -n "$image"
+          sdkmanager --install emulator "$image" > sdk.log || { tail -c 1200 sdk.log; exit 1; }
+          echo no | avdmanager create avd -n fg -k "$image" --force
+          nohup emulator -avd fg -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 2 -partition-size 5000 >emu.log 2>&1 </dev/null &
+          echo $! > emulator.pid
+          adb start-server
+      - name: Fetch only the verified public APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/whatohelp-svg/Telegram/actions/artifacts/17862311783/zip > prior.zip
+          unzip -p prior.zip FlyGram-15.0-network-update.apk > prior.apk
+          curl -fLsS --retry 2 https://github.com/whatohelp-svg/Telegram/releases/download/android-v15.0-7514/FlyGram-15.0-7514.apk -o update.apk
+          echo '5f19a6cac50ce6469f2e3a6b069551b70bf19b8713888a7e4e602cefc0d0838e  prior.apk' | sha256sum -c -
+          echo 'd2727b0c134c09a1109c8b1d9016e5cb845ec8ff704a3a5ba389b2c09454911d  update.apk' | sha256sum -c -
+          sdk=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -type d -name '[0-9]*' | sort -V | tail -1)
+          for f in prior.apk update.apk;do
+            "$sdk/apksigner" verify "$f"
+            "$sdk/aapt" dump badging "$f" | grep -E '^package:|^sdkVersion|^targetSdkVersion|^native-code|^testOnly'
+          done
+          "$sdk/aapt" dump badging update.apk | sed -n "s/^package: name='\([^']*\)'.*/\1/p" > package.id
+      - name: Exercise fresh install and 7513 update
+        run: |
+          set -euo pipefail
+          trap 'tail -25 emu.log; timeout 10 adb logcat -d -s PackageManager PackageInstaller | tail -40' ERR
+          timeout 200 adb wait-for-device
+          timeout 240 bash -ec 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]];do sleep 3;done'
+          adb shell getprop ro.build.version.sdk
+          app=$(cat package.id)
+          [[ "$app" == *.flynet15 ]]
+          adb install --no-streaming update.apk
+          adb shell dumpsys package "$app" | grep 'versionCode='
+          adb uninstall "$app"
+          adb install --no-streaming prior.apk
+          adb install --no-streaming -r update.apk
+          adb shell dumpsys package "$app" | grep 'versionCode='
+          adb emu kill
