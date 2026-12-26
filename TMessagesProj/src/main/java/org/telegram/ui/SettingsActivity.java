@@ -830,6 +830,10 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         items.add(SettingCell.Factory.of(10, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_language, getString(R.string.SettingsLanguage), LocaleController.getCurrentLanguageName()));
 
         items.add(UItem.asShadow(null));
+        if (!FlyTestRoom.available()) {
+            items.add(SettingCell.Factory.of(521, 0xFFFF8073, 0xFFE24159, R.drawable.msg_gift_premium, "Тайный Санта"));
+            items.add(SettingCell.Factory.of(522, 0xFF41D3B0, 0xFF0DAB88, R.drawable.msg_sticker, "Трейды"));
+        }
         items.add(SettingCell.Factory.of(51, 0xFF52D6FC, 0xFF297AF5, R.drawable.fly_snow, FlyWinterActivity.titleForLocale()));
         items.add(SettingCell.Factory.of(25, 0, 0, Theme.isCurrentThemeDark() ? R.drawable.settings_wallet_dark : R.drawable.settings_wallet,
             getString(R.string.WalletAttachMoney)));
@@ -986,6 +990,10 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 break;
             case 12:
                 presentSettingFragment(new StarsIntroActivity());
+                break;
+            case 521:
+            case 522:
+                presentSettingFragment(new FlyWinterLiveActivity(item.id == 521));
                 break;
             case 51:
                 presentSettingFragment(new FlyWinterActivity());

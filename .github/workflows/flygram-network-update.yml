@@ -72,6 +72,11 @@ jobs:
         java-version: '17'
         distribution: temurin
 
+    - name: Check bounded gift purchases and partial failures
+      run: |
+        javac -d "$RUNNER_TEMP" TMessagesProj/src/main/java/org/telegram/ui/Stars/GiftBatchWindow.java tests/flygram/GiftBatchWindowTest.java
+        java -cp "$RUNNER_TEMP" org.telegram.ui.Stars.GiftBatchWindowTest
+
     - name: Build and verify universal APK
       env:
         APP_ID: ${{ secrets.APP_ID }}

@@ -590,7 +590,9 @@ public class TwoStepVerificationActivity extends BaseFragment implements Notific
                     fragment.setCurrentPasswordParams(currentPasswordHash, currentSecretId, currentSecret, false);
                     presentFragment(fragment);
                 } else {
-                    if (error.text.startsWith("FLOOD_WAIT")) {
+                    if ("PASSWORD_RECOVERY_NA".equals(error.text)) {
+                        showAlertWithText("Восстановление пароля", "Сервис отправки писем сейчас недоступен. Если помните пароль, введите его на этом экране. Сохраните вход на устройстве, пока доступ к почте не восстановлен.");
+                    } else if (error.text.startsWith("FLOOD_WAIT")) {
                         int time = Utilities.parseInt(error.text);
                         String timeString;
                         if (time < 60) {
@@ -967,7 +969,12 @@ public class TwoStepVerificationActivity extends BaseFragment implements Notific
                     NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.didSetOrRemoveTwoStepPassword);
                     finishFragment();
                 } else if (error != null) {
-                    if (error.text.startsWith("FLOOD_WAIT")) {
+                    if ("PASSWORD_HASH_INVALID".equals(error.text)) {
+                        currentPasswordHash = new byte[0];
+                        passwordEntered = false;
+                        loadPasswordInfo(false, false, null);
+                        showAlertWithText("Облачный пароль", "Введите текущий пароль ещё раз, чтобы подтвердить отключение.");
+                    } else if (error.text.startsWith("FLOOD_WAIT")) {
                         int time = Utilities.parseInt(error.text);
                         String timeString;
                         if (time < 60) {

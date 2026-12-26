@@ -1427,8 +1427,8 @@ final class WalletGiftStickers extends View {
             if (disposed || confirming) return;
             confirming = true;
             org.telegram.ui.ActionBar.AlertDialog dialog = new org.telegram.ui.ActionBar.AlertDialog.Builder(getContext(), fragment.getResourceProvider())
-                .setTitle("Показать карточку в профиле?")
-                .setMessage("Другие увидят наклейки. Видимость баланса зависит от настроек приватности. Уберите все наклейки, чтобы скрыть карточку.")
+                .setTitle("Показать наклейки в профиле?")
+                .setMessage("Наклейки появятся на карточках GRAM и звёзд. Ваши балансы останутся скрытыми.")
                 .setPositiveButton("Показать", (d, which) -> { approved = true; sendCard(); })
                 .setNegativeButton("Отмена", null).create();
             dialog.setOnDismissListener(d -> {

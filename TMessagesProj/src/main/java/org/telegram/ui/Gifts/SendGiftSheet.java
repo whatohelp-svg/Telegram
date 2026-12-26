@@ -157,11 +157,19 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
         this(context, currentAccount, gift, null, dialogId, closeParentSheet, forceUpgrade, forceNotUpgrade);
     }
 
+    public SendGiftSheet(Context context, int currentAccount, TL_stars.StarGift gift, long dialogId, Runnable closeParentSheet, boolean forceUpgrade, boolean forceNotUpgrade, boolean secretSanta) {
+        this(context, currentAccount, gift, null, dialogId, closeParentSheet, forceUpgrade, forceNotUpgrade, secretSanta);
+    }
+
     public SendGiftSheet(Context context, int currentAccount, GiftPremiumBottomSheet.GiftTier premiumTier, long dialogId, Runnable closeParentSheet) {
         this(context, currentAccount, null, premiumTier, dialogId, closeParentSheet, false, false);
     }
 
     private SendGiftSheet(Context context, int currentAccount, TL_stars.StarGift starGift, GiftPremiumBottomSheet.GiftTier premiumTier, long dialogId, Runnable closeParentSheet, boolean forceUpgrade, boolean forceNotUpgrade) {
+        this(context,currentAccount,starGift,premiumTier,dialogId,closeParentSheet,forceUpgrade,forceNotUpgrade,false);
+    }
+
+    private SendGiftSheet(Context context, int currentAccount, TL_stars.StarGift starGift, GiftPremiumBottomSheet.GiftTier premiumTier, long dialogId, Runnable closeParentSheet, boolean forceUpgrade, boolean forceNotUpgrade, boolean secretSanta) {
         super(context, null, true, false, false, false, ActionBarType.SLIDING, null);
 
         self = dialogId == UserConfig.getInstance(currentAccount).getClientUserId();
@@ -170,7 +178,7 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
 //        setSlidingActionBar();
         headerPaddingTop = dp(4);
         headerPaddingBottom = dp(-10);
-        if (self) {
+        if (self || secretSanta) {
             anonymous = true;
         }
 
@@ -283,6 +291,7 @@ public class SendGiftSheet extends BottomSheetWithRecyclerListView implements No
         if (starGift != null) {
             TLRPC.TL_messageActionStarGift action = new TLRPC.TL_messageActionStarGift();
             action.gift = starGift;
+            action.name_hidden = anonymous;
             action.flags |= 2;
             action.message = new TLRPC.TL_textWithEntities();
             action.convert_stars = this.starGift.convert_stars;

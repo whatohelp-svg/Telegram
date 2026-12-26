@@ -2646,7 +2646,6 @@ public class StarsController {
     }
 
     public static final int MAX_REGULAR_GIFT_QUANTITY = 100;
-    private static final long REGULAR_GIFT_INTERVAL_MS = 100;
     private boolean sendingRegularGiftBatch;
 
     private TLRPC.TL_payments_getPaymentForm makeGiftPaymentForm(TL_stars.StarGift gift, boolean anonymous,
@@ -2701,9 +2700,15 @@ public class StarsController {
                 finish.run(0, "BALANCE_TOO_LOW");
                 return;
             }
-            final TLRPC.TL_payments_getPaymentForm formRequest = makeGiftPaymentForm(
-                gift, anonymous, false, dialogId, text, getResourceProvider());
-            sendRegularGift(formRequest, price, quantity, 0, finish);
+            final Theme.ResourcesProvider resources = getResourceProvider();
+            final long buyer = UserConfig.getInstance(currentAccount).getClientUserId();
+            class Sender {
+                final GiftBatchWindow window = new GiftBatchWindow(quantity, this::next, finish::run);
+                void next() {
+                    sendRegularGift(makeGiftPaymentForm(gift,anonymous,false,dialogId,text,resources), price, buyer, window);
+                }
+            }
+            new Sender().window.pump();
         };
         if (balanceAvailable()) {
             afterBalance.run();
@@ -2712,17 +2717,21 @@ public class StarsController {
         }
     }
 
-    private void sendRegularGift(TLRPC.TL_payments_getPaymentForm formRequest, long price, int quantity,
-            int sent, Utilities.Callback2<Integer, String> finish) {
+    private void sendRegularGift(TLRPC.TL_payments_getPaymentForm formRequest, long price, long buyer,
+            GiftBatchWindow window) {
         final ConnectionsManager connection = ConnectionsManager.getInstance(currentAccount);
         connection.sendRequest(formRequest, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (!(response instanceof TLRPC.TL_payments_paymentFormStarGift)) {
-                finish.run(sent, error == null ? "NO_PAYMENT_FORM" : error.text);
+                window.receipt(error == null ? "NO_PAYMENT_FORM" : error.text);
                 return;
             }
             final TLRPC.TL_payments_paymentFormStarGift form = (TLRPC.TL_payments_paymentFormStarGift) response;
             if (getFormStarsPrice(form) != price) {
-                finish.run(sent, "GIFT_PRICE_CHANGED");
+                window.receipt("GIFT_PRICE_CHANGED");
+                return;
+            }
+            if (buyer == 0 || UserConfig.getInstance(currentAccount).getClientUserId() != buyer || !window.allow(form.form_id)) {
+                window.receipt("GIFT_BATCH_STOPPED");
                 return;
             }
             final TL_stars.TL_payments_sendStarsForm payment = new TL_stars.TL_payments_sendStarsForm();
@@ -2730,19 +2739,15 @@ public class StarsController {
             payment.invoice = formRequest.invoice;
             connection.sendRequest(payment, (receipt, paymentError) -> AndroidUtilities.runOnUIThread(() -> {
                 if (!(receipt instanceof TLRPC.TL_payments_paymentResult)) {
-                    finish.run(sent, paymentError == null ? "FAILED_SEND_STARS" : paymentError.text);
+                    window.receipt(paymentError == null ? "FAILED_SEND_STARS" : paymentError.text);
                     return;
                 }
                 final TLRPC.TL_payments_paymentResult result = (TLRPC.TL_payments_paymentResult) receipt;
-                Utilities.stageQueue.postRunnable(() ->
-                    MessagesController.getInstance(currentAccount).processUpdates(result.updates, false));
-                final int confirmed = sent + 1;
-                if (confirmed == quantity) {
-                    finish.run(confirmed, null);
-                } else {
-                    AndroidUtilities.runOnUIThread(() ->
-                        sendRegularGift(formRequest, price, quantity, confirmed, finish), REGULAR_GIFT_INTERVAL_MS);
-                }
+                Utilities.stageQueue.postRunnable(() -> {
+                    if (UserConfig.getInstance(currentAccount).getClientUserId() == buyer)
+                        MessagesController.getInstance(currentAccount).processUpdates(result.updates, false);
+                });
+                window.receipt(null);
             }));
         }));
     }

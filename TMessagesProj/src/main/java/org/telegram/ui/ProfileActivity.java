@@ -3827,20 +3827,22 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (getParentActivity() == null) {
                     return;
                 }
-                if (userId != 0 && userId == getUserConfig().getClientUserId()) {
-                    showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider())
-                        .setTitle("Мои карточки")
-                        .setItems(new CharSequence[]{"GRAM", "★ Звёзды"}, (dialog, choice) -> {
-                            if (choice == 1) presentFragment(new org.telegram.ui.Wallet.FlyStarsCardActivity());
-                            else if (userInfo != null && userInfo.wallet_card != null)
-                                showDialog(new ProfileWalletCardDialog(ProfileActivity.this, balanceView,
-                                    getMessagesController().getUser(userId), userInfo.wallet_card));
-                            else presentFragment(new WalletActivity());
-                        }).create());
-                } else if (userInfo != null && userInfo.wallet_card != null) {
-                    showDialog(new ProfileWalletCardDialog(this, balanceView,
-                            getMessagesController().getUser(userId), userInfo.wallet_card));
-                }
+                TLRPC.User holder = getMessagesController().getUser(userId);
+                if (holder == null || holder.bot || UserObject.isDeleted(holder)) return;
+                boolean own = userId == getUserConfig().getClientUserId();
+                org.telegram.tgnet.tl.TL_wallet.card gram = userInfo != null ? userInfo.wallet_card : null;
+                ItemOptions options = ItemOptions.makeOptions(this, balanceView);
+                if (own || gram != null) options.add(R.drawable.profile_balance_gram, "GRAM", () -> {
+                    if (gram == null) presentFragment(new WalletActivity());
+                    else showDialog(new ProfileWalletCardDialog(ProfileActivity.this,balanceView,holder,gram));
+                });
+                options.add(R.drawable.menu_stars_gift,"Звёзды",()-> {
+                    org.telegram.tgnet.tl.TL_wallet.card layout = org.telegram.ui.Wallet.FlyStarsCardActivity.profileLayout(
+                            currentAccount,holder,gram);
+                    showDialog(new ProfileWalletCardDialog(ProfileActivity.this,balanceView,holder,layout,true));
+                });
+                if (own) options.add(R.drawable.msg_sticker,"Оформление звёзд",()->presentFragment(new org.telegram.ui.Wallet.FlyStarsCardActivity()));
+                options.show();
             });
             musicView.setColor(peerColor);
             if (userInfo != null && userInfo.saved_music != null) {
@@ -10831,9 +10833,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         channelBalanceRow = -1;
         balanceDividerRow = -1;
         hasMusic = false;
-        hasBalance = userId != 0 && (imageUpdater == null || myProfile)
-                && (userId == getUserConfig().getClientUserId()
-                    || userInfo != null && userInfo.wallet_card != null);
+        TLRPC.User cardHolder = getMessagesController().getUser(userId);
+        hasBalance = userId > 0 && (imageUpdater == null || myProfile)
+                && cardHolder != null && !cardHolder.bot && !UserObject.isDeleted(cardHolder)
+                && !UserObject.isService(userId) && (userInfo == null || !userInfo.blocked);
 
         unblockRow = -1;
         joinRow = -1;
@@ -11331,7 +11334,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
             musicView.setVisibility(hasMusic ? View.VISIBLE : View.GONE);
             if (hasBalance) {
-                // A missing or privacy-redacted balance is not a zero balance.
+                balanceView.setHasGram(userId == getUserConfig().getClientUserId() || userInfo != null && userInfo.wallet_card != null);
                 balanceView.setBalance(userInfo != null && userInfo.wallet_card != null
                         ? userInfo.wallet_card.balance : -1);
             }

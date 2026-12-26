@@ -60,9 +60,9 @@ final class FlyAdminSession {
             decrypt.init(Cipher.DECRYPT_MODE, key(false), new GCMParameterSpec(128, Arrays.copyOf(bytes, 12)));
             decrypt.updateAAD(context());
             String cookie = new String(decrypt.doFinal(bytes, 12, bytes.length - 12), StandardCharsets.UTF_8);
-            if (cookie.matches("__Host-rise-admin=[A-Za-z0-9_-]{43}")) return cookie;
+            if (cookie.matches("__Host-rise-admin=[A-Za-z0-9_-]{43}(?:; __Host-fly-device=[A-Za-z0-9_-]{43})?")) return cookie;
         } catch (Exception ignored) { }
-        clear();
+        // A temporarily locked Android Keystore should not erase a valid session.
         return null;
     }
 

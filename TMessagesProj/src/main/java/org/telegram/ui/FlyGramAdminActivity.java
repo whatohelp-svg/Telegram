@@ -134,13 +134,20 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
     public void onFragmentDestroy() {
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.starGiftsLoaded);
         clearAccess();
+        if (console!=null) console.close();
+        console=null;
         column = null;
         super.onFragmentDestroy();
     }
 
     private void clearAccess() {
-        if(console!=null)console.close();
-        console=null;
+        // Keep a verified device session through temporary backgrounding.
+        // Invalidate outstanding UI callbacks even when the account is unchanged.
+        screenVersion++;
+        if(console!=null && (column==null || !console.signedIn() || sessionUser!=FlyGramAdminTransport.currentUser(currentAccount))){
+            console.close();
+            console=null;
+        }
         inSection=sending=false;
         if (access != null) {
             access.invalidate();
@@ -232,8 +239,9 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
         }
         column.addView(tabs, -1, -2);
         if (!showDrops) {
+            FlyPanel.heading(column,"Быстрый доступ");
             if (grant.team) {
-                adminRow(context,column,"Доступ к FlyGram Admin",this::team);
+                adminRow(context,column,"Команда и права доступа",this::team);
             }
             adminRow(context,column,"Сводка сервера",()->command("summary","",data->notice(data.optString("message"))));
         }
@@ -253,6 +261,7 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
             appendAction(context, R.string.FlyTestTrades, () -> history("trades", ""));
         }
         if (!showDrops) {
+            FlyPanel.heading(column,"Все разделы");
             nativeSections(context,grant.owner);
             return;
         }
@@ -377,17 +386,7 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
     }
 
     private void appendAction(Context context, int label, Runnable action) {
-        final TextView view = new TextView(context);
-        view.setText(label(label));
-        view.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueText4));
-        view.setTextSize(15);
-        view.setGravity(Gravity.CENTER);
-        view.setMinHeight(dp(48));
-        if (action != null) {
-            view.setBackground(Theme.getSelectorDrawable(false));
-            view.setOnClickListener(v -> action.run());
-        }
-        column.addView(view, -1, -2);
+        adminRow(context,column,label(label),action);
     }
 
     private TextView tab(Context context, int label, boolean selected, boolean drops) {
@@ -524,16 +523,18 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
     }
 
     private void adminRow(Context ctx, LinearLayout parent, String title, Runnable click) {
-        org.telegram.ui.Cells.TextCell row = new org.telegram.ui.Cells.TextCell(ctx,getResourceProvider());
-        row.setText(title,false);
-        row.setBackground(Theme.getSelectorDrawable(false));
-        row.setOnClickListener(v->{if(canReadDrops())click.run();});
-        parent.addView(row,-1,-2);
+        LinearLayout target=parent;
+        if (parent==column) {
+            View last=parent.getChildAt(parent.getChildCount()-1);
+            if (last instanceof LinearLayout && "quick".equals(last.getTag())) target=(LinearLayout)last;
+            else {target=FlyPanel.group(column);target.setTag("quick");}
+        }
+        FlyPanel.row(target,title,null,title.contains("навсегда"),()->{if(canReadDrops()&&click!=null)click.run();});
     }
 
     private FlyAdminApi console;
     private boolean inSection, sending;
-    private int revision;
+    private int revision, screenVersion;
     private String sectionTitle, sectionKey;
     private long sessionUser;
 
@@ -583,10 +584,16 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
     }
 
     private void button(String label,Runnable tap) {
-        TextView t=line(label,true);
-        t.setMinHeight(dp(48));
-        t.setGravity(Gravity.CENTER_VERTICAL);
-        t.setOnClickListener(v->{if(!sending && canReadDrops() && inSection)tap.run();});
+        Runnable guarded=()->{if(!sending && canReadDrops() && inSection)tap.run();};
+        if (label.equals("Подтвердить") || label.equals("Продолжить") || label.equals("Предпросмотр")) {
+            FlyPanel.primary(column,label,guarded);
+            return;
+        }
+        LinearLayout list;
+        View last=column.getChildAt(column.getChildCount()-1);
+        if(last instanceof LinearLayout && "actions".equals(last.getTag()))list=(LinearLayout)last;
+        else {list=FlyPanel.group(column);list.setTag("actions");}
+        FlyPanel.row(list,label,null,label.matches("(?iu).*(удалить|отозвать|выйти|заблокировать).*"),guarded);
     }
 
     private android.widget.EditText entry(String hint) {
@@ -623,7 +630,9 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
         column.removeAllViews();
         line("Загрузка…",false);
         top();
+        final int expectedScreen=++screenVersion;
         console.request(mode,value,revision,(data,error)->{
+            if (screenVersion!=expectedScreen) return;
             sending=false;
             if(!activeConsole())return;
             column.removeAllViews();
@@ -681,18 +690,33 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
             }).create());
     }
 
+    private void runControl(JSONObject control) {
+        if(sending || !activeConsole())return;
+        String action=control.optString("action"), title=control.optString("label");
+        if(action.equals("adm:home")){leaveSection();return;}
+        Runnable go=()->requestConsole("action",action,false);
+        if("danger".equals(control.optString("style")) || title.matches("(?iu).*(удалить|выдать|снять|подтверд|отправить|опубликовать|заблокировать|начислить).*"))confirmAction(title,go);
+        else go.run();
+    }
+
     private void controls(JSONArray items) {
         for(int i=0;items!=null && i<items.length();i++){
             JSONObject b=items.optJSONObject(i);
-            if(b==null)continue;
-            String action=b.optString("action"), label=b.optString("label");
-            button(label,()->{
-                if(action.equals("adm:home")){leaveSection();return;}
-                Runnable go=()->requestConsole("action",action,false);
-                if("danger".equals(b.optString("style")) || label.matches("(?iu).*(удалить|выдать|снять|подтверд|отправить|опубликовать|заблокировать|начислить).*"))confirmAction(label,go);
-                else go.run();
-            });
+            if(b==null || "adm:home".equals(b.optString("action")))continue;
+            button(b.optString("label"),()->runControl(b));
         }
+    }
+
+    private void record(LinearLayout list,String title,String details,JSONArray choices) {
+        if (choices==null || choices.length()==0) {FlyPanel.row(list,title,details,false,null);return;}
+        FlyPanel.row(list,title,details,false,()->{
+            if(!activeConsole() || sending)return;
+            if(choices.length()==1){runControl(choices.optJSONObject(0));return;}
+            CharSequence[] items=new CharSequence[choices.length()];
+            for(int i=0;i<items.length;i++)items[i]=choices.optJSONObject(i).optString("label");
+            showDialog(new AlertDialog.Builder(getParentActivity()).setTitle(title).setItems(items,
+                (dialog,index)->runControl(choices.optJSONObject(index))).create());
+        });
     }
 
     private void renderScreen(JSONObject data){
@@ -701,13 +725,16 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
         if(stats!=null){
             button("Выйти из панели на этом устройстве",()->requestConsole("logout",null,false));
             String[][] keys={{"users","Пользователи"},{"new_day","Новые за сутки"},{"new_week","Новые за неделю"},{"verified","Верифицированные"},{"banned","Блокировки"},{"testers","Тестеры"},{"purchases","Покупки"},{"stars_total","Звёзды за покупки"},{"scam_pending","Открытые жалобы"}};
-            for(String[] pair:keys)line(pair[1]+"    "+stats.optLong(pair[0]),false);
+            FlyPanel.heading(column,"Сводка");
+            LinearLayout metrics=FlyPanel.group(column);
+            for(String[] pair:keys)FlyPanel.row(metrics,pair[1],java.text.NumberFormat.getIntegerInstance().format(stats.optLong(pair[0])),false,null);
             JSONArray days=data.optJSONArray("days");
             if(days!=null){
-                line("Регистрации за неделю",true);
+                FlyPanel.heading(column,"Регистрации за неделю");
+                LinearLayout week=FlyPanel.group(column);
                 for(int i=0;i<days.length();i++){
                     JSONArray day=days.optJSONArray(i);
-                    if(day!=null)line(day.optString(0)+"    "+day.optInt(1),false);
+                    if(day!=null)FlyPanel.row(week,day.optString(0)+"    "+day.optInt(1),null,false,null);
                 }
             }
             button("Обновить",()->requestConsole("overview",null,false));
@@ -720,23 +747,26 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
         if(table!=null){
             JSONArray cols=table.optJSONArray("columns"), rows=table.optJSONArray("rows");
             if(!table.optString("note").isEmpty())line(table.optString("note"),false);
+            LinearLayout records=FlyPanel.group(column);
             for(int i=0;rows!=null && i<rows.length();i++){
                 JSONObject row=rows.optJSONObject(i);
                 JSONArray cells=row.optJSONArray("cells");
                 StringBuilder text=new StringBuilder();
-                for(int j=0;cells!=null && j<cells.length();j++){
-                    if(j>0)text.append("\n");
+                for(int j=1;cells!=null && j<cells.length();j++){
+                    if(j>1)text.append("\n");
                     if(cols!=null)text.append(cols.optString(j)).append("   ");
                     text.append(cells.optString(j,"—"));
                 }
-                line(text.toString(),false);
-                controls(row.optJSONArray("buttons"));
+                record(records,cells==null?"—":cells.optString(0,"—"),text.toString(),row.optJSONArray("buttons"));
             }
             controls(table.optJSONArray("actions"));
-        }else controls(screen.optJSONArray("buttons"));
+        }else {
+            if(screen.has("gifts"))FlyPanel.heading(column,"Выберите коллекцию");
+            controls(screen.optJSONArray("buttons"));
+        }
         if(screen.optJSONObject("editor")!=null)giftForm(screen.optJSONObject("editor"));
         else if(data.optBoolean("input"))inputForm("input","Введите ответ");
-        button("К разделам",this::leaveSection);
+
         top();
     }
 
@@ -806,13 +836,24 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
             {"Настройки","dbmenu","База данных","owner"},
             {"Настройки","command","Команды администратора","owner"},
         };
-        Runnable filter=()->{
+        final String[] expanded={""};
+        Runnable filter=new Runnable(){public void run(){
             list.removeAllViews();
             String query=search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
+            if(query.isEmpty() && expanded[0].isEmpty()) {
+                LinearLayout categories=FlyPanel.group(list);
+                String[][] sections={{"Управление","Обзор и аналитика"},{"Аккаунты","Поиск, верификация и восстановление"},{"Экономика","Выдача подарков, валюта и маркет"},{"Модерация","Жалобы, ограничения и поддержка"},{"Настройки","Функции, журнал и администраторы"}};
+                for(String[] section:sections)FlyPanel.row(categories,section[0],section[1],false,()->{
+                    expanded[0]=section[0];run();
+                });
+                return;
+            }
+            if(query.isEmpty())FlyPanel.row(FlyPanel.group(list),"Все разделы",null,false,()->{expanded[0]="";run();});
             LinearLayout box=null;
             String group="";
             for(String[] item:menu){
                 if(!owner && item[3].equals("owner"))continue;
+                if(query.isEmpty() && !item[0].equals(expanded[0]))continue;
                 if(!(item[0]+" "+item[2]).toLowerCase(java.util.Locale.ROOT).contains(query))continue;
                 if(!group.equals(item[0])){
                     group=item[0];
@@ -835,7 +876,7 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
             note.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
             note.setPadding(dp(12),dp(12),dp(12),dp(16));
             list.addView(note,-1,-2);
-        };
+        }};
         search.addTextChangedListener(new android.text.TextWatcher(){
             public void beforeTextChanged(CharSequence s,int a,int b,int c){}
             public void onTextChanged(CharSequence s,int a,int b,int c){filter.run();}

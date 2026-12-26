@@ -25,6 +25,7 @@ public class ProfileBalanceView extends ProfileMusicView {
     private final Drawable gramIcon;
     private final Drawable gramColorIcon;
     private final Text label;
+    private boolean hasGram = true;
     private Text amount;
     private final Paint chevronPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path chevron = new Path();
@@ -35,7 +36,7 @@ public class ProfileBalanceView extends ProfileMusicView {
         super(context, resourcesProvider);
         gramIcon = context.getResources().getDrawable(R.drawable.profile_balance_gram).mutate();
         gramColorIcon = context.getResources().getDrawable(R.drawable.profile_balance_gram_color).mutate();
-        label = new Text(getString(R.string.StarsBalance) + ":", 11);
+        label = new Text("★ Звёзды", 11, AndroidUtilities.bold());
         chevronPaint.setStyle(Paint.Style.STROKE);
         chevronPaint.setStrokeCap(Paint.Cap.ROUND);
         chevronPaint.setStrokeJoin(Paint.Join.ROUND);
@@ -46,10 +47,18 @@ public class ProfileBalanceView extends ProfileMusicView {
         setBalance(0);
     }
 
+    public void setHasGram(boolean enabled) {
+        if (hasGram != enabled) {
+            hasGram = enabled;
+            requestLayout();
+        }
+    }
+
     public void setBalance(long nanograms) {
-        final String formatted = nanograms < 0 ? "—" : balanceFormat.format(new BigDecimal(GramWallet.formatGramsBalance(nanograms, false)));
-        amount = new Text(formatted, 11, AndroidUtilities.bold());
-        setContentDescription(getString(R.string.StarsBalance) + ": " + formatted);
+        String value = nanograms < 0 ? "GRAM" : balanceFormat.format(new BigDecimal(GramWallet.formatGramsBalance(nanograms,false))) + " GRAM";
+        amount = new Text(value, 11, AndroidUtilities.bold());
+        setContentDescription((hasGram ? value + ", " : "") + "Звёзды");
+        requestLayout();
         invalidate();
     }
 
@@ -64,9 +73,10 @@ public class ProfileBalanceView extends ProfileMusicView {
     protected float getContentWidth(float maxWidth) {
         label.ellipsize(-1);
         amount.ellipsize(-1);
+        if (!hasGram) return Math.min(maxWidth, label.getWidth()+dp(12));
         final float available = Math.max(0, maxWidth - dp(16 + 4 + 13 + 2 + 8));
         // Prefer the numeric balance when a translation or a large amount needs more room.
-        label.ellipsize(Math.max(0, available - amount.getWidth()));
+        label.ellipsize(Math.max(0, available - dp(39)));
         amount.ellipsize(Math.max(0, available - label.getWidth()));
         return label.getWidth() + dp(4 + 13 + 2 + 8) + amount.getWidth();
     }
@@ -77,6 +87,7 @@ public class ProfileBalanceView extends ProfileMusicView {
         canvas.translate(0, -dp(20) * ejectProgress);
         label.draw(canvas, 0, cy, textColor, 0.85f * alpha);
         canvas.translate(label.getWidth() + dp(4), 0);
+        if (!hasGram) return;
         final Drawable icon = hasProfileColor || isOnProfilePhoto() ? gramColorIcon : gramIcon;
         final int size = dp(13);
         icon.setBounds(0, (int) cy - size / 2, size, (int) cy - size / 2 + size);

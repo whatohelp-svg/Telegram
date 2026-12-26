@@ -95,14 +95,23 @@ public class ProfileWalletCardDialog extends Dialog {
 
     public ProfileWalletCardDialog(BaseFragment fragment, ProfileBalanceView anchor,
                                   TLRPC.User user, TL_wallet.card profileCard) {
+        this(fragment, anchor, user, profileCard, false);
+    }
+
+    public ProfileWalletCardDialog(BaseFragment fragment, ProfileBalanceView anchor,
+                                  TLRPC.User user, TL_wallet.card profileCard, boolean stars) {
         super(fragment.getParentActivity(), R.style.TransparentDialog);
         this.fragment = fragment;
         this.anchor = anchor;
         this.profileCard = profileCard;
         isSelf = user != null && user.id == UserConfig.getInstance(fragment.getCurrentAccount()).getClientUserId();
-        showSendMoney = false;
+        showSendMoney = !stars && !isSelf && !TextUtils.isEmpty(profileCard.address);
         showHowItWorks = user != null && !isSelf && !showSendMoney;
-        anchor.getButtonBoundsOnScreen(source);
+        if (anchor != null) anchor.getButtonBoundsOnScreen(source);
+        else {
+            float x = AndroidUtilities.displaySize.x * .5f;
+            source.set(x-dp(54),dp(68),x+dp(54),dp(94));
+        }
         AndroidUtilities.enableEdgeToEdge(getWindow());
 
         root = new FrameLayout(getContext()) {
@@ -211,9 +220,25 @@ public class ProfileWalletCardDialog extends Dialog {
         });
 
         card = new WalletCardComponent(getContext());
-        card.setDiamondOnCard(true);
-        card.setProfileCard(fragment.getCurrentAccount(), user, profileCard);
+        if (stars) {
+            final org.telegram.ui.Stars.StarsController controller =
+                org.telegram.ui.Stars.StarsController.getInstance(fragment.getCurrentAccount());
+            card.setStarsCard(user, !isSelf ? -1 : controller.balanceAvailable() ? controller.getBalance().amount : -2);
+            if (isSelf) controller.getBalance(() -> {
+                if (!closed && controller.balanceAvailable()) card.setStarsAmount(controller.getBalance().amount);
+            });
+        } else {
+            card.setDiamondOnCard(true);
+            card.setProfileCard(fragment.getCurrentAccount(), user, profileCard);
+        }
         card.setCardOnClickListener(v -> {
+            if (stars && !dismissing) {
+                android.os.Bundle args = new android.os.Bundle();
+                args.putLong("user_id",user.id);
+                afterDismiss = () -> fragment.presentFragment(new org.telegram.ui.QrShare.QrShareActivity(args));
+                dismiss();
+                return;
+            }
             if (isSelf && !dismissing && profileCard != null
                     && UserConfig.getInstance(fragment.getCurrentAccount()).isClientActivated()) {
                 final BottomSheet sheet = WalletActivity.createWalletAddressQrSheet(
@@ -242,7 +267,8 @@ public class ProfileWalletCardDialog extends Dialog {
         send.setUseWrapContent(true);
         send.setPadding(dp(16), 0, dp(16), 0);
         send.setRoundRadius(19);
-        final String buttonText = "Открыть Money";
+        final String buttonText = stars ? (isSelf ? "Мои звёзды" : "Подарить звёзды")
+                : showSendMoney ? "Отправить GRAM" : "Открыть Money";
         if (!showSendMoney) {
             send.setText(buttonText, false);
         } else {
@@ -258,7 +284,15 @@ public class ProfileWalletCardDialog extends Dialog {
         sendPill.setContentDescription(buttonText);
         sendPill.setOnClickListener(v -> {
             if (dismissing) return;
-            if (isSelf) {
+            if (stars) {
+                if (isSelf) afterDismiss = () -> fragment.presentFragment(new org.telegram.ui.Stars.StarsIntroActivity());
+                else afterDismiss = () -> {
+                    org.telegram.ui.Stars.StarsIntroActivity.GiftStarsSheet sheet =
+                        new org.telegram.ui.Stars.StarsIntroActivity.GiftStarsSheet(fragment.getContext(), fragment.getResourceProvider(),user,()->{});
+                    if (!AndroidUtilities.isTablet()) sheet.makeAttached(fragment);
+                    sheet.show();
+                };
+            } else if (isSelf) {
                 afterDismiss = () -> fragment.presentFragment(new WalletActivity());
             } else if (showHowItWorks) {
                 afterDismiss = () -> fragment.presentFragment(new WalletActivity());
@@ -280,14 +314,10 @@ public class ProfileWalletCardDialog extends Dialog {
         updateNoteColor();
         publicNote.setAlpha(0);
         if (isSelf) {
-            publicNote.setText(profileCard.stickers.isEmpty() ? "Карточка видна только вам"
-                    : profileCard.balance < 0 ? "Карточка видна в профиле, баланс скрыт"
-                    : "Карточка и баланс видны в профиле");
+            publicNote.setText("Карточка видна в профиле. Баланс видите только вы");
         } else if (user != null) {
-            final String name = UserObject.getFirstName(user);
-            final String text = profileCard.balance < 0 ? name + " · Баланс скрыт"
-                    : name + " · " + WalletCardComponent.formatBalance(profileCard.balance) + " GRAM в FlyGram";
-            publicNote.setText(HintView2.cutInFancyHalfText(text, publicNote.getPaint()));
+            publicNote.setText(UserObject.getFirstName(user) + " · " + (stars || profileCard.balance < 0
+                    ? "Баланс скрыт" : WalletCardComponent.formatBalance(profileCard.balance) + " GRAM"));
         }
         publicNote.setVisibility(user != null ? View.VISIBLE : View.GONE);
         root.addView(publicNote, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
@@ -357,7 +387,7 @@ public class ProfileWalletCardDialog extends Dialog {
         // Live tilt only after the open finishes: a perspective face mid-flight costs extra GPU work.
         card.setUseGyroscope(gyroscope * settle);
         clipTop = Math.max(0, clipY * (1 - settle));
-        anchor.setEjectProgress(slide);
+        if (anchor != null) anchor.setEjectProgress(slide);
         blurView.setAlpha(progress);
         stickers.setAlpha(settle);
         sendPill.setAlpha(settle);
@@ -482,7 +512,7 @@ public class ProfileWalletCardDialog extends Dialog {
         if (closed) return;
         closed = true;
         card.setLayerType(View.LAYER_TYPE_NONE, null);
-        anchor.setEjectProgress(0);
+        if (anchor != null) anchor.setEjectProgress(0);
         super.dismiss();
         stickers.dispose();
         buttonBlur.setBitmap(null);

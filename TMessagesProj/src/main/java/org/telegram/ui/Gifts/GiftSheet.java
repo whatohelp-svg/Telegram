@@ -190,6 +190,12 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
     private StarParticlesView particlesView;
     private @Nullable LinkSpanDrawable.LinksTextView subtitleStarsView2;
 
+    private boolean secretSanta;
+    public GiftSheet forSecretSanta() {
+        secretSanta = true;
+        return this;
+    }
+
     public GiftSheet(Context context, int currentAccount, long userId, Utilities.Callback<Boolean> closeParentSheet) {
         this(context, currentAccount, userId, null, closeParentSheet);
     }
@@ -591,7 +597,7 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
                                 closeParentSheet.run(false);
                             }
                             dismiss();
-                        }, gift.limited && userSettings != null && userSettings.disallow_limited_stargifts, gift.limited && userSettings != null && userSettings.disallow_unique_stargifts) {
+                        }, gift.limited && userSettings != null && userSettings.disallow_limited_stargifts, gift.limited && userSettings != null && userSettings.disallow_unique_stargifts, secretSanta) {
                             @Override
                             protected BulletinFactory getParentBulletinFactory() {
                                 return BulletinFactory.of(GiftSheet.this.container, GiftSheet.this.resourcesProvider);

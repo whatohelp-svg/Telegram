@@ -425,6 +425,10 @@ public class WalletCardComponent extends FrameLayout implements NotificationCent
     }
 
     void setStickerStyle(float[] style) {
+        if (starsCard && style != null && style.length >= 18 && style[14] < 0) {
+            setStarsColor(0xfffcdc50, 0xffe9970a);
+            return;
+        }
         stickerStyle = style;
         updateDiamondSpriteTint();
         balanceView.invalidate();
@@ -706,6 +710,42 @@ public class WalletCardComponent extends FrameLayout implements NotificationCent
         };
     }
 
+    private boolean starsCard;
+
+    void setStarsCard(TLRPC.User user, long amount) {
+        starsCard = true;
+        setDiamondOnCard(false);
+        setCardHolder(UserObject.getUserName(user).toUpperCase(Locale.ROOT));
+        setCardNumber("FLYGRAM STARS " + formatAddress(Long.toString(user.id)));
+        balanceView.setTypeface(AndroidUtilities.bold());
+        setStarsAmount(amount);
+        usdBalanceView.setText("FlyGram", false);
+        setStarsColor(0xfffcdc50, 0xffe9970a);
+    }
+
+    void setStarsColor(int center,int edge) {
+        org.telegram.tgnet.tl.TL_stars.starGiftAttributeBackdrop bg = new org.telegram.tgnet.tl.TL_stars.starGiftAttributeBackdrop();
+        bg.center_color = center & 0xffffff;
+        bg.edge_color = edge & 0xffffff;
+        bg.pattern_color = 0x945500;
+        bg.text_color = 0xfff7ce;
+        float[] tone = WalletGiftPalette.of(bg);
+        float[] style = new float[18];
+        for (int i=0;i<2;i++) {
+            System.arraycopy(tone,0,style,i*3,3);
+            WalletGiftPalette.putBackdrop(style,i,bg);
+        }
+        style[6] = style[7] = .5f;
+        style[8] = style[9] = 1;
+        setStickerStyle(style);
+    }
+
+    void setStarsAmount(long amount) {
+        String value = amount == -2 ? "…" : amount < 0 ? "••••" :
+            java.text.NumberFormat.getIntegerInstance(new Locale("ru")).format(amount);
+        balanceView.setText("★ " + value + " Звёзды", false);
+    }
+
     public void setProfileCard(int account, TLRPC.User user, TL_wallet.card profileCard) {
         setCardHolder(UserObject.getUserName(user).toUpperCase(Locale.ROOT));
         if (!TextUtils.isEmpty(profileCard.address)) {
@@ -725,7 +765,8 @@ public class WalletCardComponent extends FrameLayout implements NotificationCent
         icon.setSpan(createBalanceDiamondSpan(), 0, icon.length(),
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         text.append(icon).append(" ");
-        text.append(formatBalance(nanotons));
+        if (nanotons < 0) text.append("••••");
+        else text.append(formatBalance(nanotons));
         text.append(" ");
         final int labelStart = text.length();
         text.append(LocaleController.getString(R.string.GramCurrency));

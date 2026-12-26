@@ -29,7 +29,7 @@ public final class FlyWinterLiveActivity extends BaseFragment {
     private long actor;
     private ScrollView scroll;
     private LinearLayout body;
-    private boolean busy, payments;
+    private boolean busy, payments, payPartner=true;
     private int generation;
     private String room="", event="", peer="", partner="", give="", take="", giveLabel="", takeLabel="", amount="";
     private Runnable back;
@@ -65,19 +65,28 @@ public final class FlyWinterLiveActivity extends BaseFragment {
         back=previous;
         scroll.scrollTo(0,0);
     }
+    private LinearLayout rows(){
+        View last=body.getChildAt(body.getChildCount()-1);
+        if(last instanceof LinearLayout && "rows".equals(last.getTag())) return (LinearLayout)last;
+        LinearLayout list=FlyPanel.group(body);
+        list.setTag("rows");
+        return list;
+    }
+    private void heading(String text){ FlyPanel.heading(body,text); }
+    private void primary(String title,Runnable tap){
+        FlyPanel.primary(body,title,()->{if(alive()&&!busy)tap.run();});
+    }
     private void row(String label,Runnable tap){
-        TextView view=new TextView(getContext());
-        view.setText(label);view.setTextSize(tap==null?15:16);
-        view.setTextColor(getThemedColor(tap==null?Theme.key_windowBackgroundWhiteBlackText:Theme.key_windowBackgroundWhiteBlueText4));
-        view.setGravity(Gravity.CENTER_VERTICAL);view.setMinHeight(dp(52));
-        view.setPadding(dp(16),dp(13),dp(16),dp(13));
-        view.setBackground(Theme.createRoundRectDrawable(dp(16),getThemedColor(Theme.key_windowBackgroundWhite)));
-        if(tap!=null){
-            view.setTypeface(AndroidUtilities.bold());
-            view.setOnClickListener(v->{if(alive()&&!busy)tap.run();});
+        if(tap==null){
+            TextView note=FlyPanel.label(body,label,14,getThemedColor(Theme.key_windowBackgroundWhiteGrayText2),false);
+            note.setLineSpacing(dp(2),1);
+            note.setPadding(dp(14),dp(10),dp(14),dp(12));
+            note.setTextIsSelectable(true);
+            body.addView(note,-1,-2);
+            return;
         }
-        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(-1,-2);
-        params.bottomMargin=dp(6);body.addView(view,params);
+        boolean warning=label.startsWith("Закрыть игру") || label.startsWith("Отклонить") || label.startsWith("Выйти");
+        FlyPanel.row(rows(),label,null,warning,()->{if(alive()&&!busy)tap.run();});
     }
     private EditText input(String hint,int type){
         EditText field=new EditText(getContext());
@@ -85,6 +94,7 @@ public final class FlyWinterLiveActivity extends BaseFragment {
         field.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
         field.setHintTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
         field.setPadding(dp(16),dp(14),dp(16),dp(14));
+        field.setBackground(Theme.createRoundRectDrawable(dp(14),getThemedColor(Theme.key_windowBackgroundWhite)));
         field.setTextSize(17);field.setSaveEnabled(false);
         body.addView(field,-1,-2);
         return field;
@@ -132,19 +142,28 @@ public final class FlyWinterLiveActivity extends BaseFragment {
         page(santa?"Тайный Санта":"Трейды",cursor.isEmpty()?null:this::home);
         load(santa?"groups":"list",cursor,data->{
             payments=data.optBoolean("payments");
-            if(santa)row("Выберите супергруппу. Организовать жеребьёвку может администратор. Участие добровольное.",null);
-            else row("Создать предложение",this::choosePerson);
-            row("Обновить",this::home);
+            if(santa) {
+                heading("Обмен подарками в группе");
+                row("Выберите группу и запишитесь. Когда соберутся хотя бы три участника, администратор проведёт жеребьёвку. Имя получателя увидите только вы.",null);
+            }else {
+                primary("Предложить обмен",this::choosePerson);
+                row("Выберите партнёра и подарки. Обмен состоится, когда оба подтвердят одни и те же условия.",null);
+            }
+            heading(santa?"Мои группы":"Мои предложения");
             JSONArray items=data.optJSONArray("items");
-            if(items==null||items.length()==0)row(santa?"Нет доступных групп":"Предложений пока нет",null);
+            if(items==null||items.length()==0)row(santa?"Нет супергрупп. Вступите в группу или создайте свою.":"Пока нет сделок. Новые предложения появятся здесь.",null);
             for(int i=0;items!=null && i<items.length();i++){
                 JSONObject item=items.optJSONObject(i);
                 String id=item.optString("id"),state=item.optString("state");
-                row(item.optString("label")+("drawn".equals(state)?"  ·  Итоги":"open".equals(state)?"  ·  Запись":""),()->{
+                String status=santa?("drawn".equals(state)?"Жеребьёвка прошла":"open".equals(state)?"Запись открыта":"Игра ещё не началась"):
+                    ("completed".equals(state)?"Обмен завершён":"cancelled".equals(state)?"Отменено":"open".equals(state)?"Открыть условия":null);
+                FlyPanel.row(rows(),item.optString("label"),status,false,()->{
+                    if(!alive()||busy)return;
                     if(santa){room=id;event="";event("event",0);}
                     else review(id);
                 });
             }
+            row("Обновить список",this::home);
             if(data.has("next"))row("Далее",()->list(data.optString("next")));
         });
     }
@@ -152,29 +171,34 @@ public final class FlyWinterLiveActivity extends BaseFragment {
         load(op,args("Room",room,"Event",event,"Budget",budget),data->{
             page("Тайный Санта",this::home);
             event=data.optString("id");
-            row(data.optString("title"),null);
+            heading(data.optString("title"));
             boolean admin=data.optBoolean("admin");
             if(event.isEmpty()){
                 if(!admin){row("Запись ещё не открыта.",null);row("Обновить",()->event("event",0));return;}
                 row("Игра длится 7 дней. Бюджет служит ориентиром, звёзды не списываются. После записи минимум трёх игроков запустите жеребьёвку.",null);
                 EditText price=input("Бюджет в звёздах",InputType.TYPE_CLASS_NUMBER);
                 price.setText("50");
-                row("Открыть запись",()->{
+                primary("Открыть запись",()->{
                     try{int n=Integer.parseInt(price.getText().toString());if(n<=0||n>1000000)throw new NumberFormatException();event("start",n);}
                     catch(Exception e){price.setError("От 1 до 1 000 000");}
                 });return;
             }
             int count=data.optInt("count");
-            row("Участников: "+count+"   ·   Бюджет: "+data.optInt("budget")+" ⭐\nДо "+java.text.DateFormat.getDateTimeInstance(2,3).format(new Date(data.optLong("ends")*1000)),null);
-            row("Обновить",()->event("event",0));
-            if("open".equals(data.optString("state"))){
-                boolean joined=data.optBoolean("joined");
-                row(joined?"Выйти из игры":"Участвовать",()->event(joined?"leave":"join",0));
-                if(admin&&count>=3)row("Провести жеребьёвку",()->dialog("Жеребьёвка","Запись закроется. Каждый участник увидит только своего получателя.","Начать",()->event("draw",0)));
-                else row("После жеребьёвки вернитесь сюда за именем получателя.",null);
+            boolean joined=data.optBoolean("joined");
+            boolean open="open".equals(data.optString("state"));
+            FlyPanel.row(rows(),open?(joined?"Вы участвуете":"Запись открыта"):"Жеребьёвка прошла",
+                "Участников — "+count+"   ·   Бюджет — "+data.optInt("budget")+" ★",false,null);
+            FlyPanel.row(rows(),"До "+java.text.DateFormat.getDateTimeInstance(2,3).format(new Date(data.optLong("ends")*1000)),
+                "Бюджет для ориентира. При записи звёзды не списываются.",false,null);
+            if(open){
+                if(!joined)primary("Участвовать",()->event("join",0));
+                else row("Выйти из игры",()->event("leave",0));
+                if(admin&&count>=3)primary("Провести жеребьёвку",()->dialog("Жеребьёвка","Запись закроется. Каждый участник увидит только своего получателя.","Начать",()->event("draw",0)));
+                else row(count<3?"До жеребьёвки нужно ещё "+(3-count)+" чел.":"После жеребьёвки вернитесь сюда за именем получателя.",null);
             }else if(data.has("recipient")){
-                row("Узнать, кому дарить",()->dialog("Ваш получатель",data.optString("label")+"\n\nПокупка отдельно. Включите скрытие имени при отправке подарка.","Выбрать подарок",()->gift(data)));
-            }else row("Жеребьёвка завершена.",null);
+                primary("Узнать, кому дарить",()->dialog("Ваш получатель",data.optString("label")+"\n\nПри выборе обычного подарка имя будет скрыто по умолчанию. Проверьте стоимость перед отправкой.","Выбрать подарок",()->gift(data)));
+            }else row("Вы не участвовали в этой жеребьёвке.",null);
+            row("Обновить",()->event("event",0));
             if(admin)row("Закрыть игру",()->dialog("Закрыть игру?","Участники больше не смогут посмотреть назначения.","Закрыть",()->event("close",0)));
         });
     }
@@ -190,12 +214,12 @@ public final class FlyWinterLiveActivity extends BaseFragment {
                 else error("Сначала откройте профиль получателя в группе.");
             });return;
         }
-        showDialog(new GiftSheet(getContext(),currentAccount,id,null,null));
+        showDialog(new GiftSheet(getContext(),currentAccount,id,null,null).forSecretSanta());
     }
     private void choosePerson(){
         page("С кем обменяться",this::home);
         EditText username=input("@имя пользователя",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        row("Найти",()->{
+        primary("Найти",()->{
             String name=FlyUsernameInput.stripPrefix(username.getText().toString().trim(),getMessagesController().linkPrefix);
             if(!name.matches("[a-zA-Z0-9_]{1,32}")){username.setError("Введите @имя");return;}
             int expected=generation;
@@ -206,20 +230,29 @@ public final class FlyWinterLiveActivity extends BaseFragment {
                     error("Выберите другого игрока FlyGram.");return;
                 }
                 peer=Long.toString(user.id);partner=UserObject.getUserName(user)+"  ·  ID "+peer;
-                give=take=amount=giveLabel=takeLabel="";
+                give=take=amount=giveLabel=takeLabel="";payPartner=true;
                 AndroidUtilities.hideKeyboard(username);compose();
             });
         });
     }
     private void compose(){
         page("Новый трейд",this::choosePerson);
-        row(partner,null);
+        heading(partner);
         row("Отдаю   ·   "+(give.isEmpty()?"Выбрать подарок":giveLabel),()->inventory(false,""));
         row("Получаю   ·   "+(take.isEmpty()?"Выбрать подарок":takeLabel),()->inventory(true,""));
         EditText field=null;
         if(payments){
-            row("Доплата в GRAM. Плюс — платите вы, минус — другой игрок. Ноль — без доплаты.",null);
-            field=input("0 GRAM",InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL|InputType.TYPE_NUMBER_FLAG_SIGNED);
+            heading("Доплата в GRAM");
+            row(payPartner ? "Доплачиваю я" : "Доплачивает партнёр",()->{
+                showDialog(new AlertDialog.Builder(getContext()).setTitle("Кто доплачивает?").setItems(
+                    new CharSequence[]{"Я","Партнёр","Без доплаты"},(d,i)->{
+                        payPartner=i!=1;
+                        if (i==2) amount="";
+                        compose();
+                    }).create());
+            });
+            row("Оставьте поле пустым, если доплаты нет.",null);
+            field=input("0 GRAM",InputType.TYPE_CLASS_NUMBER|InputType.TYPE_NUMBER_FLAG_DECIMAL);
             field.setText(amount);
             field.addTextChangedListener(new android.text.TextWatcher(){
                 public void beforeTextChanged(CharSequence s,int a,int b,int c){}
@@ -227,16 +260,18 @@ public final class FlyWinterLiveActivity extends BaseFragment {
                 public void afterTextChanged(android.text.Editable s){}
             });
         }else row("Сервер разрешает только обмен подарками.",null);
-        row("Проверить условия",()->{
+        primary("Проверить условия",()->{
             long nano;
             try{nano=new BigDecimal(amount.isEmpty()?"0":amount.replace(',','.')).movePointRight(9).longValueExact();}
             catch(Exception e){error("Введите сумму с точностью до 9 знаков.");return;}
+            if(nano<0 || nano>1_000_000_000_000_000_000L){error("Укажите положительную сумму до 1 млрд GRAM.");return;}
+            if(!payPartner)nano=-nano;
             if((give.isEmpty()&&take.isEmpty())||(give.isEmpty()&&nano<=0)||(take.isEmpty()&&nano>=0)){
                 error("Обе стороны должны что-то отдать. Нужен хотя бы один подарок.");return;
             }
             AndroidUtilities.hideKeyboard(body);
             String payload=args("Peer",peer,"Give",give,"Take",take,"Amount",nano);
-            dialog("Отправить предложение?",partner+"\nОтдаю: "+(give.isEmpty()?"—":giveLabel)+"\nПолучаю: "+(take.isEmpty()?"—":takeLabel)+"\nGRAM: "+(amount.isEmpty()?"0":amount)+"\n\nПосле отправки обе стороны отдельно подтверждают сделку.","Отправить",()->load("offer",payload,data->details(data.optString("id"),data)));
+            dialog("Отправить предложение?",partner+"\nОтдаю: "+(give.isEmpty()?"—":giveLabel)+"\nПолучаю: "+(take.isEmpty()?"—":takeLabel)+(nano==0?"\nБез доплаты":(payPartner?"\nВы доплачиваете ":"\nПартнёр доплачивает ")+amount+" GRAM")+"\n\nПосле отправки обе стороны отдельно подтверждают сделку.","Отправить",()->load("offer",payload,data->details(data.optString("id"),data)));
         });
     }
     private void inventory(boolean other,String cursor){
@@ -258,9 +293,10 @@ public final class FlyWinterLiveActivity extends BaseFragment {
     private void details(String id,JSONObject data){
         page("Условия трейда",this::home);
         String terms=data.optString("summary");
-        row(terms,null);
+        heading(data.optBoolean("open")?"Проверьте условия":"История сделки");
+        FlyPanel.row(rows(),terms,null,false,null);
         int version=data.optInt("version");
-        if(data.optBoolean("confirm"))row("Подтвердить обмен",()->dialog("Подтвердить сделку?",terms,"Подтвердить",()->{
+        if(data.optBoolean("confirm"))primary("Подтвердить обмен",()->dialog("Подтвердить сделку?",terms,"Подтвердить",()->{
             if(data.optBoolean("payment"))authorize(id,version);
             else respond("approve",id,version,null);
         }));

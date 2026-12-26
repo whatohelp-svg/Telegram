@@ -53,7 +53,7 @@ final class FlyAdminApi {
                         remembered = false;
                     }
                 } else if ("login".equals(mode)) {
-                    post("login", new JSONObject().put("code",value).put("remember",android.os.Build.VERSION.SDK_INT >= 23));
+                    post("login", new JSONObject().put("code",value).put("remember",android.os.Build.VERSION.SDK_INT >= 23).put("bindDevice",true));
                     if (closed || !session.current()) return;
                     result = post("console",new JSONObject().put("mode","overview"));
                 } else {
@@ -85,23 +85,11 @@ final class FlyAdminApi {
             c.setFixedLengthStreamingMode(bytes.length);
             try(OutputStream out=c.getOutputStream()){out.write(bytes);}
             int status=c.getResponseCode();
-            if(status==401){session.clear(); remembered=false; cookie=null;throw new Failure("Сеанс завершён или код недействителен. Запросите новый код.");}
+            if(status==401){if(!"login".equals(path)){session.clear(); remembered=false; cookie=null;}throw new Failure("Сеанс завершён или код недействителен. Запросите новый код.");}
             if(status==403) throw new Failure("Нет прав на это действие.");
             if(status==409) throw new Failure("Данные изменились. Обновите раздел.");
             if(status==400) throw new Failure("Проверьте введённые данные и формат команды.");
             if(status!=200) throw new Failure("Сервер временно недоступен ("+status+").");
-            if ("login".equals(path)) {
-                String raw=c.getHeaderField("Set-Cookie");
-                if(raw==null || !raw.startsWith("__Host-rise-admin=")) throw new Failure("Не удалось подтвердить вход.");
-                cookie=raw.split(";",2)[0];
-                // The server only grants a 30-day cookie to a verified owner.
-                for (String attribute : raw.split(";")) {
-                    if ("Max-Age=2592000".equalsIgnoreCase(attribute.trim())) {
-                        remembered = session.save(cookie);
-                        break;
-                    }
-                }
-            }
             try(InputStream in=c.getInputStream(); ByteArrayOutputStream out=new ByteArrayOutputStream()){
                 byte[] b=new byte[8192];
                 int n;
@@ -109,7 +97,27 @@ final class FlyAdminApi {
                     if(out.size()+n>2097152) throw new IOException();
                     out.write(b,0,n);
                 }
-                return new JSONObject(out.toString("UTF-8"));
+                JSONObject data = new JSONObject(out.toString("UTF-8"));
+                if ("login".equals(path)) {
+                    String token = null, device = null;
+                    boolean persistent = data.optBoolean("remembered");
+                    for (java.util.Map.Entry<String,java.util.List<String>> entry : c.getHeaderFields().entrySet()) {
+                        if (!"Set-Cookie".equalsIgnoreCase(entry.getKey())) continue;
+                        for (String raw : entry.getValue()) {
+                            String pair = raw.split(";",2)[0].trim();
+                            if (pair.matches("__Host-rise-admin=[A-Za-z0-9_-]{43}")) {
+                                token = pair;
+                                persistent |= raw.contains("Max-Age=2592000");
+                            } else if (pair.matches("__Host-fly-device=[A-Za-z0-9_-]{43}")) device = pair;
+                        }
+                    }
+                    if (token == null || data.optBoolean("remembered") && device == null)
+                        throw new Failure("Не удалось сохранить ключ устройства.");
+                    cookie = device == null ? token : token + "; " + device;
+                    remembered = persistent && session.save(cookie);
+                    if (persistent && !remembered) throw new Failure("Вход выполнен до закрытия панели. Не удалось сохранить сеанс в защищённом хранилище Android.");
+                }
+                return data;
             }
         } finally { c.disconnect(); }
     }

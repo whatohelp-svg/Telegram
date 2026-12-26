@@ -30,7 +30,7 @@ public final class FlyStarsCardActivity extends BaseFragment implements Notifica
     private GramWallet.CollectiblesList gifts;
     private FrameLayout card, stickers;
     private LinearLayout list;
-    private TextView amount;
+    private WalletCardComponent preview;
     private final Runnable refresh = this::render;
     private static final int GOLD = 0xffffca38, AMBER = 0xffdc8800;
 
@@ -45,11 +45,7 @@ public final class FlyStarsCardActivity extends BaseFragment implements Notifica
     }
 
     private void color(int a, int b) {
-        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{a | 0xff000000, b | 0xff000000});
-        bg.setCornerRadius(dp(24));
-        bg.setStroke(dp(1), 0x55ffffff);
-        card.setBackground(bg);
+        preview.setStarsColor(a,b);
     }
 
     @Override public View createView(Context context) {
@@ -64,27 +60,30 @@ public final class FlyStarsCardActivity extends BaseFragment implements Notifica
         root.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
         root.setPadding(dp(16), dp(16), dp(16), 0);
         card = new FrameLayout(context);
-        card.setClipToOutline(true);
+        preview = new WalletCardComponent(context);
+        preview.setStarsCard(getUserConfig().getCurrentUser(),-2);
+        preview.setCardOnClickListener(v -> {
+            android.os.Bundle args = new android.os.Bundle();
+            args.putLong("user_id",getUserConfig().getClientUserId());
+            presentFragment(new org.telegram.ui.QrShare.QrShareActivity(args));
+        });
+        card.addView(preview,-1,-2);
         stickers = new FrameLayout(context);
-        card.addView(stickers, -1, -1);
-        LinearLayout ink = new LinearLayout(context);
-        ink.setOrientation(LinearLayout.VERTICAL);
-        ink.setPadding(dp(20),dp(18),dp(20),dp(18));
-        TextView title = label("FLYGRAM     /     STARS", 13, Color.WHITE);
-        amount = label("★  …", 31, Color.WHITE);
-        amount.setSingleLine();
-        android.widget.TextView name = label(org.telegram.messenger.UserObject.getUserName(getUserConfig().getCurrentUser()),16,Color.WHITE);
-        for (TextView v : new TextView[]{title, amount, name}) v.setShadowLayer(dp(5),0,dp(1),0x88000000);
-        ink.addView(title);
-        ink.addView(amount, new LinearLayout.LayoutParams(-1,0,1));
-        ink.addView(name);
-        card.addView(ink,-1,-1);
-        root.addView(card,-1,dp(196));
+        card.addView(stickers,-1,-1);
+        root.addView(card,-1,-2);
+        TextView open = label("Открыть карточку",16,getThemedColor(Theme.key_windowBackgroundWhiteBlueText));
+        open.setGravity(Gravity.CENTER);
+        open.setOnClickListener(v->{
+            org.telegram.tgnet.TLRPC.User me = getUserConfig().getCurrentUser();
+            org.telegram.tgnet.TLRPC.UserFull info = getMessagesController().getUserFull(me.id);
+            showDialog(new ProfileWalletCardDialog(this,null,me,profileLayout(currentAccount,me,info==null?null:info.wallet_card),true));
+        });
+        root.addView(open,-1,dp(44));
         int blue = getThemedColor(Theme.key_windowBackgroundWhiteBlueText);
         TextView reset = label("★  Вернуть золотой цвет", 15, blue);
         reset.setOnClickListener(v -> { prefs.edit().remove("color").apply(); render(); });
         root.addView(reset,-1,dp(50));
-        root.addView(label("Мои NFT  ·  Наклейки можно перемещать по карте. Оформление видно только вам на этом устройстве.",14,
+        root.addView(label("Мои NFT  ·  Наклейки можно перемещать по карте. Здесь меняется ваш вид карты. Публичные наклейки для обеих карт настраиваются в Money.",14,
                 getThemedColor(Theme.key_windowBackgroundWhiteGrayText2)));
         ScrollView scroll = new ScrollView(context);
         list = new LinearLayout(context);
@@ -103,7 +102,7 @@ public final class FlyStarsCardActivity extends BaseFragment implements Notifica
 
     private void updateAmount() {
         StarsController c = StarsController.getInstance(currentAccount);
-        if (c.balanceAvailable()) amount.setText("★  " + NumberFormat.getIntegerInstance(new Locale("ru")).format(c.getBalance().amount));
+        if (c.balanceAvailable()) preview.setStarsAmount(c.getBalance().amount);
     }
 
     @Override public void didReceivedNotification(int id, int account, Object... args) {
@@ -115,6 +114,33 @@ public final class FlyStarsCardActivity extends BaseFragment implements Notifica
         v.setContentDescription(nft.name);
         v.setImage(ImageLocation.getForDocument(nft.gift.getDocument()), "96_96", (android.graphics.drawable.Drawable) null, nft.gift);
         return v;
+    }
+
+    /** Never copy a GRAM balance or address into the Stars card. */
+    public static TL_wallet.card profileLayout(int account, org.telegram.tgnet.TLRPC.User holder, TL_wallet.card gram) {
+        TL_wallet.card layout = new TL_wallet.card();
+        layout.balance = -1;
+        if (gram != null) layout.stickers.addAll(gram.stickers);
+        if (org.telegram.messenger.UserConfig.getInstance(account).getClientUserId()!=holder.id) return layout;
+        SharedPreferences local=org.telegram.messenger.ApplicationLoader.applicationContext.getSharedPreferences("fly_stars_"+holder.id,Context.MODE_PRIVATE);
+        boolean custom=false;
+        for (TL_wallet.nftItem nft:GramWallet.getInstance(account).getCollectibles().collectibles) {
+            if (nft.address==null || nft.gift==null || nft.gift.getDocument()==null) continue;
+            if (nft.address.equals(local.getString("color",""))) layout.bg_nft_item=nft;
+            if (!local.getBoolean("pin"+nft.address,false)) continue;
+            if (!custom) {custom=true; layout.stickers.clear();}
+            int i=layout.stickers.size();
+            if (i>=6) continue;
+            org.telegram.tgnet.tl.TL_stories.TL_mediaAreaCoordinates c=new org.telegram.tgnet.tl.TL_stories.TL_mediaAreaCoordinates();
+            c.x=10+80*local.getFloat("x"+nft.address,.95f-.25f*(i%3));
+            c.y=16+68*local.getFloat("y"+nft.address,.1f+.65f*(i/3));
+            c.w=20; c.h=32.8;
+            TL_wallet.cardSticker sticker=new TL_wallet.cardSticker();
+            sticker.nft=nft;
+            sticker.coordinates=c;
+            layout.stickers.add(sticker);
+        }
+        return layout;
     }
 
     private void place(TL_wallet.nftItem nft, int i) {
