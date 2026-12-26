@@ -13,25 +13,27 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [37, 36]
+        image: [google_apis, google_apis_ps16k]
     steps:
       - name: Prepare Android image
         env:
-          API: ${{ matrix.api }}
+          FLAVOR: ${{ matrix.image }}
         run: |
           set -euo pipefail
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           sudo setfacl -m u:"$(whoami)":rw /dev/kvm
+          sdkmanager --install "cmdline-tools;latest" >cmdtools.log || true
           sdkmanager --list > available
-          grep -E 'system-images;android-(37|36|CinnamonBun).*;x86_64 ' available | head -24 || true
-          image=
-          for target in google_apis default google_apis_playstore; do
-            id="system-images;android-$API;$target;x86_64"
-            if grep -qF "$id " available; then image="$id"; break; fi
-          done
-          test -n "$image"
+          grep 'system-images;android-37' available | head -24 || true
+          image="system-images;android-37.0;$FLAVOR;x86_64"
+          if ! grep -qF "$image " available; then
+            sdkmanager --install 'cmdline-tools;20.0' >cmdtools.log
+            export PATH="$ANDROID_HOME/cmdline-tools/20.0/bin:$PATH"
+            sdkmanager --list > available
+            grep 'system-images;android-37' available | head -24 || true
+          fi
           sdkmanager --install emulator "$image" > sdk.log || { tail -c 1200 sdk.log; exit 1; }
           echo no | avdmanager create avd -n fg -k "$image" --force
           nohup emulator -avd fg -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 2 -partition-size 5000 >emu.log 2>&1 </dev/null &
@@ -60,6 +62,7 @@ jobs:
           timeout 200 adb wait-for-device
           timeout 240 bash -ec 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]];do sleep 3;done'
           adb shell getprop ro.build.version.sdk
+          adb shell getconf PAGE_SIZE
           app=$(cat package.id)
           [[ "$app" == *.flynet15 ]]
           adb install --no-streaming update.apk
