@@ -35,10 +35,22 @@ jobs:
             grep 'system-images;android-37' available | head -24 || true
           fi
           sdkmanager --install emulator "$image" > sdk.log || { tail -c 1200 sdk.log; exit 1; }
-          echo no | avdmanager create avd -n fg -k "$image" --force
-          nohup emulator -avd fg -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 2 -partition-size 5000 >emu.log 2>&1 </dev/null &
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avds" ANDROID_USER_HOME="$HOME/.android"
+          mkdir -p "$ANDROID_AVD_HOME" "$ANDROID_USER_HOME"
+          echo no | avdmanager create avd --name fg --package "$image" --path "$ANDROID_AVD_HOME/fg.avd" --device pixel_6 --force
+          if ! test -s "$ANDROID_AVD_HOME/fg.avd/config.ini"; then
+            mkdir -p "$ANDROID_AVD_HOME/fg.avd"
+            printf '%s\n' 'AvdId=fg' 'abi.type=x86_64' 'hw.cpu.arch=x86_64' 'hw.lcd.width=720' 'hw.lcd.height=1280' 'hw.lcd.density=320' 'hw.keyboard=yes' "tag.id=$FLAVOR" "image.sysdir.1=system-images/android-37.0/$FLAVOR/x86_64/" > "$ANDROID_AVD_HOME/fg.avd/config.ini"
+          fi
+          printf 'avd.ini.encoding=UTF-8\npath=%s/fg.avd\ntarget=android-37\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/fg.ini"
+          emulator -list-avds
+          grep -E 'image.sysdir|hw.cpu.arch|abi.type' "$ANDROID_AVD_HOME/fg.avd/config.ini"
+          sed -i 's/^hw.lcd.width=.*/hw.lcd.width=720/;s/^hw.lcd.height=.*/hw.lcd.height=1280/' "$ANDROID_AVD_HOME/fg.avd/config.ini"
+          nohup emulator -avd fg -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader -memory 4096 -cores 2 -partition-size 5000 >emu.log 2>&1 </dev/null &
           echo $! > emulator.pid
           adb start-server
+          sleep 7
+          kill -0 "$(cat emulator.pid)" || { tail -35 emu.log; exit 1; }
       - name: Fetch only the verified public APKs
         env:
           GH_TOKEN: ${{ github.token }}
@@ -63,6 +75,7 @@ jobs:
           timeout 240 bash -ec 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]];do sleep 3;done'
           adb shell getprop ro.build.version.sdk
           adb shell getconf PAGE_SIZE
+          adb shell getprop ro.product.cpu.abilist
           app=$(cat package.id)
           [[ "$app" == *.flynet15 ]]
           adb install --no-streaming update.apk
