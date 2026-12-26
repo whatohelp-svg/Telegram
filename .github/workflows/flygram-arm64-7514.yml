@@ -1,0 +1,144 @@
+name: FlyGram 7514 ARM64 compatibility build
+
+on:
+  push:
+    branches: [codex/flygram-install-7514]
+    paths: [.github/workflows/flygram-arm64-7514.yml]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 1
+        persist-credentials: false
+        ref: f94cb5fc0cea370a6e0f570223a4123f9c361237
+
+    - name: Verify and reuse native libraries from the signed FlyGram 15.0 network APK
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        git submodule update --init --recursive --depth=1 -- TMessagesProj/lib/jlatexmath TMessagesProj_Modules/media
+        gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17508075807/zip" > recovery.zip
+        echo 'bfb118993ce969d4ea6574aef7bcc3bc172979ed80cbcffa4e63332b1cc40288  recovery.zip' | sha256sum --check
+        unzip -p recovery.zip FlyGram-15.0-network.apk > stable.apk
+        sha256sum stable.apk
+        python3 - <<'PY2'
+        from pathlib import Path
+        from zipfile import ZipFile
+
+        with ZipFile('stable.apk') as package:
+            for abi in ('arm64-v8a',):
+                lib = f'{abi}/libtmessages.49.so'
+                dest = Path('TMessagesProj/src/main/jniLibs') / lib
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                data = package.read('lib/' + lib)
+                assert b'tokaido.proxy.rlwy.net' in data and b'hopper.proxy.rlwy.net' not in data
+                assert b'MIIBCgKCAQEAyPeCEiYAG+reHrd66kn8enTPbmfztB5pf' in data
+                dest.write_bytes(data)
+                for entry in package.namelist():
+                    if entry.startswith(f'lib/{abi}/') and entry.endswith('.so'):
+                        package.extract(entry, 'stable-native')
+        for gradle_name in ('TMessagesProj/build.gradle', 'TMessagesProj_App/build.gradle'):
+            gradle = Path(gradle_name)
+            source = gradle.read_text().replace(" // ,", " //,")
+            for block in (
+                "    externalNativeBuild {\n        cmake {\n            path 'jni/CMakeLists.txt'\n        }\n    }\n",
+                "        externalNativeBuild {\n            cmake {\n                version '3.22.1'\n                arguments '-DANDROID_STL=c++_static', '-DANDROID_PLATFORM=android-23' //, '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'\n                targets 'tmessages.49'\n            }\n        }\n",
+            ):
+                source = source.replace(block, '')
+            assert 'externalNativeBuild' not in source, f'Unmatched CMake configuration in {gradle_name}'
+            gradle.write_text(source)
+        app = Path('TMessagesProj_App/build.gradle')
+        # Retain the package ID, versionCode and signing identity of 7514.
+        config = app.read_text()
+        abis = 'abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"'
+        assert config.count(abis) == 2
+        config = config.replace(abis, 'abiFilters "arm64-v8a"')
+        config = config.replace("debuggable true", "debuggable false").replace("jniDebuggable true", "jniDebuggable false")
+        app.write_text(config)
+        with app.open('a') as out:
+            out.write("""
+        tasks.matching { it.name == 'stripAfatDebugDebugSymbols' }.configureEach {
+            doLast {
+                outputs.files.asFileTree.matching { include '**/*.so' }.each { lib ->
+                    def original = rootProject.file("stable-native/lib/" + lib.parentFile.name + "/" + lib.name)
+                    java.nio.file.Files.copy(original.toPath(), lib.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                }
+            }
+        }
+        """)
+        PY2
+
+    - uses: actions/setup-java@v4
+      with:
+        java-version: '17'
+        distribution: temurin
+
+    - name: Check bounded gift purchases and partial failures
+      run: |
+        javac -d "$RUNNER_TEMP" TMessagesProj/src/main/java/org/telegram/ui/Stars/GiftBatchWindow.java tests/flygram/GiftBatchWindowTest.java
+        java -cp "$RUNNER_TEMP" org.telegram.ui.Stars.GiftBatchWindowTest
+
+    - name: Build and verify universal APK
+      env:
+        APP_ID: ${{ secrets.APP_ID }}
+        APP_HASH: ${{ secrets.APP_HASH }}
+      run: |
+        set -euo pipefail
+        [[ -n "$APP_ID" && -n "$APP_HASH" ]]
+        printf 'RISEGRAM_API_ID=%s\nRISEGRAM_API_HASH=%s\n' "$APP_ID" "$APP_HASH" > local.properties
+        chmod +x gradlew
+        ./gradlew :TMessagesProj_App:assembleAfatDebug --stacktrace
+        python3 - <<'PY2'
+        from pathlib import Path
+        from zipfile import ZipFile
+
+        binaries = list(Path('TMessagesProj_App/build/outputs/apk/afat/debug').glob('*.apk'))
+        assert len(binaries) == 1, binaries
+        with ZipFile(binaries[0]) as apk, ZipFile('stable.apk') as stable:
+            libs = {n for n in stable.namelist() if n.startswith('lib/arm64-v8a/') and n.endswith('.so')}
+            assert libs == {n for n in apk.namelist() if n.startswith('lib/') and n.endswith('.so')}
+            for lib in libs:
+                assert apk.read(lib) == stable.read(lib), lib
+        binaries[0].rename('FlyGram-15.0-network-update.apk')
+        PY2
+
+    - name: Verify Android signature
+      run: |
+        set -euo pipefail
+        sdk=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -type d -name '[0-9]*' | sort -V | tail -1)
+        "$sdk/apksigner" verify FlyGram-15.0-network-update.apk
+        for f in stable.apk FlyGram-15.0-network-update.apk; do
+          "$sdk/apksigner" verify --print-certs "$f" | grep "certificate SHA-256 digest" > "$f.digest"
+          "$sdk/aapt" dump badging "$f" | head -n 1 > "$f.identity" || test -s "$f.identity"
+        done
+        "$sdk/aapt" dump permissions FlyGram-15.0-network-update.apk > permissions.txt
+        grep -Fq "android.permission.INTERNET" permissions.txt
+        diff stable.apk.digest FlyGram-15.0-network-update.apk.digest
+        "$sdk/aapt" dump badging FlyGram-15.0-network-update.apk > all.txt
+        grep -q "^native-code: 'arm64-v8a'$" all.txt
+        if grep -qE '^application-debuggable|^testOnly' all.txt; then exit 1; fi
+        "$sdk/zipalign" -c -P 16 4 FlyGram-15.0-network-update.apk
+        python3 - <<'PY'
+        import re, pathlib
+        def apk(name):
+            return re.search(r"package: name='([^']+)' versionCode='(\d+)'", pathlib.Path(name+".identity").read_text()).groups()
+        old, before = apk("stable.apk")
+        new, after = apk("FlyGram-15.0-network-update.apk")
+        assert old == new and new.endswith('.flynet15') and int(after) == 75149 and int(after) > int(before)
+        PY
+
+        mv FlyGram-15.0-network-update.apk FlyGram-15.0-7514-arm64.apk
+        sha256sum FlyGram-15.0-7514-arm64.apk
+    - uses: actions/upload-artifact@v4
+      with:
+        name: FlyGram-15.0-7514-arm64
+        path: FlyGram-15.0-7514-arm64.apk
+        if-no-files-found: error
