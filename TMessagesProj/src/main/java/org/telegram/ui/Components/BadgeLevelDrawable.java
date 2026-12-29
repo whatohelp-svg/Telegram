@@ -48,6 +48,7 @@ public class BadgeLevelDrawable extends Drawable implements Drawable.Callback {
 
     public void setBadgeLevel(int level, boolean animated) {
         if (this.level != level || inner == null || outer == null) {
+            text.setTextSize(dp(level >= 100 ? 8 : 10));
             text.setText(level >= 0 ? Integer.toString(level) : "!", animated);
             setLevelIndex(getIndexByLevel(this.level = level));
             invalidateSelf();

@@ -205,6 +205,13 @@ public class TranscribeButton {
         if (parent == null) {
             return;
         }
+        if (!shouldBeOpen && !loading && FlySpeech.local(parent.getMessageObject())) {
+            pressed = false;
+            if (selectorDrawable != null) selectorDrawable.setState(StateSet.NOTHING);
+            parent.invalidate();
+            FlySpeech.voice(parent, parent.getMessageObject());
+            return;
+        }
         clickedToOpen = false;
         boolean processClick, toOpen = !shouldBeOpen;
         if (!shouldBeOpen) {

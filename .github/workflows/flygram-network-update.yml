@@ -98,32 +98,32 @@ jobs:
             assert libs == {n for n in apk.namelist() if n.startswith('lib/') and n.endswith('.so')}
             for lib in libs:
                 assert apk.read(lib) == stable.read(lib), lib
-        binaries[0].rename('FlyGram-15.0-7515-advent.apk')
+        binaries[0].rename('FlyGram-15.0-7516-advent.apk')
         PY2
 
     - name: Verify Android signature
       run: |
         set -euo pipefail
         sdk=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -type d -name '[0-9]*' | sort -V | tail -1)
-        "$sdk/apksigner" verify FlyGram-15.0-7515-advent.apk
-        for f in stable.apk FlyGram-15.0-7515-advent.apk; do
+        "$sdk/apksigner" verify FlyGram-15.0-7516-advent.apk
+        for f in stable.apk FlyGram-15.0-7516-advent.apk; do
           "$sdk/apksigner" verify --print-certs "$f" | grep "certificate SHA-256 digest" > "$f.digest"
           "$sdk/aapt" dump badging "$f" | head -n 1 > "$f.identity" || test -s "$f.identity"
         done
-        "$sdk/aapt" dump permissions FlyGram-15.0-7515-advent.apk > permissions.txt
+        "$sdk/aapt" dump permissions FlyGram-15.0-7516-advent.apk > permissions.txt
         grep -Fq "android.permission.INTERNET" permissions.txt
-        diff stable.apk.digest FlyGram-15.0-7515-advent.apk.digest
+        diff stable.apk.digest FlyGram-15.0-7516-advent.apk.digest
         python3 - <<'PY'
         import re, pathlib
         def apk(name):
             return re.search(r"package: name='([^']+)' versionCode='(\d+)'", pathlib.Path(name+".identity").read_text()).groups()
         old, before = apk("stable.apk")
-        new, after = apk("FlyGram-15.0-7515-advent.apk")
+        new, after = apk("FlyGram-15.0-7516-advent.apk")
         assert old == new and new.endswith('.flynet15') and int(after) > int(before)
         PY
 
     - uses: actions/upload-artifact@v4
       with:
-        name: FlyGram-15.0-7515-advent
-        path: FlyGram-15.0-7515-advent.apk
+        name: FlyGram-15.0-7516-advent
+        path: FlyGram-15.0-7516-advent.apk
         if-no-files-found: error

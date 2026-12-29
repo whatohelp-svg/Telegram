@@ -8,6 +8,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.view.View;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.LiteMode;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.Cells.TextCell;
@@ -48,6 +49,21 @@ public final class FlyWinterActivity extends BaseFragment {
         column.setPadding(dp(14), dp(18), dp(14), dp(32));
         scroll.addView(column);
         group();
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            TextCheckCell lens = new TextCheckCell(context, getResourceProvider());
+            lens.setTextAndCheck(ru ? "Жидкое стекло" : "Liquid Glass", LiteMode.isEnabledSetting(LiteMode.FLAG_LIQUID_GLASS), false);
+            lens.setBackground(Theme.getSelectorDrawable(false));
+            lens.setOnClickListener(v -> {
+                boolean enabled = !LiteMode.isEnabledSetting(LiteMode.FLAG_LIQUID_GLASS);
+                LiteMode.toggleFlag(LiteMode.FLAG_LIQUID_GLASS, enabled);
+                org.telegram.utils.glass.GlassEngine.getCurrentGlassSettings();
+                lens.setChecked(enabled);
+                android.widget.Toast.makeText(context, ru ? "Откройте профиль или чат заново. Эффект зависит от энергосбережения." :
+                        "Reopen the profile or chat. Battery saver can limit the effect.", android.widget.Toast.LENGTH_LONG).show();
+            });
+            section.addView(lens, -1, -2);
+            group();
+        }
         toggle("enabled", ru ? "Снег в приложении" : "Snow in FlyGram", false);
         slider("density", ru ? "Количество снежинок" : "Snowfall", 45);
         slider("speed", ru ? "Скорость падения" : "Fall speed", 35);

@@ -53,26 +53,26 @@ public final class ProfileButtonsGlass {
         PHOTO_MATRIX = matrix.getArray();
     }
 
-    /** Transparent: the color is the source's, the action buttons have no stroke and no shadow. */
+    /** Adaptive rim over the captured photo or peer tint. */
     public static final BlurredBackgroundColorProvider NO_COLORS = new BlurredBackgroundColorProvider() {
         @Override
         public int getShadowColor() {
-            return 0;
+            return GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled ? 0x22000000 : 0;
         }
 
         @Override
         public int getBackgroundColor() {
-            return 0;
+            return GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled ? 0x12091928 : 0;
         }
 
         @Override
         public int getStrokeColorTop() {
-            return 0;
+            return GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled ? 0x5cffffff : 0;
         }
 
         @Override
         public int getStrokeColorBottom() {
-            return 0;
+            return GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled ? 0x209dccff : 0;
         }
     };
 
@@ -85,7 +85,7 @@ public final class ProfileButtonsGlass {
     private final Source actionsSource;
     private final Source headerSource;
 
-    /** The action buttons and the music pills: no lens, the buttons are flat. */
+    /** The action buttons and music pills use the same adaptive lens as the header. */
     public final BlurredBackgroundDrawableViewFactory actionsFactory;
     /** The header's buttons: the lens of the simple screens, their glass once the header is one. */
     public final BlurredBackgroundDrawableViewFactory headerFactory;
@@ -115,6 +115,7 @@ public final class ProfileButtonsGlass {
         headerSource = new Source(new SettingsSource(simpleGlass.factory));
 
         actionsFactory = createFactory(engine, actionsSource);
+        actionsFactory.setLiquidGlassEffectAllowed(true);
         headerFactory = createFactory(engine, headerSource);
         headerFactory.setLiquidGlassEffectAllowed(true);
 
