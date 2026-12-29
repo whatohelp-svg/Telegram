@@ -81,7 +81,7 @@ jobs:
       - name: Exercise fresh install and 7517 update
         run: |
           set -euo pipefail
-          trap 'tail -25 emu.log; timeout 10 adb logcat -d -s PackageManager PackageInstaller | tail -40' ERR
+          trap 'tail -25 emu.log; timeout 10 adb logcat -b crash -d | tail -50; timeout 10 adb logcat -d -s PackageManager PackageInstaller | tail -20' ERR
           kill -0 "$(cat emulator.pid)"
           timeout 100 adb wait-for-device
           timeout 240 bash -ec 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]];do sleep 3;done'
@@ -89,13 +89,28 @@ jobs:
           adb shell getconf PAGE_SIZE
           app=$(cat package.id)
           [[ "$app" == *.flynet15 ]]
-          adb install --no-streaming update.apk
-          adb shell dumpsys package "$app" | grep 'versionCode='
-          adb uninstall "$app"
-          adb install --no-streaming prior.apk
-          adb install --no-streaming -r update.apk
-          adb shell dumpsys package "$app" | grep 'versionCode='
+          sleep 30
+          adb shell df -h /data
           adb shell input keyevent 82
+          adb shell pm path android
+          install_and_check() {
+            local apk=$1 code=$2
+            for attempt in 1 2 3; do
+              if timeout 100 adb install -r --streaming "$apk"; then
+                adb shell dumpsys package "$app" > current.txt
+                grep "versionCode=$code " current.txt
+                return
+              fi
+              adb logcat -d -b crash | tail -25 || true
+              sleep 15
+              timeout 30 adb wait-for-device
+            done
+            return 1
+          }
+          install_and_check update.apk 75189
+          adb uninstall "$app"
+          install_and_check prior.apk 75179
+          install_and_check update.apk 75189
           component=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$app" | tail -1 | tr -d '\r')
           [[ "$component" == "$app/"* ]]
           adb shell am start -W -n "$component" | tee launch.log
