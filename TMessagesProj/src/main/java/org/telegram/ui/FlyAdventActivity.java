@@ -22,7 +22,7 @@ public final class FlyAdventActivity extends BaseFragment {
     private LinearLayout body;
     private long actor;
     private int generation;
-    private boolean busy;
+    private boolean busy, paused;
     private final Runnable refresh = () -> request(null);
 
     @Override public View createView(Context context) {
@@ -44,11 +44,13 @@ public final class FlyAdventActivity extends BaseFragment {
     }
 
     @Override public void onPause() {
+        paused = true;
         super.onPause();
         AndroidUtilities.cancelRunOnUIThread(refresh);
     }
 
     @Override public void onResume() {
+        paused = false;
         super.onResume();
         if (generation > 0 && !busy) request(null);
     }
@@ -173,6 +175,6 @@ public final class FlyAdventActivity extends BaseFragment {
         body.addView(rules,-1,-2);
         FlyPanel.primary(body, "Обновить", refresh);
         long delay = Math.max(2L, data.optLong("next") - data.optLong("now") + 1);
-        if (today <= 21) AndroidUtilities.runOnUIThread(refresh, 1000L * Math.min(delay, today > 0 && seconds < 1200 ? 65 : 86400));
+        if (!paused && today <= 21) AndroidUtilities.runOnUIThread(refresh, 1000L * Math.min(delay, today > 0 && seconds < 1200 ? 65 : 86400));
     }
 }

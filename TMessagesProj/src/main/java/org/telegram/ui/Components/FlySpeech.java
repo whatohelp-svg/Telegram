@@ -46,6 +46,7 @@ public final class FlySpeech {
     private final ChatActivityEnterView composer;
     private final File audio;
     private final TextView body, status, start, language, insert;
+    private final android.widget.Chronometer timer;
     private final String[] codes = {"ru-RU", "en-US", "kk-KZ"};
     private final String[] labels = {"Русский", "English", "Қазақша"};
     private int index, generation;
@@ -129,6 +130,12 @@ public final class FlySpeech {
             language.setText(labels[index] + " ⌄");
         });
         top.addView(language);
+        timer = new android.widget.Chronometer(a);
+        timer.setTextColor(0xffe4f3ff);
+        timer.setGravity(Gravity.CENTER);
+        timer.setTextSize(14);
+        timer.setVisibility(View.GONE);
+        top.addView(timer, dp(62), dp(48));
         start = pill(file == null ? "Диктовать" : "Расшифровать", 0xff168ce1);
         top.addView(start, new LinearLayout.LayoutParams(0, -2, 1));
         panel.addView(top);
@@ -173,7 +180,12 @@ public final class FlySpeech {
             if (engine == null) begin();
             else if (audio != null) finish("Остановлено");
             else {
-                engine.stopListening();
+                try {
+                    engine.stopListening();
+                } catch (RuntimeException e) {
+                    finish("Остановлено");
+                    return;
+                }
                 start.setEnabled(false);
                 status.setText("Обработка…");
                 status.removeCallbacks(timeout);
@@ -185,6 +197,8 @@ public final class FlySpeech {
     }
 
     private void release() {
+        timer.stop();
+        timer.setVisibility(View.GONE);
         generation++;
         status.removeCallbacks(timeout);
         if (writer != null) writer.interrupt();
@@ -201,7 +215,7 @@ public final class FlySpeech {
     private void finish(String message) {
         release();
         status.setText(message);
-        start.setText(audio == null ? "Диктовать" : "Повторить");
+        start.setText(audio != null ? "Повторить" : transcript.isEmpty() ? "Диктовать" : "Продолжить");
         language.setEnabled(true);
         start.setEnabled(true);
         if (composer != null && !transcript.isEmpty()) insert.setVisibility(View.VISIBLE);
@@ -218,12 +232,17 @@ public final class FlySpeech {
             return;
         }
         final int id = ++generation;
-        final StringBuilder completed = new StringBuilder();
+        final StringBuilder completed = new StringBuilder(audio == null ? transcript : "");
+        if (audio == null) {
+            timer.setBase(android.os.SystemClock.elapsedRealtime());
+            timer.setVisibility(View.VISIBLE);
+            timer.start();
+        }
         language.setEnabled(false);
         insert.setVisibility(View.GONE);
-        transcript = "";
-        body.setText(audio == null ? "Голосовой ввод…" : "Распознавание…");
-        start.setText("Остановить");
+        transcript = completed.toString();
+        if (transcript.isEmpty()) body.setText(audio == null ? "Голосовой ввод…" : "Распознавание…");
+        start.setText(audio == null ? "Пауза" : "Стоп");
         status.setText(labels[index] + " · на устройстве");
         try {
             engine = SpeechRecognizer.createOnDeviceSpeechRecognizer(activity);

@@ -334,6 +334,13 @@ public class LiteMode {
             }
         }
 
+        // Preserve explicit power settings and legacy upgrades.
+        if (android.os.Build.VERSION.SDK_INT >= 33 && defaultValue == PRESET_HIGH &&
+                !preferences.contains("lite_mode") && !preferences.contains("light_mode") &&
+                !preferences.contains("lite_mode2") && !preferences.contains("lite_mode3") &&
+                !preferences.contains("lite_mode4") && !preferences.contains("lite_mode5")) {
+            defaultValue |= FLAG_LIQUID_GLASS;
+        }
         int prevValue = value;
         value = preferences.getInt("lite_mode6", defaultValue);
         if (loaded) {

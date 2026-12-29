@@ -39,7 +39,7 @@ final class FlyAdventPresence {
             return;
         }
         if (sleepingUser == id && sleepUntil > SystemClock.elapsedRealtime()) {
-            AndroidUtilities.runOnUIThread(tick, sleepUntil - SystemClock.elapsedRealtime());
+            AndroidUtilities.runOnUIThread(tick, Math.min(60000L, sleepUntil - SystemClock.elapsedRealtime()));
             return;
         }
         if (account != selected || user != id) recording = false;
@@ -64,7 +64,7 @@ final class FlyAdventPresence {
                 sleepUntil = SystemClock.elapsedRealtime() + Math.min(seconds + 1, 86400) * 1000L;
                 recording = false;
                 AndroidUtilities.cancelRunOnUIThread(tick);
-                AndroidUtilities.runOnUIThread(tick, Math.max(1000L, sleepUntil - SystemClock.elapsedRealtime()));
+                AndroidUtilities.runOnUIThread(tick, Math.min(60000L, Math.max(1000L, sleepUntil - SystemClock.elapsedRealtime())));
             }
         });
     }

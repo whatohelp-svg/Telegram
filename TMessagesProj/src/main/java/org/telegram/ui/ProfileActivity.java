@@ -12544,7 +12544,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             actionsView.beginApplyingActions();
             actionsView.set(ProfileActionsView.KEY_SHARE, shareAction);
             actionsView.set(ProfileActionsView.KEY_CALL, callItemVisible);
-            actionsView.set(ProfileActionsView.KEY_VIDEO, videoCallItemVisible);
+            // Keep the four primary actions stable when a video call is available.
+            boolean videoInMenu = giftAction && videoCallItemVisible && userId != 0 && otherItem != null;
+            if (videoInMenu) {
+                otherItem.addSubItem(video_call_item, R.drawable.msg_videocall, LocaleController.getString(R.string.VideoCall));
+            }
+            actionsView.set(ProfileActionsView.KEY_VIDEO, videoCallItemVisible && !videoInMenu);
             actionsView.set(ProfileActionsView.KEY_DISCUSS, discussAction);
             actionsView.set(ProfileActionsView.KEY_LEAVE, leaveAction);
             actionsView.set(ProfileActionsView.KEY_STORY, addStoryAction);
