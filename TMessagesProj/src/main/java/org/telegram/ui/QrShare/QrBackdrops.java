@@ -103,7 +103,9 @@ public final class QrBackdrops {
                 backdrops = (TLRPC.TL_shareThemeBackdrops) res;
                 save();
             }
-            refreshed = res != null;
+            // This FlyGram server may not implement optional QR theme packs.
+            // Keep saved themes and avoid retrying a permanent error on every view.
+            refreshed = res != null || (err != null && "NOT_IMPLEMENTED".equals(err.text));
             final ArrayList<Runnable> done = new ArrayList<>(callbacks);
             callbacks.clear();
             for (Runnable r : done) {

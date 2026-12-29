@@ -99,6 +99,7 @@ public final class FlyWinterActivity extends BaseFragment {
             help.setPadding(dp(15),dp(12),dp(15),dp(12));
             column.addView(help);
         } else {
+            holidayRow(context, ru ? "Адвент-календарь" : "Advent calendar", () -> presentFragment(new FlyAdventActivity()), true);
             holidayRow(context, ru ? "Тайный Санта" : "Secret Santa", () -> openWinter(true), true);
             holidayRow(context, ru ? "Трейды" : "Trades", () -> openWinter(false), true);
             holidayRow(context, ru ? "Обмен GRAM" : "Exchange GRAM", () -> presentFragment(new RiseGramEarningsActivity()), false);

@@ -1217,6 +1217,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             return;
         }
         switchingAccount = true;
+        adventPresence.pause();
 
         ConnectionsManager.getInstance(currentAccount).setAppPaused(true, false);
         UserConfig.selectedAccount = account;
@@ -1254,6 +1255,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             showTosActivity(account, UserConfig.getInstance(account).unacceptedTermsOfService);
         }
         updateCurrentConnectionState(currentAccount);
+        if (isResumed) adventPresence.resume();
 
         switchingAccount = false;
     }
@@ -6883,6 +6885,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @Override
     protected void onPause() {
+        adventPresence.pause();
         super.onPause();
         isResumed = false;
         WidgetMedia.onAppPaused(true);
@@ -6936,6 +6939,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         //}
     }
 
+    private final FlyAdventPresence adventPresence = new FlyAdventPresence();
     private boolean isStarted;
 
     @Override
@@ -7196,6 +7200,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     @Override
     protected void onResume() {
         super.onResume();
+        adventPresence.resume();
         WidgetMedia.onAppPaused(false);
         isResumed = true;
         PipCoordinator.getInstance().onActivityResume(this);
