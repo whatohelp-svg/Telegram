@@ -122,10 +122,19 @@ jobs:
           install_and_check prior.apk 75179
           install_and_check update.apk 75189
           wait_for_android
-          adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$app"
-          adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$app" | tee launch.log
+          for attempt in 1 2 3; do
+            wait_for_android
+            adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$app" | tee component.log
+            if grep -Fq "$app/org.telegram.messenger.DefaultIcon" component.log && timeout 60 adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$app/org.telegram.messenger.DefaultIcon" | tee launch.log && grep -q 'Status: ok' launch.log; then
+              sleep 8
+              if adb shell pidof "$app"; then
+                echo "Launch confirmed"
+                break
+              fi
+              adb logcat -b crash -d | grep -F "Process: $app," && exit 1
+            fi
+            sleep 12
+          done
           grep -q 'Status: ok' launch.log
-          sleep 8
           adb shell pidof "$app"
-          adb shell input keyevent 3
           adb emu kill
