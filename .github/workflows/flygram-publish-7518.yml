@@ -1,0 +1,44 @@
+name: Publish verified FlyGram Android 7518
+on:
+  push:
+    branches: [codex/flygram-7518-publish]
+    paths: [.github/workflows/flygram-publish-7518.yml]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'whatohelp-svg/Telegram'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: whatohelp-svg/Telegram
+      TARGET: 8ce7d18a9379b4a348333270e45a24cfb4799bbe
+    steps:
+      - name: Verify the exact signed artifact before upload
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GH_REPO/actions/runs/52608192832 --jq '.conclusion + ":" + .head_sha')" = "success:$TARGET"
+          test "$(gh api repos/$GH_REPO/actions/jobs/162807646665 --jq '.conclusion + ":" + .head_sha')" = "success:2f9e0bb7c5c235de20d4dbe1c69c87408cb33a13"
+          gh api repos/$GH_REPO/actions/artifacts/18182207600/zip > signed.zip
+          echo '9ccb0baf1c4b9a5cbaa4d2bf404bb2a8183f5341eb6f152118aac9093cfd1586  signed.zip' | sha256sum -c -
+          unzip -p signed.zip FlyGram-15.0-7518-advent.apk > FlyGram-15.0-7518.apk
+          echo '7e733a59ade31c6e235e57b734105e745f3167c7534a5ef2378f8925be8b72ad  FlyGram-15.0-7518.apk' | sha256sum -c -
+          cat > notes.md <<'NOTES'
+          ## FlyGram 15.0 для Android · 7518
+
+          - При записи голосового сообщения над таймером появилась строка распознавания. Удерживайте микрофон и сдвиньте вверх для фиксации. Нажмите на распознанный текст, чтобы скопировать его. Кнопка отправки по-прежнему отправляет аудио. Язык можно сменить рядом с шестерёнкой, а автозапуск отключить в настройках строки.
+          - Для живой расшифровки нужен Android 13 или новее и системный офлайн-распознаватель с поддержкой аудиопотока и выбранного языка. Доступны русский, казахский и английский. Панель скрывается при паузе, отмене и отправке. Секретные чаты и одноразовый режим исключены.
+          - В Money теперь есть вкладки GRAM и «Звёзды». Вкладка «Звёзды» показывает вашу карту, позволяет менять цвет и перемещать наклейки, а кнопка «Мои звёзды» открывает операции. Баланс и настройки оформления карты звёзд доступны только владельцу.
+          - В «Новостях» собраны последние загруженные записи каналов. Есть поиск, фильтр по папкам и переключатель архива. Контакты открываются кнопкой справа или через удержание вкладки.
+          - В профиле обновлены кнопки действий и оформление подарков. Исправлено наложение мини-плеера на нижнюю панель, уменьшен поворот карты. В меню вложений «Статья» теперь рядом с геопозицией, если редактор доступен в чате.
+          - Это обновление Android. Сроки адвент-календаря и балансы не меняются.
+
+          На эмуляторе Android 16 проверены чистая установка, обновление с 7517 и запуск. На Android 17 проверены чистая установка и обновление на конфигурациях 4 и 16 КБ. Запуск на Android 17 пока не подтверждён из-за сбоя графической службы эмулятора. Распознавание на конкретных устройствах зависит от системной службы и пакетов языка.
+
+          SHA-256
+
+          `7e733a59ade31c6e235e57b734105e745f3167c7534a5ef2378f8925be8b72ad`
+          NOTES
+          gh release create android-v15.0-7518 FlyGram-15.0-7518.apk --repo "$GH_REPO" --target "$TARGET" --title "FlyGram 15.0 · Android 7518" --notes-file notes.md
