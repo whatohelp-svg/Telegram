@@ -3837,11 +3837,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     else showDialog(new ProfileWalletCardDialog(ProfileActivity.this,balanceView,holder,gram));
                 });
                 options.add(R.drawable.menu_stars_gift,"Звёзды",()-> {
-                    org.telegram.tgnet.tl.TL_wallet.card layout = org.telegram.ui.Wallet.FlyStarsCardActivity.profileLayout(
+                    org.telegram.tgnet.tl.TL_wallet.card layout = org.telegram.ui.Wallet.FlyStarsPanel.profileLayout(
                             currentAccount,holder,gram);
                     showDialog(new ProfileWalletCardDialog(ProfileActivity.this,balanceView,holder,layout,true));
                 });
-                if (own) options.add(R.drawable.msg_sticker,"Оформление звёзд",()->presentFragment(new org.telegram.ui.Wallet.FlyStarsCardActivity()));
+                if (own) options.add(R.drawable.msg_sticker,"Оформление звёзд",()->presentFragment(new org.telegram.ui.Wallet.WalletActivity().openStars()));
                 options.show();
             });
             musicView.setColor(peerColor);

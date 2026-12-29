@@ -267,7 +267,7 @@ public class ProfileWalletCardDialog extends Dialog {
         send.setUseWrapContent(true);
         send.setPadding(dp(16), 0, dp(16), 0);
         send.setRoundRadius(19);
-        final String buttonText = stars ? (isSelf ? "Мои звёзды" : "Подарить звёзды")
+        final String buttonText = stars ? (isSelf ? "Звёзды в Money" : "Подарить звёзды")
                 : showSendMoney ? "Отправить GRAM" : "Открыть Money";
         if (!showSendMoney) {
             send.setText(buttonText, false);
@@ -285,7 +285,7 @@ public class ProfileWalletCardDialog extends Dialog {
         sendPill.setOnClickListener(v -> {
             if (dismissing) return;
             if (stars) {
-                if (isSelf) afterDismiss = () -> fragment.presentFragment(new org.telegram.ui.Stars.StarsIntroActivity());
+                if (isSelf) afterDismiss = () -> fragment.presentFragment(new WalletActivity().openStars());
                 else afterDismiss = () -> {
                     org.telegram.ui.Stars.StarsIntroActivity.GiftStarsSheet sheet =
                         new org.telegram.ui.Stars.StarsIntroActivity.GiftStarsSheet(fragment.getContext(), fragment.getResourceProvider(),user,()->{});
@@ -356,16 +356,16 @@ public class ProfileWalletCardDialog extends Dialog {
         // Opening overshoots a bit on move, scale and rotation; closing just eases back.
         final float bounce = springy ? spring(settleT) : settle;
         final float w = card.getWidth(), h = card.getHeight();
-        final float startScale = Math.max(.2f, Math.min(1f, source.width() / Math.max(1, h)));
+        final float startScale = Math.max(.2f, Math.min(1f, source.width() / Math.max(1, w)));
         final float scale = AndroidUtilities.lerp(startScale, 1f, bounce);
         final float clipY = source.centerY() - rootLocation[1];
-        final float verticalHeight = w * startScale;
+        final float verticalHeight = h * startScale;
         final float startCenterX = source.centerX() - rootLocation[0];
         final float startCenterY = clipY - verticalHeight / 2f + verticalHeight * slide;
         final float endCenterX = card.getLeft() + w / 2f, endCenterY = card.getTop() + h / 2f;
         final float centerX = AndroidUtilities.lerp(startCenterX, endCenterX, bounce);
         final float centerY = AndroidUtilities.lerp(startCenterY, endCenterY, bounce);
-        final float rotation = -90 * (1 - bounce);
+        final float rotation = -9 * (1 - settle);
         final float cos = (float) Math.cos(Math.toRadians(rotation)), sin = (float) Math.sin(Math.toRadians(rotation));
         // Pivot the tilt on the balance slot, so the part still near it stays small and the part already out
         // grows toward the viewer. The pivot drifts back to the card center as it settles.
@@ -380,7 +380,7 @@ public class ProfileWalletCardDialog extends Dialog {
         card.setScaleX(scale);
         card.setScaleY(scale);
         card.setRotation(rotation);
-        card.setRotationX(35 * (1 - bounce));
+        card.setRotationX(12 * (1 - settle));
         card.setTranslationX(centerX - card.getLeft() - pivotX + scale * (cos * fromCenterX - sin * fromCenterY));
         card.setTranslationY(centerY - card.getTop() - pivotY + scale * (sin * fromCenterX + cos * fromCenterY));
         card.setAlpha(progress > 0 ? 1 : 0);

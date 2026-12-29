@@ -618,6 +618,30 @@ public class ChatActivityEnterView extends FrameLayout implements
     private boolean isInVideoMode;
     @Nullable
     private FrameLayout recordPanel;
+    private FlyLiveVoice liveVoice;
+
+    private void hideLiveVoice() {
+        if (liveVoice != null) {
+            liveVoice.close();
+            liveVoice = null;
+        }
+    }
+
+    private void showLiveVoice() {
+        if (liveVoice != null || !recordingAudioVideo || isInVideoMode() || isPaused || voiceOnce ||
+                parentFragment == null || parentActivity == null || recordPanel == null ||
+                DialogObject.isEncryptedDialog(dialog_id) || destroyed ||
+                MediaController.getInstance().getRecordingGuid() != recordingGuid) return;
+        View root = parentActivity.findViewById(android.R.id.content);
+        if (root instanceof FrameLayout && isAttachedToWindow()) {
+            liveVoice = new FlyLiveVoice((FrameLayout) root, this, currentAccount, recordingGuid);
+        }
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        hideLiveVoice();
+        super.onDetachedFromWindow();
+    }
     @Nullable
     public FrameLayout recordedAudioPanel;
     @Nullable
@@ -1287,6 +1311,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
 
         public void showPauseHint() {
+            if (liveVoice != null) return;
             if (MessagesController.getGlobalMainSettings().getInt("voicepausehint", 0) > 3) {
                 return;
             }
@@ -1875,6 +1900,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     return true;
                 } else if (oncePressed && onceRect.contains(x, y)) {
                     voiceOnce = !voiceOnce;
+                    if (voiceOnce) hideLiveVoice(); else showLiveVoice();
                     periodDrawable.setValue(1, voiceOnce, true);
                     MediaDataController.getInstance(currentAccount).toggleDraftVoiceOnce(dialog_id, parentFragment != null && parentFragment.isTopic ? parentFragment.getTopicId() : 0, voiceOnce);
                     if (voiceOnce) {
@@ -6289,6 +6315,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
         sendButtonVisible = true;
         startLockTransition();
+        showLiveVoice();
     }
 
     public void cancelRecordingAudioVideo() {
@@ -6591,6 +6618,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     public void onDestroy() {
+        hideLiveVoice();
         if (audioTimelineView != null) {
             audioTimelineView.destroy();
         }
@@ -6717,6 +6745,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     private Runnable hideKeyboardRunnable;
 
     public void onPause() {
+        hideLiveVoice();
         isPaused = true;
         if (senderSelectPopupWindow != null) {
             senderSelectPopupWindow.setPauseNotifications(false);
@@ -6735,6 +6764,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     public void onResume() {
         isPaused = false;
+        showLiveVoice();
         if (hideKeyboardRunnable != null) {
             AndroidUtilities.cancelRunOnUIThread(hideKeyboardRunnable);
             hideKeyboardRunnable = null;
@@ -8934,6 +8964,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     private int lastRecordState;
     protected void updateRecordInterface(int recordState, boolean animated) {
+        if (recordState != RECORD_STATE_ENTER || !recordingAudioVideo) hideLiveVoice();
         if (moveToSendStateRunnable != null) {
             AndroidUtilities.cancelRunOnUIThread(moveToSendStateRunnable);
             moveToSendStateRunnable = null;
@@ -13592,6 +13623,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (guid != recordingGuid) {
                 return;
             }
+            hideLiveVoice();
             if (recordingAudioVideo) {
                 recordingAudioVideo = false;
                 if (id == NotificationCenter.recordStopped) {
@@ -13639,11 +13671,15 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (recordDot != null) {
                 recordDot.enterAnimation = false;
             }
+            if (audio) showLiveVoice();
         } else if (id == NotificationCenter.recordPaused) {
+            if (MediaController.getInstance().getRecordingGuid() != recordingGuid) return;
+            hideLiveVoice();
             recordingAudioVideo = false;
             audioToSend = null;
             videoToSendMessageObject = null;
         } else if (id == NotificationCenter.recordResumed) {
+            if (MediaController.getInstance().getRecordingGuid() != recordingGuid) return;
             audioToSend = null;
             videoToSendMessageObject = null;
             if (recordTimerView != null) {
@@ -13652,6 +13688,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             checkSendButton(true);
             recordingAudioVideo = true;
             updateRecordInterface(RECORD_STATE_ENTER, true);
+            showLiveVoice();
         } else if (id == NotificationCenter.audioDidSent) {
             int guid = (Integer) args[0];
             if (guid != recordingGuid) {
@@ -14329,7 +14366,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
             slideToCancelString = getString(R.string.SlideToCancel2);
 
-            cancelString = getString("Cancel", R.string.Cancel).toUpperCase();
+            cancelString = getString("Cancel", R.string.Cancel);
 
             cancelCharOffset = slideToCancelString.indexOf(cancelString);
 
@@ -14436,7 +14473,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
             float offsetY = enableTransition ? 0 : cancelToProgress * dp(12);
 
-            if (cancelToProgress != 1) {
+            if (cancelToProgress < 0.5f) {
                 int slideDelta = (int) (-getMeasuredWidth() / 4 * (1f - slideProgress) + recordCircle.getTranslationX() * 0.3f);
                 canvas.save();
                 canvas.clipRect((recordTimerView == null ? 0 : recordTimerView.getLeftProperty()) + dp(4), 0, getMeasuredWidth(), getMeasuredHeight());
@@ -14464,7 +14501,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
             cancelRect.set((int) xi, (int) yi, (int) (xi + cancelLayout.getWidth()), (int) (yi + cancelLayout.getHeight()));
             cancelRect.inset(-dp(16), -dp(16));
-            if (cancelToProgress > 0) {
+            if (cancelToProgress >= 0.5f) {
                 selectableBackground.setBounds(
                         getMeasuredWidth() / 2 - w, getMeasuredHeight() / 2 - w,
                         getMeasuredWidth() / 2 + w, getMeasuredHeight() / 2 + w

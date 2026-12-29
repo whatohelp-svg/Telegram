@@ -1158,8 +1158,12 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     private boolean audioRecorderPaused;
     private AudioRecord audioRecorder;
     public TLRPC.TL_document recordingAudio;
-    private int recordingGuid = -1;
-    private int recordingCurrentAccount;
+    private volatile int recordingGuid = -1;
+    private volatile int recordingCurrentAccount;
+
+    public void offerVoicePcm(java.nio.ByteBuffer buffer, int bytes, int rate) {
+        FlyRecordingFeed.offer(recordingCurrentAccount, recordingGuid, buffer, bytes, rate);
+    }
     private File recordingPrevAudioFile;
     private File recordingAudioFile;
     private long recordStartTime;
@@ -1214,6 +1218,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                 int len = audioRecorder.read(buffer, buffer.capacity());
                 if (len > 0) {
                     buffer.limit(len);
+                    offerVoicePcm(buffer, len, sampleRate);
                     double sum = 0;
                     try {
                         long newSamplesCount = samplesCount + len / 2;

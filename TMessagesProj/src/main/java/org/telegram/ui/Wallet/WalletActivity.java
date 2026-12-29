@@ -309,6 +309,80 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         if (listView != null && listView.adapter != null) updateHistory(true);
     };
 
+    private boolean starsSelected;
+    private FlyStarsPanel starsPanel;
+    private FrameLayout moneyPages;
+    private View gramPage, starsPage;
+    private final TextView[] moneyTabs = new TextView[2];
+
+    public WalletActivity openStars() {
+        starsSelected = true;
+        return this;
+    }
+
+    private View createMoneyPages(Context context, View wallet) {
+        if (starsPanel != null) starsPanel.dispose();
+        starsPage = null;
+        starsPanel = null;
+        LinearLayout stack = new LinearLayout(context);
+        stack.setOrientation(LinearLayout.VERTICAL);
+        stack.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
+        LinearLayout strip = new LinearLayout(context);
+        strip.setPadding(dp(3),dp(3),dp(3),dp(3));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(24));
+        bg.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
+        strip.setBackground(bg);
+        for (int i=0; i<2; i++) {
+            final boolean stars = i==1;
+            TextView tab = moneyTabs[i] = new TextView(context);
+            tab.setText(stars ? "★  Звёзды" : "◆  GRAM");
+            tab.setTextSize(15);
+            tab.setGravity(Gravity.CENTER);
+            tab.setTypeface(AndroidUtilities.bold());
+            tab.setOnClickListener(v -> selectMoney(stars));
+            strip.addView(tab,new LinearLayout.LayoutParams(0,dp(39),1));
+        }
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1,dp(45));
+        params.setMargins(dp(16),dp(5),dp(16),dp(6));
+        stack.addView(strip,params);
+        moneyPages = new FrameLayout(context);
+        moneyPages.addView(gramPage=wallet,-1,-1);
+        stack.addView(moneyPages,new LinearLayout.LayoutParams(-1,0,1));
+        selectMoney(starsSelected);
+        return stack;
+    }
+
+    private void selectMoney(boolean stars) {
+        starsSelected = stars;
+        if (stars && starsPage==null) {
+            starsPanel = new FlyStarsPanel(this);
+            starsPage = starsPanel.createView(moneyPages.getContext());
+            moneyPages.addView(starsPage,-1,-1);
+        }
+        if (stars && historySearchTabs!=null) historySearchTabs.dismissKeyboard();
+        gramPage.setVisibility(stars ? View.INVISIBLE : View.VISIBLE);
+        if (starsPage!=null) starsPage.setVisibility(stars ? View.VISIBLE : View.GONE);
+        scanItem.setVisibility(stars ? View.GONE : View.VISIBLE);
+        actionBarBalance.setVisibility(stars ? View.INVISIBLE : View.VISIBLE);
+        balanceOverlay.setVisibility(stars ? View.INVISIBLE : View.VISIBLE);
+        if (stars && actionBar.getTitleTextView()!=null) {
+            actionBar.getTitleTextView().setAlpha(1f);
+            actionBar.getTitleTextView().setTranslationY(0);
+        }
+        if (!stars) listView.post(this::updateBalancePosition);
+        for (int i=0;i<2;i++) {
+            TextView v=moneyTabs[i];
+            boolean selected=(i==1)==stars;
+            v.setSelected(selected);
+            GradientDrawable pill = new GradientDrawable();
+            pill.setCornerRadius(dp(22));
+            pill.setColor(selected ? (stars ? 0xffffce61 : 0xff1979c2) : 0);
+            v.setTextColor(selected ? (stars ? 0xff38250c : 0xffffffff) : getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+            v.setBackground(pill);
+        }
+    }
+
     @Override
     protected CharSequence getTitle() {
         return "Money";
@@ -350,7 +424,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         scanItem.setOnClickListener(v -> openWalletQrScanner());
         menu.addItem(1, R.drawable.ic_ab_other).setOnClickListener(v -> {
             ItemOptions options = ItemOptions.makeOptions(WalletActivity.this, v, true);
-            options.add(R.drawable.msg_sticker, "★ Карточка звёзд", () -> presentFragment(new FlyStarsCardActivity()));
+            options.add(R.drawable.msg_sticker, "★ Карточка звёзд", () -> selectMoney(true));
             options.add(R.drawable.msg_sticker, "Казино · без ставок", () -> presentFragment(new FlyReelsActivity()));
             options.add(R.drawable.ic_gram, "Обмен GRAM и звёзд", () -> presentFragment(new org.telegram.ui.RiseGramEarningsActivity()));
             options.add(R.drawable.msg_sticker, "Fragment", () -> Browser.openUrl(context, BuildVars.RISEGRAM_API_URL + "/market/"));
@@ -722,7 +796,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         actionBar.post(this::attachBalanceOverlay);
         listView.post(this::updateBalancePosition);
 
-        return fragmentView;
+        return fragmentView = createMoneyPages(context,nestedLayout);
     }
 
     // A gift picked deep in the list: the card floats down over it from the top, a bit smaller.
@@ -1598,6 +1672,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
     }
 
     private void updateBalancePosition() {
+        if (starsSelected) return;
         if (listView == null || card == null || balanceLayout == null
                 || actionBarBalanceAnchor == null
                 || balanceOverlay == null
@@ -3761,6 +3836,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
 
     @Override
     public void onFragmentDestroy() {
+        if (starsPanel!=null) starsPanel.dispose();
         destroyScanOverlay();
         AndroidUtilities.cancelRunOnUIThread(hideCardFloat);
         if (cardFloatAnimator != null) cardFloatAnimator.cancel();

@@ -1,0 +1,211 @@
+package org.telegram.ui;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextUtils;
+import android.text.TextWatcher;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.*;
+import java.util.ArrayList;
+import java.util.Locale;
+import org.telegram.messenger.*;
+import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.Theme;
+import static org.telegram.messenger.AndroidUtilities.dp;
+
+/** A lightweight view of channel posts already synced for this account. */
+public final class FlyNewsActivity extends BaseFragment implements MainTabsActivity.TabFragmentDelegate,
+        NotificationCenter.NotificationCenterDelegate {
+    private SharedPreferences prefs;
+    private TextView all, folders, empty;
+    private EditText search;
+    private ListView list;
+    private boolean filtered;
+    private final ArrayList<MessageObject> posts = new ArrayList<>();
+    private final Runnable refresh = this::rebuild;
+
+    private GradientDrawable pill(int color) {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(color);
+        bg.setCornerRadius(dp(22));
+        return bg;
+    }
+
+    private TextView label(String title, int size) {
+        TextView t = new TextView(getContext());
+        t.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+        t.setTextSize(size);
+        t.setText(title);
+        t.setGravity(Gravity.CENTER);
+        return t;
+    }
+
+    @Override public View createView(Context context) {
+        if (actionBar!=null) actionBar.setVisibility(View.GONE);
+        prefs=context.getSharedPreferences("fly_news_"+getUserConfig().getClientUserId(), Context.MODE_PRIVATE);
+        LinearLayout page = new LinearLayout(context);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
+        page.setPadding(dp(12),AndroidUtilities.statusBarHeight+dp(6),dp(12),0);
+        LinearLayout tabs = new LinearLayout(context);
+        tabs.setGravity(Gravity.CENTER);
+        TextView settings = label("☷",25);
+        settings.setContentDescription("Настройки новостей");
+        settings.setOnClickListener(v -> options(v));
+        tabs.addView(settings,dp(42),dp(42));
+        tabs.addView(all=label("Для вас",15),new LinearLayout.LayoutParams(0,dp(38),1));
+        tabs.addView(folders=label("Добавлены",15),new LinearLayout.LayoutParams(0,dp(38),1));
+        all.setOnClickListener(v -> { filtered=false; rebuild(); });
+        folders.setOnClickListener(v -> { filtered=true; rebuild(); });
+        TextView contacts=label("",21);
+        contacts.setBackground(pill(getThemedColor(Theme.key_windowBackgroundWhite)));
+        android.graphics.drawable.Drawable icon=context.getDrawable(R.drawable.msg_contact_add).mutate();
+        icon.setTint(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+        icon.setBounds(0,0,dp(22),dp(22));
+        contacts.setPadding(dp(10),0,dp(10),0);
+        contacts.setCompoundDrawables(icon,null,null,null);
+        contacts.setContentDescription("Контакты");
+        contacts.setOnClickListener(v -> presentFragment(new ContactsActivity(null)));
+        tabs.addView(contacts,dp(42),dp(42));
+        page.addView(tabs,-1,dp(48));
+        search=new EditText(context);
+        search.setSingleLine();
+        search.setTextSize(16);
+        search.setHint("Поиск");
+        search.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+        search.setHintTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
+        search.setBackground(pill(getThemedColor(Theme.key_windowBackgroundWhite)));
+        search.setPadding(dp(16),0,dp(14),0);
+        page.addView(search,-1,dp(42));
+        FrameLayout body=new FrameLayout(context);
+        list=new ListView(context);
+        list.setDivider(null);
+        list.setDividerHeight(dp(8));
+        list.setClipToPadding(false);
+        list.setPadding(0,dp(12),0,dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS)+AndroidUtilities.navigationBarHeight);
+        body.addView(list,-1,-1);
+        empty=label("",17);
+        empty.setOnClickListener(v -> options(settings));
+        body.addView(empty,-1,-1);
+        list.setEmptyView(empty);
+        list.setAdapter(new BaseAdapter() {
+            @Override public int getCount() { return posts.size(); }
+            @Override public MessageObject getItem(int i) { return posts.get(i); }
+            @Override public long getItemId(int i) { return getItem(i).getDialogId(); }
+            @Override public View getView(int i,View old,ViewGroup parent) {
+                LinearLayout row=(LinearLayout)old;
+                if (row==null) {
+                    row=new LinearLayout(context);
+                    row.setOrientation(LinearLayout.VERTICAL);
+                    row.setPadding(dp(16),dp(14),dp(16),dp(16));
+                    row.setBackground(pill(getThemedColor(Theme.key_windowBackgroundWhite)));
+                    TextView title=label("",16);
+                    title.setTypeface(AndroidUtilities.bold());
+                    title.setGravity(Gravity.START);
+                    title.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueText));
+                    row.addView(title,-1,-2);
+                    TextView message=label("",15);
+                    message.setGravity(Gravity.START);
+                    message.setPadding(0,dp(7),0,0);
+                    message.setMaxLines(7);
+                    message.setEllipsize(TextUtils.TruncateAt.END);
+                    row.addView(message,-1,-2);
+                }
+                MessageObject m=getItem(i);
+                TLRPC.Chat channel=getMessagesController().getChat(-m.getDialogId());
+                ((TextView)row.getChildAt(0)).setText(channel==null ? "" : channel.title);
+                ((TextView)row.getChildAt(1)).setText(preview(m));
+                return row;
+            }
+        });
+        list.setOnItemClickListener((parent,v,i,id) -> {
+            MessageObject m=posts.get(i);
+            Bundle args=new Bundle();
+            args.putLong("chat_id",-m.getDialogId());
+            args.putInt("message_id",m.getId());
+            if (getMessagesController().checkCanOpenChat(args,this)) presentFragment(new ChatActivity(args));
+        });
+        page.addView(body,new LinearLayout.LayoutParams(-1,0,1));
+        search.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s,int a,int b,int c) {}
+            public void onTextChanged(CharSequence s,int a,int b,int c) {}
+            public void afterTextChanged(Editable s) { schedule(); }
+        });
+        rebuild();
+        return fragmentView=page;
+    }
+
+    private void options(View anchor) {
+        PopupMenu popup=new PopupMenu(anchor.getContext(),anchor);
+        popup.getMenu().add(0,-1,0,"Показывать каналы из архива").setCheckable(true).setChecked(prefs.getBoolean("archive",false));
+        for (MessagesController.DialogFilter f:getMessagesController().dialogFilters) {
+            if (f.id>0 && !f.locked) popup.getMenu().add(0,f.id,1,f.name).setCheckable(true).setChecked(prefs.getBoolean("folder"+f.id,false));
+        }
+        popup.setOnMenuItemClickListener(item -> {
+            prefs.edit().putBoolean(item.getItemId()==-1 ? "archive" : "folder"+item.getItemId(),!item.isChecked()).apply();
+            rebuild();
+            return true;
+        });
+        popup.show();
+    }
+
+    private CharSequence preview(MessageObject m) {
+        return TextUtils.isEmpty(m.caption) ? m.messageText : m.caption;
+    }
+
+    private void rebuild() {
+        if (list==null) return;
+        int accent=getThemedColor(Theme.key_windowBackgroundWhiteBlueText);
+        all.setBackground(pill(filtered ? 0 : (accent & 0xffffff) | 0x26000000));
+        folders.setBackground(pill(filtered ? (accent & 0xffffff) | 0x26000000 : 0));
+        posts.clear();
+        String q=search.getText().toString().trim().toLowerCase(Locale.ROOT);
+        MessagesController mc=getMessagesController();
+        boolean archive=prefs.getBoolean("archive",false);
+        for (TLRPC.Dialog d:mc.getAllDialogs()) {
+            if (d.id>=0 || (!archive && d.folder_id==1)) continue;
+            TLRPC.Chat c=mc.getChat(-d.id);
+            if (c==null || !ChatObject.isChannelAndNotMegaGroup(c) || ChatObject.isNotInChat(c)) continue;
+            if (filtered) {
+                boolean match=false;
+                for (MessagesController.DialogFilter f:mc.dialogFilters) {
+                    if (!f.locked && prefs.getBoolean("folder"+f.id,false) && f.includesDialog(getAccountInstance(),d.id,d)) { match=true; break; }
+                }
+                if (!match) continue;
+            }
+            ArrayList<MessageObject> messages=mc.dialogMessage.get(d.id);
+            if (messages==null || messages.isEmpty()) continue;
+            MessageObject m=messages.get(0);
+            if (m==null || m.messageOwner==null || m.getId()<=0 || m.messageOwner instanceof TLRPC.TL_messageService) continue;
+            if (!q.isEmpty() && !(c.title+" "+preview(m)).toLowerCase(Locale.ROOT).contains(q)) continue;
+            posts.add(m);
+        }
+        java.util.Collections.sort(posts,(a,b)->Integer.compare(b.messageOwner.date,a.messageOwner.date));
+        empty.setText(!q.isEmpty() ? "Ничего не найдено" : filtered ? "Выберите папки с каналами" : "Новости закончились.\nЗдесь появятся публикации ваших каналов.");
+        ((BaseAdapter)list.getAdapter()).notifyDataSetChanged();
+    }
+
+    private void schedule() {
+        if (list!=null) { list.removeCallbacks(refresh); list.postDelayed(refresh,150); }
+    }
+    @Override public void onResume() {
+        super.onResume();
+        getNotificationCenter().addObserver(this,NotificationCenter.dialogsNeedReload);
+        rebuild();
+    }
+    @Override public void onPause() {
+        getNotificationCenter().removeObserver(this,NotificationCenter.dialogsNeedReload);
+        if (list!=null) list.removeCallbacks(refresh);
+        if (search!=null) AndroidUtilities.hideKeyboard(search);
+        super.onPause();
+    }
+    @Override public void didReceivedNotification(int id,int account,Object... args) { schedule(); }
+    @Override public void onParentScrollToTop() { if (list!=null) list.smoothScrollToPosition(0); }
+    @Override public boolean canParentTabsSlide(android.view.MotionEvent event, boolean forward) { return true; }
+}

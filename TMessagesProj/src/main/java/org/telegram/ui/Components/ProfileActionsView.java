@@ -153,6 +153,7 @@ public class ProfileActionsView extends View {
             glass.add(glassFactory.create(this, ProfileButtonsGlass.NO_COLORS).setRadius(radius));
         }
         final BlurredBackgroundDrawable drawable = glass.get(glassUsed++);
+        drawable.setRadius(radius);
         drawable.setBounds((int) rect.left, (int) rect.top, (int) Math.ceil(rect.right), (int) Math.ceil(rect.bottom));
         drawable.setAlpha((int) (0xFF * alpha));
         drawable.draw(canvas);
@@ -303,6 +304,13 @@ public class ProfileActionsView extends View {
                 action.rect.width() / 2.0f * (1.0f - action.getScale()),
                 action.rect.height() / 2.0f * (1.0f - action.getScale())
             );
+            // Preserve the full action hit box and label, but use a circular glass lens for the icon.
+            float radius = Math.max(0, Math.min(dp(21), Math.min(AndroidUtilities.rectTmp.width()/2,
+                    (AndroidUtilities.rectTmp.height()-dp(16))/2)));
+            float centerX = AndroidUtilities.rectTmp.centerX();
+            float centerY = AndroidUtilities.rectTmp.top + radius;
+            AndroidUtilities.rectTmp.set(centerX-radius,centerY-radius,centerX+radius,centerY+radius);
+            r = radius;
             if (glassFactory != null) {
                 drawGlass(canvas, AndroidUtilities.rectTmp, r, action.getAlpha() * alphaFraction1);
                 continue;
@@ -353,7 +361,7 @@ public class ProfileActionsView extends View {
 
         action.text.setMaxWidth(action.rect.width() - dp(2));
         action.textScale = action.text.getLineCount() >= 3 ? 0.75f : action.text.getLineCount() >= 2 ? 0.85f : 1.0f;
-        final float drawableTop = Math.max(0, (targetHeight - action.text.getHeight() * action.textScale) / 3f + dpf2(1.33f));
+        final float drawableTop = action.rect.top + Math.max(0, Math.min(dp(21), (action.rect.height()-dp(16))/2) - drawableR);
         action.setBounds(
             (int) (cx - drawableR),
             (int) (drawableTop),
@@ -390,7 +398,7 @@ public class ProfileActionsView extends View {
 
         updateBounds(action);
 
-        final float textY = action.bounds.bottom + action.bounds.top - action.text.getHeight() * action.textScale / 2.0f - dp(4.66f);
+        final float textY = Math.min(action.rect.bottom - action.text.getHeight() * action.textScale, action.bounds.bottom + dp(10));
         canvas.save();
         canvas.scale(action.textScale, action.textScale, cx, textY + action.text.getHeight() * action.textScale / 2.0f);
         action.text.draw(canvas, cx - action.text.getWidth() / 2f, textY, textColor, alpha);

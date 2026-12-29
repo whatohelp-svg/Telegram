@@ -4,35 +4,36 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.*;
-import java.text.NumberFormat;
-import java.util.Locale;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.tgnet.tl.TL_stars;
 import org.telegram.tgnet.tl.TL_wallet;
-import org.telegram.ui.ActionBar.ActionBar;
-import org.telegram.ui.ActionBar.BackDrawable;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Stars.StarsController;
 
 /** Local personalization only. Never publish the owner's Stars balance. */
-public final class FlyStarsCardActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
+public final class FlyStarsPanel implements NotificationCenter.NotificationCenterDelegate {
+    private final BaseFragment parent;
+    private final int currentAccount;
+    FlyStarsPanel(BaseFragment parent) {
+        this.parent = parent;
+        currentAccount = parent.getCurrentAccount();
+    }
+
     private SharedPreferences prefs;
     private GramWallet.CollectiblesList gifts;
     private FrameLayout card, stickers;
     private LinearLayout list;
     private WalletCardComponent preview;
     private final Runnable refresh = this::render;
-    private static final int GOLD = 0xffffca38, AMBER = 0xffdc8800;
+    private static final int GOLD = 0xfffcdc50, AMBER = 0xffe9970a;
 
     private TextView label(String text, int size, int color) {
         TextView v = new TextView(card.getContext());
@@ -48,56 +49,64 @@ public final class FlyStarsCardActivity extends BaseFragment implements Notifica
         preview.setStarsColor(a,b);
     }
 
-    @Override public View createView(Context context) {
-        actionBar.setBackButtonDrawable(new BackDrawable(false));
-        actionBar.setTitle("Карточка звёзд");
-        actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
-            @Override public void onItemClick(int id) { if (id == -1) finishFragment(); }
-        });
-        prefs = context.getSharedPreferences("fly_stars_" + getUserConfig().getClientUserId(), Context.MODE_PRIVATE);
+    View createView(Context context) {
+        prefs = context.getSharedPreferences("fly_stars_" + parent.getUserConfig().getClientUserId(), Context.MODE_PRIVATE);
         LinearLayout root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
+        root.setBackgroundColor(parent.getThemedColor(Theme.key_windowBackgroundGray));
         root.setPadding(dp(16), dp(16), dp(16), 0);
         card = new FrameLayout(context);
         preview = new WalletCardComponent(context);
-        preview.setStarsCard(getUserConfig().getCurrentUser(),-2);
+        preview.setStarsCard(parent.getUserConfig().getCurrentUser(),-2);
         preview.setCardOnClickListener(v -> {
             android.os.Bundle args = new android.os.Bundle();
-            args.putLong("user_id",getUserConfig().getClientUserId());
-            presentFragment(new org.telegram.ui.QrShare.QrShareActivity(args));
+            args.putLong("user_id",parent.getUserConfig().getClientUserId());
+            parent.presentFragment(new org.telegram.ui.QrShare.QrShareActivity(args));
         });
         card.addView(preview,-1,-2);
         stickers = new FrameLayout(context);
         card.addView(stickers,-1,-1);
         root.addView(card,-1,-2);
-        TextView open = label("Открыть карточку",16,getThemedColor(Theme.key_windowBackgroundWhiteBlueText));
+        TextView open = label("Открыть карточку",16,parent.getThemedColor(Theme.key_windowBackgroundWhiteBlueText));
         open.setGravity(Gravity.CENTER);
         open.setOnClickListener(v->{
-            org.telegram.tgnet.TLRPC.User me = getUserConfig().getCurrentUser();
-            org.telegram.tgnet.TLRPC.UserFull info = getMessagesController().getUserFull(me.id);
-            showDialog(new ProfileWalletCardDialog(this,null,me,profileLayout(currentAccount,me,info==null?null:info.wallet_card),true));
+            org.telegram.tgnet.TLRPC.User me = parent.getUserConfig().getCurrentUser();
+            if (me==null) return;
+            org.telegram.tgnet.TLRPC.UserFull info = parent.getMessagesController().getUserFull(me.id);
+            parent.showDialog(new ProfileWalletCardDialog(parent,null,me,profileLayout(currentAccount,me,info==null?null:info.wallet_card),true));
         });
-        root.addView(open,-1,dp(44));
-        int blue = getThemedColor(Theme.key_windowBackgroundWhiteBlueText);
+        LinearLayout actions = new LinearLayout(context);
+        actions.addView(open,new LinearLayout.LayoutParams(0,dp(48),1));
+        TextView history = label("Мои звёзды  ›",16,parent.getThemedColor(Theme.key_windowBackgroundWhiteBlueText));
+        history.setGravity(Gravity.CENTER);
+        history.setOnClickListener(v -> parent.presentFragment(new org.telegram.ui.Stars.StarsIntroActivity()));
+        actions.addView(history,new LinearLayout.LayoutParams(0,dp(48),1));
+        root.addView(actions,-1,-2);
+        int blue = parent.getThemedColor(Theme.key_windowBackgroundWhiteBlueText);
         TextView reset = label("★  Вернуть золотой цвет", 15, blue);
         reset.setOnClickListener(v -> { prefs.edit().remove("color").apply(); render(); });
         root.addView(reset,-1,dp(50));
-        root.addView(label("Мои NFT  ·  Наклейки можно перемещать по карте. Здесь меняется ваш вид карты. Публичные наклейки для обеих карт настраиваются в Money.",14,
-                getThemedColor(Theme.key_windowBackgroundWhiteGrayText2)));
-        ScrollView scroll = new ScrollView(context);
+        root.addView(label("Мои подарки",18,parent.getThemedColor(Theme.key_windowBackgroundWhiteBlackText)),-1,dp(36));
+        root.addView(label("Перетащите наклейку на карте. Оформление и баланс видны только вам.",14,
+                parent.getThemedColor(Theme.key_windowBackgroundWhiteGrayText2)));
         list = new LinearLayout(context);
         list.setOrientation(LinearLayout.VERTICAL);
-        scroll.addView(list);
-        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        root.addView(list,-1,-2);
+        root.setPadding(dp(16), dp(8), dp(16), dp(36));
         StarsController.getInstance(currentAccount).getBalance();
         updateAmount();
-        getNotificationCenter().addObserver(this, NotificationCenter.starBalanceUpdated);
+        parent.getNotificationCenter().addObserver(this, NotificationCenter.starBalanceUpdated);
         gifts = GramWallet.getInstance(currentAccount).getCollectibles();
         gifts.subscribe(refresh);
         card.post(refresh);
         if (!gifts.isLoaded()) gifts.load();
-        return fragmentView = root;
+        card.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
+            if (r-l != or-ol || b-t != ob-ot) card.post(refresh);
+        });
+        ScrollView page = new ScrollView(context);
+        page.setFillViewport(true);
+        page.addView(root,-1,-2);
+        return page;
     }
 
     private void updateAmount() {
@@ -120,15 +129,15 @@ public final class FlyStarsCardActivity extends BaseFragment implements Notifica
     public static TL_wallet.card profileLayout(int account, org.telegram.tgnet.TLRPC.User holder, TL_wallet.card gram) {
         TL_wallet.card layout = new TL_wallet.card();
         layout.balance = -1;
-        if (gram != null) layout.stickers.addAll(gram.stickers);
-        if (org.telegram.messenger.UserConfig.getInstance(account).getClientUserId()!=holder.id) return layout;
+        if (org.telegram.messenger.UserConfig.getInstance(account).getClientUserId()!=holder.id) {
+            if (gram != null) layout.stickers.addAll(gram.stickers);
+            return layout;
+        }
         SharedPreferences local=org.telegram.messenger.ApplicationLoader.applicationContext.getSharedPreferences("fly_stars_"+holder.id,Context.MODE_PRIVATE);
-        boolean custom=false;
         for (TL_wallet.nftItem nft:GramWallet.getInstance(account).getCollectibles().collectibles) {
             if (nft.address==null || nft.gift==null || nft.gift.getDocument()==null) continue;
             if (nft.address.equals(local.getString("color",""))) layout.bg_nft_item=nft;
             if (!local.getBoolean("pin"+nft.address,false)) continue;
-            if (!custom) {custom=true; layout.stickers.clear();}
             int i=layout.stickers.size();
             if (i>=6) continue;
             org.telegram.tgnet.tl.TL_stories.TL_mediaAreaCoordinates c=new org.telegram.tgnet.tl.TL_stories.TL_mediaAreaCoordinates();
@@ -145,7 +154,7 @@ public final class FlyStarsCardActivity extends BaseFragment implements Notifica
 
     private void place(TL_wallet.nftItem nft, int i) {
         String key = nft.address;
-        int size = dp(72);
+        int size = Math.max(1,Math.round(card.getWidth()*.20f));
         float w = Math.max(1, card.getWidth()-size), h = Math.max(1,card.getHeight()-size);
         BackupImageView v = image(nft);
         stickers.addView(v,size,size);
@@ -155,6 +164,7 @@ public final class FlyStarsCardActivity extends BaseFragment implements Notifica
         v.setOnTouchListener((view,event) -> {
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
+                    view.getParent().requestDisallowInterceptTouchEvent(true);
                     offset[0]=view.getX()-event.getRawX();
                     offset[1]=view.getY()-event.getRawY();
                     view.bringToFront();
@@ -164,6 +174,7 @@ public final class FlyStarsCardActivity extends BaseFragment implements Notifica
                     view.setY(Math.max(0,Math.min(h,event.getRawY()+offset[1])));
                     break;
                 case MotionEvent.ACTION_UP:
+                    view.getParent().requestDisallowInterceptTouchEvent(false);
                     prefs.edit().putFloat("x"+key,view.getX()/w).putFloat("y"+key,view.getY()/h).apply();
             }
             return true;
@@ -175,7 +186,7 @@ public final class FlyStarsCardActivity extends BaseFragment implements Notifica
         list.removeAllViews();
         stickers.removeAllViews();
         color(GOLD,AMBER);
-        int blue = getThemedColor(Theme.key_windowBackgroundWhiteBlueText);
+        int blue = parent.getThemedColor(Theme.key_windowBackgroundWhiteBlueText);
         for (TL_wallet.nftItem nft : gifts.collectibles) {
             if (nft.gift == null || nft.address == null || nft.gift.getDocument() == null) continue;
             String id = nft.address;
@@ -185,7 +196,7 @@ public final class FlyStarsCardActivity extends BaseFragment implements Notifica
             boolean pinned = prefs.getBoolean("pin"+id,false);
             if (pinned && stickers.getChildCount()<6) place(nft,stickers.getChildCount());
             TextView pick = label(nft.name + (pinned ? "  ·  Снять" : "  ·  Наклеить"),14,
-                    getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+                    parent.getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
             pick.setPadding(dp(10),0,dp(8),0);
             pick.setOnClickListener(v -> {
                 if (!pinned && stickers.getChildCount()>=6) {
@@ -217,10 +228,10 @@ public final class FlyStarsCardActivity extends BaseFragment implements Notifica
         }
     }
 
-    @Override public void onFragmentDestroy() {
-        getNotificationCenter().removeObserver(this, NotificationCenter.starBalanceUpdated);
+    void dispose() {
+        parent.getNotificationCenter().removeObserver(this, NotificationCenter.starBalanceUpdated);
         if (gifts!=null) gifts.unsubscribe(refresh);
         gifts=null;
-        super.onFragmentDestroy();
+        if (card!=null) card.removeCallbacks(refresh);
     }
 }

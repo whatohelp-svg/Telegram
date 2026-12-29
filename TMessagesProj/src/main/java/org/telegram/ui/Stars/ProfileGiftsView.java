@@ -231,8 +231,22 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             canvas.save();
             canvas.translate(cx, cy);
             canvas.rotate(rotate);
-            final float scale = ascale * bounce.getScale(0.1f);
+            final float scale = ascale * bounce.getScale(0.1f) * (pressedGift == this ? 1.45f : 1f);
+            bauble.setColor(0xffd4c598);
+            bauble.setAlpha((int)(155*alpha));
+            bauble.setStrokeWidth(AndroidUtilities.dpf2(.75f));
+            canvas.drawLine(0, -cy, 0, -dp(16)*scale, bauble);
+            canvas.drawRoundRect(-dp(3), -dp(22)*scale, dp(3), -dp(16)*scale, dp(1), dp(1), bauble);
             canvas.scale(scale, scale);
+            bauble.setShader(frost);
+            bauble.setAlpha((int)(240*alpha));
+            canvas.drawCircle(0,0,dp(19),bauble);
+            bauble.setShader(null);
+            bauble.setStyle(Paint.Style.STROKE);
+            bauble.setColor(0xffe2f0ff);
+            bauble.setAlpha((int)(164*alpha));
+            canvas.drawCircle(0,0,dp(19),bauble);
+            bauble.setStyle(Paint.Style.FILL);
             particles.process();
             particles.draw(canvas, color, alpha);
             if (gradientPaint != null) {
@@ -476,6 +490,10 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     }
 
     private Gift pressedGift;
+    private final Paint bauble = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RadialGradient frost = new RadialGradient(-dp(5), -dp(6), dp(25),
+            new int[]{0x66ffffff,0x182b3854,0x30effaff,0xbbe5f2ff},
+            new float[]{0f,.55f,.84f,1f}, Shader.TileMode.CLAMP);
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {

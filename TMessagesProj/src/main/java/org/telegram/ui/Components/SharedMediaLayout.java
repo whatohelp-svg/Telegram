@@ -772,6 +772,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
     private float additionalFloatingTranslation;
 
     private DialogsActivityTopPanelLayout topPanelLayout;
+    private final int[] playerLocation = new int[2];
     private FrameLayout fragmentContextViewWrapper;
     private FragmentContextView fragmentContextView;
 
@@ -11295,6 +11296,21 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
     @Override
     protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+        // The inline player scrolls with the profile. Keep it clear of the floating tab bar.
+        if (child == topPanelLayout && profileActivity instanceof ProfileActivity &&
+                ((ProfileActivity) profileActivity).hasMainTabs && fragmentContextView != null &&
+                fragmentContextView.getVisibility() == VISIBLE) {
+            int[] xy = playerLocation;
+            getLocationInWindow(xy);
+            int bottom = getRootView().getHeight() - xy[1] - AndroidUtilities.navigationBarHeight
+                    - dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS);
+            if (child.getY() >= bottom) return false;
+            canvas.save();
+            canvas.clipRect(0, 0, getWidth(), bottom);
+            boolean drawn = super.drawChild(canvas, child, drawingTime);
+            canvas.restore();
+            return drawn;
+        }
         if (pagesFullscreen && child instanceof MediaPage && pagesVisibleOverscanTop < pagesOverscanTop) {
             canvas.save();
             canvas.clipRect(0, -pagesVisibleOverscanTop, getWidth(), getHeight() + pagesOverscanBottom);
