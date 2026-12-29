@@ -39,13 +39,13 @@ jobs:
           export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
           export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
           mkdir -p "$ANDROID_AVD_HOME"
-          echo no | avdmanager create avd -n fg -k "$image" --path "$ANDROID_AVD_HOME/fg.avd" --force
+          echo no | avdmanager create avd --device pixel_6 -n fg -k "$image" --path "$ANDROID_AVD_HOME/fg.avd" --force
           if [ ! -s "$ANDROID_AVD_HOME/fg.ini" ]; then
             test -s "$ANDROID_AVD_HOME/fg.avd/config.ini"
             printf 'avd.ini.encoding=UTF-8\npath=%s/fg.avd\ntarget=android-37.0\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/fg.ini"
           fi
           emulator -list-avds | grep -x fg
-          nohup emulator -avd fg -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader -memory 4096 -cores 2 -partition-size 5000 >emu.log 2>&1 </dev/null &
+          nohup emulator -avd fg -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader -memory 4096 -cores 2 -partition-size 6000 >emu.log 2>&1 </dev/null &
           echo $! > emulator.pid
           adb start-server
       - name: Validate published 7517 and the candidate artifact
@@ -81,7 +81,7 @@ jobs:
       - name: Exercise fresh install and 7517 update
         run: |
           set -euo pipefail
-          trap 'tail -25 emu.log; timeout 10 adb logcat -b crash -d | tail -50; timeout 10 adb logcat -d -s PackageManager PackageInstaller | tail -20' ERR
+          trap 'tail -25 emu.log; timeout 10 adb logcat -b crash -d | tail -180; timeout 10 adb logcat -d -s PackageManager PackageInstaller | tail -20' ERR
           kill -0 "$(cat emulator.pid)"
           timeout 100 adb wait-for-device
           timeout 240 bash -ec 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]];do sleep 3;done'
@@ -89,7 +89,17 @@ jobs:
           adb shell getconf PAGE_SIZE
           app=$(cat package.id)
           [[ "$app" == *.flynet15 ]]
-          sleep 30
+          wait_for_android() {
+            for i in {1..40}; do
+              if adb shell getprop sys.boot_completed | grep -q 1 && adb shell pm path android | grep -q package: && adb shell service check input | grep -q ': found'; then
+                return 0
+              fi
+              sleep 4
+            done
+            return 1
+          }
+          sleep 48
+          wait_for_android
           adb shell df -h /data
           adb shell input keyevent 82
           adb shell pm path android
@@ -111,6 +121,7 @@ jobs:
           adb uninstall "$app"
           install_and_check prior.apk 75179
           install_and_check update.apk 75189
+          wait_for_android
           adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$app"
           adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$app" | tee launch.log
           grep -q 'Status: ok' launch.log
