@@ -1,0 +1,43 @@
+name: Publish verified FlyGram Android 7517
+on:
+  push:
+    branches: [codex/flygram-7517-publish]
+    paths: [.github/workflows/flygram-publish-7517.yml]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'whatohelp-svg/Telegram'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: whatohelp-svg/Telegram
+      TARGET: 22780043c9be6df6845345d5335a0e2d7af2a3b5
+    steps:
+      - name: Verify the exact signed artifact before upload
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GH_REPO/actions/runs/52570899929 --jq '.conclusion + ":" + .head_sha')" = "success:$TARGET"
+          gh api repos/$GH_REPO/actions/artifacts/18163784821/zip > signed.zip
+          echo '48fa036d315a229bc3d21124072cb7b5e3819fe759177380ba256476b1570f32  signed.zip' | sha256sum -c -
+          unzip -p signed.zip FlyGram-15.0-7517-advent.apk > FlyGram-15.0-7517.apk
+          echo '5d6d494fb75d5c3464cadfd85220eeb78f2170a46b53cd655028bba446dbb0d3  FlyGram-15.0-7517.apk' | sha256sum -c -
+          cat > notes.md <<'NOTES'
+          ## FlyGram 15.0 для Android · сборка 7517
+
+          - В профиле появились стеклянные кнопки и более компактные трёхзначные уровни до 500. Когда доступны и подарок, и видеозвонок, видеозвонок находится в меню профиля. Эффект «Жидкое стекло» включается в разделе «Настройки → Новый год» на Android 13 и новее. Энергосбережение может его ограничить.
+          - Для диктовки откройте меню чата → «Голосовой ввод» или удерживайте скрепку. Поддерживаются пауза и продолжение. Проверьте результат и нажмите «Вставить». Сообщение остаётся в черновике.
+          - Для расшифровки скачайте голосовое длительностью до 5 минут, нажмите кнопку текста у сообщения и выберите язык. Диктовке нужен Android 12+, чтению файла нужен Android 13+. Обе функции зависят от системного офлайн-распознавания и установленного языкового пакета. Системная служба может использовать микрофон, если не поддерживает чтение файлов.
+          - «Настройки → Адвент-календарь» открывает 21 день с первой полуночи по Астане после публикации. Сегодняшний день можно открыть сразу. Если провести онлайн в приложении 20 минут за день, его можно открыть и позже. Иначе пропущенный день сгорает.
+          - На каждый день даётся одна попытка. Вероятность получить 100–100 000 звёзд составляет 55%, 1–1 000 GRAM — 15%. В 30% случаев приз не выпадает. Крупные суммы встречаются реже.
+          - На сервере подготовлена пакетная обработка покупок подарков себе. Серверные функции станут доступны после завершения развёртывания.
+
+          Устанавливайте APK поверх FlyGram 15.0 той же подписи. Сохраните установленную версию и данные, если Android сообщает об ошибке установки.
+
+          SHA-256
+
+          `5d6d494fb75d5c3464cadfd85220eeb78f2170a46b53cd655028bba446dbb0d3`
+          NOTES
+          gh release create android-v15.0-7517 FlyGram-15.0-7517.apk --repo "$GH_REPO" --target "$TARGET" --title "FlyGram 15.0 · Android 7517" --notes-file notes.md
