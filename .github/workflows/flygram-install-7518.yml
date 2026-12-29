@@ -35,8 +35,17 @@ jobs:
             grep 'system-images;android-37' available | head -24 || true
           fi
           sdkmanager --install emulator "$image" > sdk.log || { tail -c 1200 sdk.log; exit 1; }
-          echo no | avdmanager create avd -n fg -k "$image" --force
-          nohup emulator -avd fg -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 2 -partition-size 5000 >emu.log 2>&1 </dev/null &
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd -n fg -k "$image" --path "$ANDROID_AVD_HOME/fg.avd" --force
+          if [ ! -s "$ANDROID_AVD_HOME/fg.ini" ]; then
+            test -s "$ANDROID_AVD_HOME/fg.avd/config.ini"
+            printf 'avd.ini.encoding=UTF-8\npath=%s/fg.avd\ntarget=android-37.0\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/fg.ini"
+          fi
+          emulator -list-avds | grep -x fg
+          nohup emulator -avd fg -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader -memory 4096 -cores 2 -partition-size 5000 >emu.log 2>&1 </dev/null &
           echo $! > emulator.pid
           adb start-server
       - name: Validate published 7517 and the candidate artifact
@@ -73,7 +82,8 @@ jobs:
         run: |
           set -euo pipefail
           trap 'tail -25 emu.log; timeout 10 adb logcat -d -s PackageManager PackageInstaller | tail -40' ERR
-          timeout 200 adb wait-for-device
+          kill -0 "$(cat emulator.pid)"
+          timeout 100 adb wait-for-device
           timeout 240 bash -ec 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]];do sleep 3;done'
           adb shell getprop ro.build.version.sdk
           adb shell getconf PAGE_SIZE
