@@ -13,10 +13,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [google_apis, google_apis_ps16k]
+        include:
+          - {api: '37.0', image: google_apis, gpu: 'off'}
+          - {api: '37.0', image: google_apis_ps16k, gpu: 'off'}
+          - {api: '36', image: google_apis, gpu: swiftshader}
     steps:
       - name: Prepare Android image
         env:
+          API: ${{ matrix.api }}
+          GPU: ${{ matrix.gpu }}
           FLAVOR: ${{ matrix.image }}
         run: |
           set -euo pipefail
@@ -27,7 +32,7 @@ jobs:
           sdkmanager --install "cmdline-tools;latest" >cmdtools.log || true
           sdkmanager --list > available
           grep 'system-images;android-37' available | head -24 || true
-          image="system-images;android-37.0;$FLAVOR;x86_64"
+          image="system-images;android-$API;$FLAVOR;x86_64"
           if ! grep -qF "$image " available; then
             sdkmanager --install 'cmdline-tools;20.0' >cmdtools.log
             export PATH="$ANDROID_HOME/cmdline-tools/20.0/bin:$PATH"
@@ -45,7 +50,7 @@ jobs:
             printf 'avd.ini.encoding=UTF-8\npath=%s/fg.avd\ntarget=android-37.0\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/fg.ini"
           fi
           emulator -list-avds | grep -x fg
-          nohup emulator -avd fg -no-window -noaudio -no-boot-anim -no-snapshot -gpu swiftshader -memory 4096 -cores 2 -partition-size 6000 >emu.log 2>&1 </dev/null &
+          nohup emulator -avd fg -no-window -noaudio -no-boot-anim -no-snapshot -gpu "$GPU" -memory 4096 -cores 2 -partition-size 6000 >emu.log 2>&1 </dev/null &
           echo $! > emulator.pid
           adb start-server
       - name: Validate published 7517 and the candidate artifact
@@ -98,7 +103,7 @@ jobs:
             done
             return 1
           }
-          sleep 48
+          sleep 20
           wait_for_android
           adb shell df -h /data
           adb shell input keyevent 82
@@ -137,4 +142,6 @@ jobs:
           done
           grep -q 'Status: ok' launch.log
           adb shell pidof "$app"
+          adb shell dumpsys activity activities | grep -m1 -F "$app" > foreground.log || test -s foreground.log
+          cat foreground.log
           adb emu kill
