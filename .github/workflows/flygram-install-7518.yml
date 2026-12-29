@@ -111,9 +111,8 @@ jobs:
           adb uninstall "$app"
           install_and_check prior.apk 75179
           install_and_check update.apk 75189
-          component=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$app" | tail -1 | tr -d '\r')
-          [[ "$component" == "$app/"* ]]
-          adb shell am start -W -n "$component" | tee launch.log
+          adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$app"
+          adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$app" | tee launch.log
           grep -q 'Status: ok' launch.log
           sleep 8
           adb shell pidof "$app"
