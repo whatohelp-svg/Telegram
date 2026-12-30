@@ -2065,8 +2065,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             if (currentSavedMusicList != null && args[0] == currentSavedMusicList) {
                 int addedCount = currentSavedMusicList.list.size() - playlist.size();
                 playlist.clear();
-                playlist.addAll(currentSavedMusicList.list);
-                sortPlaylist();
+                playlist.addAll(currentSavedMusicList.list); // Keep the order chosen by the profile owner.
                 if (SharedConfig.shuffleMusic) {
                     buildShuffledPlayList();
                 } else if (playingMessageObject != null) {
@@ -3051,8 +3050,8 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         playlist.clear();
         playlist.addAll(source.list);
         currentPlaylistNum = index;
-        if (SharedConfig.shuffleMusic) buildShuffledPlayList();
         playMessageAtIndex(index);
+        if (SharedConfig.shuffleMusic) buildShuffledPlayList();
     }
 
     public void playMessageAtIndex(int index) {

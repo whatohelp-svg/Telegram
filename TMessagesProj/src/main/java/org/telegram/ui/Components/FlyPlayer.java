@@ -7,7 +7,9 @@ import android.graphics.drawable.*;
 import android.text.*;
 import android.view.*;
 import android.widget.*;
+import android.widget.SeekBar;
 import org.telegram.messenger.*;
+import org.telegram.messenger.MediaController;
 import org.telegram.messenger.audioinfo.AudioInfo;
 import org.telegram.messenger.R;
 import java.util.ArrayList;
@@ -34,7 +36,7 @@ final class FlyPlayer extends FrameLayout {
     private final LinearLayout dock;
     private final ArrayList<FlyLyrics.Line> lines = new ArrayList<>();
     private MessageObject current;
-    private Bitmap bitmap;
+    private Bitmap bitmap, thumbnail;
     private int page=-1, active=-1, lyricRequest, seconds=-1, songCount=-1;
     private boolean dragging, paused;
     private View overlay;
@@ -374,16 +376,21 @@ final class FlyPlayer extends FrameLayout {
         if(m==null || !m.isMusic())return;
         boolean changed=current!=m;
         current=m;
-        if(changed){seconds=-1;dragging=false;closeOverlay();}
+        if(changed){seconds=-1;dragging=false;if(overlay instanceof FrameLayout && !(overlay instanceof ScrollView))closeOverlay();}
         boolean stopped=media.isMessagePaused();
         AudioInfo info=media.getAudioInfo();
         Bitmap b=info==null?null:info.getCover();
+        if(changed)thumbnail=null;
+        if(b==null && !changed && thumbnail==null){
+            thumbnail=art.getImageReceiver().getBitmap();
+            if(thumbnail!=null){coverColor=palette(thumbnail);tint();}
+        }
         if(changed||force||bitmap!=b||paused!=stopped||songCount!=media.getPlaylist().size()){
             songCount=media.getPlaylist().size();
             paused=stopped;
             bitmap=b;
             cover(art,m,b);cover(small,m,b);
-            coverColor=palette(b);
+            coverColor=palette(b==null?thumbnail:b);
             tint();
             title.setText(m.getMusicTitle()); artist.setText(m.getMusicAuthor());
             MessagesController.SavedMusicList source=media.currentSavedMusicList;

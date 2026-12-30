@@ -77,6 +77,16 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     public boolean drawInputBackground = true;
     public BlurredBackgroundDrawable blurredBackgroundDrawable;
     private BlurredBackgroundDrawable underKeyboardBackgroundDrawable;
+    private BlurredBackgroundDrawable attachmentGlass, microphoneGlass;
+    private org.telegram.ui.Components.ChatActivityEnterView directInput;
+    public void splitInput(org.telegram.ui.Components.ChatActivityEnterView input,
+                           BlurredBackgroundDrawable left,BlurredBackgroundDrawable right) {
+        directInput=input;
+        attachmentGlass=left;
+        microphoneGlass=right;
+        left.setPadding(dp(7));right.setPadding(dp(7));
+        left.setRadius(dp(INPUT_BUBBLE_RADIUS));right.setRadius(dp(INPUT_BUBBLE_RADIUS));
+    }
     public void setInputIslandBubbleDrawable(BlurredBackgroundDrawable drawable) {
         blurredBackgroundDrawable = drawable;
         blurredBackgroundDrawable.setPadding(dp(7));
@@ -96,6 +106,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     public void updateColors() {
         if (blurredBackgroundDrawable != null) {
             blurredBackgroundDrawable.updateColors();
+            if(attachmentGlass!=null){ attachmentGlass.updateColors();microphoneGlass.updateColors(); }
         }
         if (underKeyboardBackgroundDrawable != null) {
             underKeyboardBackgroundDrawable.updateColors();
@@ -275,6 +286,17 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         tmpRect.inset(0, -dp(7));
         tmpRect.offset(0, blurTop + (int) bubbleInputTranlationY);
 
+        if (drawInputBackground && directInput!=null && directInput.separateInputButtons() &&
+                inputBubbleHeightRound<=dp(46) && tmpRect.width()>dp(260) && inputBubbleOffsetLeft==0 && inputBubbleOffsetRight==0) {
+            int w=dp(58);
+            attachmentGlass.setBounds(tmpRect.left,tmpRect.top,tmpRect.left+w,tmpRect.bottom);
+            microphoneGlass.setBounds(tmpRect.right-w,tmpRect.top,tmpRect.right,tmpRect.bottom);
+            attachmentGlass.setAlpha(blurredBackgroundDrawable.getAlpha());
+            microphoneGlass.setAlpha(blurredBackgroundDrawable.getAlpha());
+            attachmentGlass.draw(canvas);
+            microphoneGlass.draw(canvas);
+            tmpRect.inset(dp(50),0);
+        }
         blurredBackgroundDrawable.setBounds(tmpRect);
         if (drawInputBackground)
             blurredBackgroundDrawable.draw(canvas);

@@ -672,6 +672,14 @@ public class ChatActivityEnterView extends FrameLayout implements
     @Nullable
     private ImageView reactionsButton;
     public FrameLayout messageEditTextContainer;
+    public boolean flyDirectInput;
+    public boolean separateInputButtons() {
+        return flyDirectInput && getVisibility()==VISIBLE && attachButton!=null &&
+                attachButton.getVisibility()==VISIBLE && attachButton.getAlpha()>.9f &&
+                emojiButton!=null && emojiButton.getVisibility()==VISIBLE && !isEditingMessage() &&
+                !isRecordingAudioVideo() && !emojiButton.isFormatMode() && (deleteRichDraftButton==null || deleteRichDraftButton.getVisibility()!=VISIBLE) &&
+                (recordedAudioPanel==null || recordedAudioPanel.getVisibility()!=VISIBLE);
+    }
     public FrameLayout textFieldContainer;
     public FrameLayout sendButtonContainer;
     private ImageView sendOutlineView;
@@ -2730,6 +2738,12 @@ public class ChatActivityEnterView extends FrameLayout implements
             @Override
             protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
                 super.onLayout(changed, left, top, right, bottom);
+                if (flyDirectInput && attachButton!=null && emojiButton!=null && !isEditingMessage() && getWidth()>dp(180)) {
+                    // Keep both real controls, including their hold and accessibility handlers.
+                    int x=emojiButton.getLeft();
+                    emojiButton.offsetLeftAndRight(attachButton.getLeft()-x-dp(6));
+                    attachButton.offsetLeftAndRight(x-attachButton.getLeft());
+                }
                 if (!animationParamsX.isEmpty()) {
                     for (int i = 0; i < getChildCount(); i++) {
                         View child = getChildAt(i);
@@ -14816,7 +14830,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 ((MarginLayoutParams) deleteRichDraftButton.getLayoutParams()).leftMargin = dp(3);
             }
             if (messageEditText != null) {
-                ((MarginLayoutParams) messageEditText.getLayoutParams()).leftMargin = dp(50);
+                ((MarginLayoutParams) messageEditText.getLayoutParams()).leftMargin = dp(flyDirectInput && !isEditingMessage()?62:50);
             }
             if (richDraftPreview != null) {
                 ((MarginLayoutParams) richDraftPreview.getLayoutParams()).leftMargin = dp(50);

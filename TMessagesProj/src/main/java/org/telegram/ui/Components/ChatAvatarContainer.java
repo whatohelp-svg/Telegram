@@ -758,6 +758,17 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     }
 
     private boolean glassMode;
+    private boolean flyCentered;
+    public void centerFlyContact() {
+        flyCentered=true;
+        avatarImageIsHidden=true;
+        avatarImageView.setVisibility(GONE);
+        if (communityItem!=null) communityItem.setVisibility(GONE);
+        titleTextView.setTextSizePx(dp(16));
+        titleTextView.setGravity(Gravity.CENTER_HORIZONTAL);
+        if(subtitleTextView!=null)subtitleTextView.setGravity(Gravity.CENTER_HORIZONTAL);
+        requestLayout();
+    }
     public void setGlassMode() {
         if (titleTextView != null) {
             titleTextView.setTextSizePx(dp(17.5f));
@@ -813,6 +824,11 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             subtitleTextView.layout(l, subtitleTop, l + subtitleTextView.getMeasuredWidth(), subtitleTop + subtitleTextView.getTextHeight());
         } else if (animatedSubtitleTextView != null) {
             animatedSubtitleTextView.layout(l, subtitleTop, l + animatedSubtitleTextView.getMeasuredWidth(), subtitleTop + animatedSubtitleTextView.getTextHeight());
+        }
+        if (flyCentered) {
+            int mid = leftPadding + Math.min(getVisualWidth(),getWidth()-dp(10))/2 - dp(3);
+            titleTextView.offsetLeftAndRight(mid-titleTextView.getWidth()/2-titleTextView.getLeft());
+            if(subtitleTextView!=null)subtitleTextView.offsetLeftAndRight(mid-subtitleTextView.getWidth()/2-subtitleTextView.getLeft());
         }
         SimpleTextView subtitleTextLargerCopyView = this.subtitleTextLargerCopyView.get();
         if (subtitleTextLargerCopyView != null) {
@@ -1759,6 +1775,6 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         } else {
             width += dp(34);
         }
-        return (int) width;
+        return flyCentered? Math.max(dp(165),(int)width) : (int) width;
     }
 }

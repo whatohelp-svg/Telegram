@@ -160,21 +160,10 @@ public class ProfileMusicView extends View {
 
 
     public void setMusicDocument(TLRPC.Document document) {
-        CharSequence author = getTitle(document);
-        CharSequence title = getAuthor(document);
-        if (TextUtils.isEmpty(author)) {
-            if (TextUtils.isEmpty(title)) {
-                author = getString(R.string.AudioUnknownArtist);
-                title = " - " + getString(R.string.AudioUnknownTitle);
-            } else {
-                author = "";
-            }
-        } else if (!TextUtils.isEmpty(title)) {
-            title = " – " + title;
-        } else {
-            title = "";
-        }
-        setText(author, title);
+        CharSequence title=getTitle(document);
+        CharSequence author=getAuthor(document);
+        if (TextUtils.isEmpty(title)) title=getString(R.string.AudioUnknownTitle);
+        setText(title, TextUtils.isEmpty(author) ? "" : " – " + author);
     }
 
     public static CharSequence getTitle(TLRPC.Document document) {
@@ -218,7 +207,9 @@ public class ProfileMusicView extends View {
         this.author = new Text(author, 11, AndroidUtilities.bold());
         this.title = new Text(title, 11);
 
-        setContentDescription(getString(R.string.AccDescrProfileMusic) + " " + author + " — " + title);
+        setContentDescription(getString(R.string.AccDescrProfileMusic) + " " + author + title);
+        requestLayout();
+        invalidate();
     }
 
     /** The pill's glass, like the action buttons'; without it the pill is filled with their color. */

@@ -1200,6 +1200,14 @@ public class ChatActivity extends BaseFragment implements
     public boolean allowExpandPreviewByClick;
     private boolean showSearchAsIcon;
     private boolean showAudioCallAsIcon;
+    private boolean flyDirectHeader;
+    private org.telegram.ui.Components.BackupImageView flyContactAvatar;
+    private void refreshFlyContact() {
+        if (flyContactAvatar == null || currentUser == null) return;
+        org.telegram.ui.Components.AvatarDrawable placeholder = new org.telegram.ui.Components.AvatarDrawable();
+        placeholder.setInfo(currentAccount,currentUser);
+        flyContactAvatar.setForUserOrChat(currentUser,placeholder);
+    }
     public MessageEnterTransitionContainer messageEnterTransitionContainer;
     private float pullingDownOffset, pullingBottomOffset;
     private ChatPullingDownDrawable pullingDownDrawable;
@@ -4137,6 +4145,10 @@ public class ChatActivity extends BaseFragment implements
             }
         };
         avatarContainer.setGlassMode();
+        flyContactAvatar=null;
+        flyDirectHeader=chatMode==0 && currentUser!=null && !currentUser.self && !currentUser.bot
+                && !UserObject.isReplyUser(currentUser) && currentEncryptedChat==null && !isThreadChat()
+                && !isReport() && !inPreviewMode && !isInsideContainer && !inBubbleMode && startLoadFromDate==0;
         avatarContainer.allowShorterStatus = true;
         avatarContainer.premiumIconHiddable = true;
         avatarContainer.allowDrawStories = dialog_id < 0 && !isTopic;
@@ -4238,8 +4250,8 @@ public class ChatActivity extends BaseFragment implements
                 audioCallIconItem.setContentDescription(LocaleController.getString(R.string.Call));
                 userFull = getMessagesController().getUserFull(currentUser.id);
                 if (userFull != null && userFull.phone_calls_available) {
-                    showAudioCallAsIcon = !inPreviewMode;
-                    audioCallIconItem.setVisibility(View.VISIBLE);
+                    showAudioCallAsIcon = !inPreviewMode && !flyDirectHeader;
+                    audioCallIconItem.setVisibility(showAudioCallAsIcon ? View.VISIBLE : View.GONE);
                 } else {
                     showAudioCallAsIcon = false;
                     audioCallIconItem.setVisibility(View.GONE);
@@ -4554,6 +4566,16 @@ public class ChatActivity extends BaseFragment implements
             BlurredBackgroundProviderImpl.topPanelChatActivity(themeDelegate),
             ChatObject.isForum(currentChat));
         setupHeaderMenuOverlay(parentView);
+        if (flyDirectHeader && headerItem != null) {
+            avatarContainer.centerFlyContact();
+            actionBar.setChatAvatarContainer(avatarContainer);
+            avatarContainer.setActionBar(actionBar);
+            headerItem.getIconView().setVisibility(View.INVISIBLE);
+            flyContactAvatar = new org.telegram.ui.Components.BackupImageView(context);
+            flyContactAvatar.setRoundRadius(dp(20));
+            headerItem.addView(flyContactAvatar, LayoutHelper.createFrame(40,40,Gravity.CENTER));
+            refreshFlyContact();
+        }
 
         if (chatMode == MODE_PINNED) {
             actionBar.setChatAvatarContainer(avatarContainer);
@@ -8012,6 +8034,12 @@ public class ChatActivity extends BaseFragment implements
         };
         chatActivityEnterView.setVisibility(View.VISIBLE);
         chatActivityEnterView.getEditField().adaptiveCreateLinkDialog = true;
+        if (flyDirectHeader && chatInputViewsContainer!=null) {
+            chatActivityEnterView.flyDirectInput=true;
+            chatInputViewsContainer.splitInput(chatActivityEnterView,
+                glassBackgroundDrawableFactory.create(chatInputViewsContainer, blurredBackgroundColorProvider),
+                glassBackgroundDrawableFactory.create(chatInputViewsContainer, blurredBackgroundColorProvider));
+        }
         if (chatMode == MODE_EDIT_BUSINESS_LINK) {
             chatActivityEnterView.setDelegate(new ChatActivityEnterView.ChatActivityEnterViewDelegate() {
                 @Override
@@ -20317,6 +20345,7 @@ public class ChatActivity extends BaseFragment implements
                 avatarContainer.setTitle(AndroidUtilities.removeRTL(AndroidUtilities.removeDiacritics(UserObject.getUserName(currentUser))), currentUser.scam, currentUser.fake, currentUser.verified, getMessagesController().isPremiumUser(currentUser), !MessagesController.isSupportUser(currentUser) ? currentUser.emoji_status : null, animated);
             }
         }
+        refreshFlyContact();
         setParentActivityTitle(avatarContainer.getTitleTextView().getText());
         updateTitleIcons();
     }
@@ -24801,7 +24830,7 @@ public class ChatActivity extends BaseFragment implements
                     }
                 }
                 if (headerItem != null) {
-                    showAudioCallAsIcon = userInfo.phone_calls_available && !inPreviewMode;
+                    showAudioCallAsIcon = userInfo.phone_calls_available && !inPreviewMode && !flyDirectHeader;
                     if (userInfo.phone_calls_available) {
                         if (showAudioCallAsIcon) {
                             if (audioCallIconItem != null) {
@@ -30594,8 +30623,8 @@ public class ChatActivity extends BaseFragment implements
         if (currentUser != null && audioCallIconItem != null) {
             TLRPC.UserFull userFull = getMessagesController().getUserFull(currentUser.id);
             if (userFull != null && userFull.phone_calls_available) {
-                showAudioCallAsIcon = !inPreviewMode;
-                audioCallIconItem.setVisibility(View.VISIBLE);
+                showAudioCallAsIcon = !inPreviewMode && !flyDirectHeader;
+                audioCallIconItem.setVisibility(showAudioCallAsIcon ? View.VISIBLE : View.GONE);
             } else {
                 showAudioCallAsIcon = false;
                 audioCallIconItem.setVisibility(View.GONE);

@@ -6,9 +6,14 @@ import java.net.*;
 import java.io.*;
 import org.json.JSONObject;
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.messenger.Utilities;
+import java.util.concurrent.*;
 
 final class FlyLyrics {
+    private static final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
+        Thread t=new Thread(r,"FlyLyrics");
+        t.setDaemon(true);
+        return t;
+    });
     static final class Line {
         final int ms;
         final String text;
@@ -48,7 +53,7 @@ final class FlyLyrics {
     }
     interface Callback {void show(ArrayList<Line> result);}
     static void load(String track,String artist,String album,int seconds,String embedded,boolean online,Callback cb){
-        Utilities.globalQueue.postRunnable(()->{
+        worker.execute(()->{
             ArrayList<Line> lines=parse(embedded);
             if(lines.isEmpty()&&online&&track!=null&&artist!=null){
                 HttpURLConnection conn=null;

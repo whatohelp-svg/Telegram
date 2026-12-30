@@ -733,6 +733,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int balanceDividerRow;
     private int blockedUsersRow;
     private int membersSectionRow;
+    private TLRPC.Document visibleMusic() {
+        MediaController player=MediaController.getInstance();
+        MessagesController.SavedMusicList active=player.currentSavedMusicList;
+        MessageObject track=player.getPlayingMessageObject();
+        if(active!=null && active.dialogId==getDialogId() && active.currentAccount==currentAccount &&
+            track!=null && track.isMusic() && active.list.contains(track))return track.getDocument();
+        return userInfo==null?null:userInfo.saved_music;
+    }
     private boolean hasMusic;
     private boolean hasBalance;
 
@@ -2243,6 +2251,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         getNotificationCenter().addWeakObserver(this, NotificationCenter.channelRecommendationsLoaded);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.starUserGiftsLoaded);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.profileMusicUpdated);
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.messagePlayingDidStart);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.updatedChatRanks);
         NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.emojiLoaded);
         updateRowsIds();
@@ -2392,6 +2401,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         getNotificationCenter().removeObserver(this, NotificationCenter.channelRecommendationsLoaded);
         getNotificationCenter().removeObserver(this, NotificationCenter.starUserGiftsLoaded);
         getNotificationCenter().removeObserver(this, NotificationCenter.profileMusicUpdated);
+        getNotificationCenter().removeObserver(this, NotificationCenter.messagePlayingDidStart);
         getNotificationCenter().removeObserver(this, NotificationCenter.updatedChatRanks);
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.emojiLoaded);
         if (avatarsViewPager != null) {
@@ -3846,7 +3856,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             });
             musicView.setColor(peerColor);
             if (userInfo != null && userInfo.saved_music != null) {
-                musicView.setMusicDocument(userInfo.saved_music);
+                musicView.setMusicDocument(visibleMusic());
             }
             musicView.setOnClickListener(v -> {
                 if (savedMusicList == null) {
@@ -9659,6 +9669,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     sharedMediaLayout.updateTabs(true);
                 }
             }
+        } else if (id == NotificationCenter.messagePlayingDidStart) {
+            if (musicView != null && userInfo != null) musicView.setMusicDocument(visibleMusic());
         } else if (id == NotificationCenter.profileMusicUpdated) {
             if ((long) args[0] == getDialogId() && userId > 0) {
                 final TLRPC.UserFull newUserInfo = getMessagesController().getUserFull(userId);
@@ -11319,7 +11331,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
         if (musicView != null) {
             if (userInfo != null) {
-                musicView.setMusicDocument(userInfo.saved_music);
+                musicView.setMusicDocument(visibleMusic());
             }
             musicView.setVisibility(hasMusic ? View.VISIBLE : View.GONE);
             if (hasBalance) {

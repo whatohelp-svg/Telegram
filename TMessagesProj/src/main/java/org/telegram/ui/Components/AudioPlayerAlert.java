@@ -2854,8 +2854,16 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                         userInfo.flags2 |= TLObject.FLAG_21;
                         userInfo.saved_music = document;
                     } else if (userInfo.saved_music != null && userInfo.saved_music.id == documentId) {
-                        userInfo.flags2 &=~ TLObject.FLAG_21;
                         userInfo.saved_music = null;
+                        if (isMyList()) {
+                            for (MessageObject item : savedMusicList.list) {
+                                if (item.getDocument()!=null && item.getDocument().id!=documentId) {
+                                    userInfo.saved_music=item.getDocument();
+                                    break;
+                                }
+                            }
+                        }
+                        if (userInfo.saved_music==null) userInfo.flags2 &=~ TLObject.FLAG_21;
                     }
                     MessagesStorage.getInstance(currentAccount).updateUserInfo(userInfo, true);
                     NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.profileMusicUpdated, selfId);

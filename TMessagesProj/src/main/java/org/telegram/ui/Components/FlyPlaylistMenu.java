@@ -6,6 +6,7 @@ import android.view.*;
 import android.widget.*;
 import android.text.TextUtils;
 import org.telegram.messenger.*;
+import org.telegram.messenger.MediaController;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 public final class FlyPlaylistMenu implements NotificationCenter.NotificationCenterDelegate {
@@ -32,7 +33,9 @@ public final class FlyPlaylistMenu implements NotificationCenter.NotificationCen
         FrameLayout card = new FrameLayout(chip.getContext());
         card.setBackground(FlyPlayer.round(0xff292f39,32));
         card.setClipToOutline(true);
-        Bitmap blur = AndroidUtilities.makeBlurBitmap(root, 12f, 12);
+        Bitmap blur = null;
+        // Some profiles contain hardware-only drawables which cannot render into a software canvas.
+        try { blur=AndroidUtilities.makeBlurBitmap(root,12f,12); } catch(RuntimeException ignored) {}
         ImageView backdrop = new ImageView(chip.getContext());
         backdrop.setImageBitmap(blur);
         backdrop.setScaleType(ImageView.ScaleType.FIT_XY);
@@ -67,7 +70,15 @@ public final class FlyPlaylistMenu implements NotificationCenter.NotificationCen
         panel.addView(show,-1,dp(56));
         NotificationCenter nc = NotificationCenter.getInstance(songs.currentAccount);
         nc.addObserver(this,NotificationCenter.musicListLoaded);
-        window.setOnDismissListener(() -> nc.removeObserver(this,NotificationCenter.musicListLoaded));
+        View.OnAttachStateChangeListener lifecycle=new View.OnAttachStateChangeListener(){
+            public void onViewAttachedToWindow(View v){}
+            public void onViewDetachedFromWindow(View v){window.dismiss();}
+        };
+        chip.addOnAttachStateChangeListener(lifecycle);
+        window.setOnDismissListener(() -> {
+            chip.removeOnAttachStateChangeListener(lifecycle);
+            nc.removeObserver(this,NotificationCenter.musicListLoaded);
+        });
         refresh();
         window.showAtLocation(root,Gravity.TOP|Gravity.LEFT,left,y);
         card.setPivotY(0);
@@ -119,6 +130,13 @@ public final class FlyPlaylistMenu implements NotificationCenter.NotificationCen
         }
     }
     @Override public void didReceivedNotification(int id,int account,Object... args) {
-        if (args.length>0 && args[0]==songs) refresh();
+        if (args.length>0 && args[0]==songs) {
+            refresh();
+            if(window.isShowing()){
+                int[] location=new int[2];chip.getLocationOnScreen(location);
+                int room=chip.getRootView().getHeight()-location[1]-chip.getHeight()-AndroidUtilities.navigationBarHeight-dp(16);
+                window.update(window.getWidth(),Math.min(Math.max(window.getHeight(),room),dp(76+56*Math.min(4,songs.list.size()))));
+            }
+        }
     }
 }
