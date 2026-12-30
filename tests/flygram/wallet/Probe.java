@@ -168,11 +168,52 @@ public class Probe extends Instrumentation {
                 || !"Voice fixture".equals(msg.getMethod("getVoiceTranscription").invoke(m).toString())
                 || ((Float)msg.getMethod("measureVoiceTranscriptionHeight").invoke(m)) <= 0)
             throw new AssertionError("voice did not expand");
+        if (!Boolean.TRUE.equals(Class.forName("org.telegram.ui.Components.TranscribeButton")
+                .getMethod("isVideoTranscriptionOpen",msg).invoke(null,m))) throw new AssertionError("cannot collapse initial voice");
         put(raw,"voiceTranscriptionOpen",false);
         if (Boolean.TRUE.equals(msg.getMethod("isVoiceTranscriptionOpen").invoke(m))
                 || Boolean.TRUE.equals(engine.getMethod("local",msg).invoke(null,m)))
             throw new AssertionError("collapsed voice lost cache");
         android.util.Log.i("WalletProbe","inline voice fixture passed");
+    }
+
+    private void checkGiftCard() throws Exception {
+        ui(() -> {
+            String wallet = "org.telegram.ui.Wallet.";
+            Object fragment = Class.forName("org.telegram.ui.LaunchActivity").getMethod("getLastFragment").invoke(null);
+            Class<?> userType = Class.forName("org.telegram.tgnet.TLRPC$User");
+            Object user = Class.forName("org.telegram.tgnet.TLRPC$TL_user").newInstance();
+            put(user,"id",123456789L);
+            put(user,"first_name","Test");
+            Object layout = Class.forName(wallet + "FlyStarsPanel").getMethod("profileLayout",int.class,userType)
+                    .invoke(null,0,user);
+            Class<?> card = Class.forName(wallet + "ProfileWalletCardDialog");
+            sheet = (Dialog) card.getConstructor(Class.forName("org.telegram.ui.ActionBar.BaseFragment"),
+                    Class.forName("org.telegram.ui.Components.ProfileBalanceView"),userType,
+                    Class.forName("org.telegram.tgnet.tl.TL_wallet$card"),boolean.class)
+                    .newInstance(fragment,null,user,layout,true);
+            sheet.show();
+        });
+        SystemClock.sleep(4200);
+        try (FileOutputStream output = activity.openFileOutput("gift.png",0)) {
+            getUiAutomation().takeScreenshot().compress(android.graphics.Bitmap.CompressFormat.PNG,100,output);
+        }
+        ui(() -> {
+            int previous = -1;
+            for (String name : new String[]{"giftPill", "sendPill"}) {
+                java.lang.reflect.Field field = sheet.getClass().getDeclaredField(name);
+                field.setAccessible(true);
+                View v = (View)field.get(sheet);
+                String label = name.equals("giftPill") ? "Send a Gift" : "Gift Stars";
+                if (!label.contentEquals(v.getContentDescription()) || !v.isShown() || v.getAlpha() < .9f
+                        || !v.hasOnClickListeners() || v.getHeight() <= 0 || v.getTop() <= previous)
+                    throw new AssertionError("card action " + label + " top=" + v.getTop() + " alpha=" + v.getAlpha());
+                previous = v.getBottom();
+            }
+            sheet.dismiss();
+            android.util.Log.i("WalletProbe","gift actions visible, separate and clickable");
+        });
+        SystemClock.sleep(650);
     }
 
     private void checkLanguageAndTabs() throws Exception {
@@ -226,6 +267,7 @@ public class Probe extends Instrumentation {
             ui(this::checkComposer);
             ui(this::checkLanguageAndTabs);
             ui(this::checkVoice);
+            checkGiftCard();
             out.putString("probe", "passed");
             finish(Activity.RESULT_OK, out);
         } catch (Throwable t) {

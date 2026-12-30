@@ -29,7 +29,7 @@ timeout -k 3 75 adb install --streaming test-check.apk
 timeout -k 2 15 adb shell svc wifi disable
 timeout -k 2 15 adb shell svc data disable
 timeout -k 3 85 adb shell am instrument -w org.flygram.walletcheck/.Probe | tee result
-for f in gram stars header; do
+for f in gram stars header gift; do
  timeout -k 2 15 adb exec-out run-as "$app" cat "files/$f.png" > "screens/$f.png"
 done
 grep 'probe=passed' result
