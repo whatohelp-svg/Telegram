@@ -33,21 +33,11 @@ public final class FlyPlaylistMenu implements NotificationCenter.NotificationCen
         height = Math.min(dp(76 + Math.min(4,songs.list.size()) * 56), Math.max(dp(140),height));
         y = Math.min(y,root.getHeight()-height-AndroidUtilities.navigationBarHeight-dp(12));
         FrameLayout card = new FrameLayout(chip.getContext());
-        card.setBackground(FlyPlayer.round(0xff292f39,32));
+        card.setBackground(FlyGlass.menu(root, 0xff282c34, 32));
         card.setClipToOutline(true);
-        Bitmap blur = null;
-        // Some profiles contain hardware-only drawables which cannot render into a software canvas.
-        try { blur=AndroidUtilities.makeBlurBitmap(root,12f,12); } catch(RuntimeException ignored) {}
-        ImageView backdrop = new ImageView(chip.getContext());
-        backdrop.setImageBitmap(blur);
-        backdrop.setScaleType(ImageView.ScaleType.FIT_XY);
-        card.addView(backdrop,new FrameLayout.LayoutParams(root.getWidth(),root.getHeight()));
-        backdrop.setTranslationX(-left);
-        backdrop.setTranslationY(-y);
         LinearLayout panel = new LinearLayout(chip.getContext());
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(21),dp(10),dp(21),dp(6));
-        panel.setBackground(FlyPlayer.round(0xbc282c34,32));
         card.addView(panel,-1,-1);
         ScrollView scroll = new ScrollView(chip.getContext());
         rows = new LinearLayout(chip.getContext());
@@ -87,7 +77,7 @@ public final class FlyPlaylistMenu implements NotificationCenter.NotificationCen
         card.setScaleX(.88f);
         card.setScaleY(.65f);
         card.setAlpha(0);
-        card.animate().scaleX(1).scaleY(1).alpha(1).setDuration(190).start();
+        card.animate().scaleX(1).scaleY(1).alpha(1).setDuration(320).setInterpolator(new android.view.animation.PathInterpolator(.2f,.84f,.3f,1.08f)).start();
     }
 
     private TextView line(String title, int size, int color) {

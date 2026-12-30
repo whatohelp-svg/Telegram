@@ -84,7 +84,10 @@ final class FlyPlayer extends FrameLayout {
         i.setContentDescription(label);
         i.setColorFilter(color);
         i.setBackground(round(bg,50));
-        if(action != null)i.setOnClickListener(v -> action.run());
+        if(action != null) {
+            i.setOnClickListener(v -> action.run());
+            ScaleStateListAnimator.apply(i, .075f, 1.2f);
+        }
         return i;
     }
     private View skip(boolean next) {
@@ -467,7 +470,8 @@ final class FlyPlayer extends FrameLayout {
         mask.setOnClickListener(v->closeOverlay());
         LinearLayout box=stack(true);
         box.setPadding(0,dp(8),0,dp(8));
-        box.setBackground(round(androidx.core.graphics.ColorUtils.blendARGB(coverColor,0xff222226,.64f),32));
+        box.setBackground(FlyGlass.menu(this, androidx.core.graphics.ColorUtils.blendARGB(coverColor,0xff222226,.64f), 32));
+        box.setClipToOutline(true);
         box.setElevation(dp(16));
         if(!host.protectedAudio()){
             option(box,R.drawable.msg_forward,flyText("Forward", "Переслать"),false,()->host.onSubItemClick(1));
@@ -484,7 +488,9 @@ final class FlyPlayer extends FrameLayout {
         mask.addView(box,lp);
         addView(overlay=mask,-1,-1);
         box.setPivotX(lp.width);box.setPivotY(0);box.setScaleX(.78f);box.setScaleY(.78f);
-        box.animate().scaleX(1).scaleY(1).setDuration(170).start();
+        box.setAlpha(.12f);
+        box.animate().scaleX(1).scaleY(1).alpha(1).setDuration(315)
+                .setInterpolator(new android.view.animation.PathInterpolator(.2f,.84f,.3f,1.08f)).start();
     }
     private LinearLayout section(LinearLayout root,String name){
         TextView label=text(name,14,MUTED,true);
@@ -511,7 +517,13 @@ final class FlyPlayer extends FrameLayout {
         Runnable bind=()->{
             boolean on=prefs.getBoolean(key,def);
             toggle.setBackground(round(on?0xff229efa:0xffdb4d51,18));
-            knob.setTranslationX(on?dp(15):0);
+            if (!knob.isLaidOut()) knob.setTranslationX(on ? dp(15) : 0);
+            else {
+                knob.setScaleX(1.17f);
+                knob.setScaleY(.92f);
+                knob.animate().translationX(on ? dp(15) : 0).scaleX(1).scaleY(1)
+                        .setDuration(295).setInterpolator(new android.view.animation.OvershootInterpolator(1.25f)).start();
+            }
             row.setContentDescription(title+(on?flyText(", on", ", включено"):flyText(", off", ", выключено")));
         };
         bind.run();
