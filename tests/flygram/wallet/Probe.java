@@ -93,6 +93,18 @@ public class Probe extends Instrumentation {
         Object frame = container.getConstructor(Context.class).newInstance(activity);
         View view = (View)input.getConstructor(Activity.class,container,chat,boolean.class).newInstance(activity, frame, null, true);
         input.getMethod("enableFlyDirectInput").invoke(view);
+        // ChatActivity sets the delegate before binding the side controls. No actual dialog is attached.
+        Class<?> callbacks = Class.forName(input.getName() + "$ChatActivityEnterViewDelegate");
+        Object delegate = java.lang.reflect.Proxy.newProxyInstance(callbacks.getClassLoader(), new Class<?>[]{callbacks},
+            (proxy, method, args) -> {
+                Class<?> type = method.getReturnType();
+                if (type == boolean.class) return false;
+                if (type == int.class) return 0;
+                if (type == long.class) return 0L;
+                if (type == float.class) return 0f;
+                return null;
+            });
+        input.getMethod("setDelegate", callbacks).invoke(view, delegate);
         Object side = controls.getConstructors()[0].newInstance(activity,null,null,null);
         input.getMethod("setSideButtonsForAttach",controls).invoke(view,side);
         int w = (int)(360 * activity.getResources().getDisplayMetrics().density);
