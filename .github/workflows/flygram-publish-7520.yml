@@ -1,0 +1,41 @@
+name: Publish verified FlyGram Android 7520
+on:
+  push:
+    branches: [codex/flygram-7520-publish]
+    paths: [.github/workflows/flygram-publish-7520.yml]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'whatohelp-svg/Telegram'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: whatohelp-svg/Telegram
+      TARGET: ab7f2478e50d56f6fbb6f2b54aabe94c4de92cda
+    steps:
+      - name: Verify the exact signed artifact before upload
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GH_REPO/actions/runs/52768990150 --jq '.conclusion + ":" + .head_sha')" = "success:$TARGET"
+          test "$(gh api repos/$GH_REPO/actions/jobs/163334886820 --jq '.conclusion + ":" + .head_sha')" = "success:cdd2166dce810b67a52a16da0ecb7c005b7a454e"
+          gh api repos/$GH_REPO/actions/artifacts/18249460771/zip > signed.zip
+          echo '1b4eace57ef38460800c69a97bf06492dca738de6c920f65e5db57eb1bad138b  signed.zip' | sha256sum -c -
+          unzip -p signed.zip FlyGram-15.0-7520-advent.apk > FlyGram-15.0-7520.apk
+          echo '8489eb3419ac866c5bdce4bb6d34817f77eb411845980204bfc8965ace507869  FlyGram-15.0-7520.apk' | sha256sum -c -
+          cat > notes.md <<'NOTES'
+          ## FlyGram 15.0 для Android · 7520
+
+          - В личных чатах значок статуса теперь размещается рядом с именем собеседника.
+          - При наборе текста в личном чате скрепка остаётся слева от поля ввода, справа сохраняется место для кнопки эмодзи.
+          - В профиле GRAM и звёзды открываются отдельными кнопками. Наклейки GRAM больше не копируются на карту звёзд. Оформление звёзд хранится на устройстве.
+          - В Money на вкладке звёзд появились операции, коллекция, кнопки «Пополнить» и «Отправить». Внешний Fragment доступен через меню пополнения. Платежи на fragment.com не зачисляются в FlyGram.
+          - Для обеих карт добавлен экран QR с адресом по контуру и копированием. QR звёзд сканируется в Money версии 7520 и открывает выбор подарка. Для незнакомого получателя требуется доступное имя пользователя. Перед отправкой проверьте получателя.
+
+          SHA-256
+
+          `8489eb3419ac866c5bdce4bb6d34817f77eb411845980204bfc8965ace507869`
+          NOTES
+          gh release create android-v15.0-7520 FlyGram-15.0-7520.apk --repo "$GH_REPO" --target "$TARGET" --title "FlyGram 15.0 · Android 7520" --notes-file notes.md
