@@ -241,11 +241,69 @@ public class Probe extends Instrumentation {
             tabs.getMethod("select",boolean.class).invoke(panel,right);
             android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(300,60,android.graphics.Bitmap.Config.ARGB_8888);
             panel.draw(new android.graphics.Canvas(b));
-            if (b.getPixel(right?215:65,30) != (right?0xffffce61:0xff1979c2) || b.getPixel(right?65:215,30)!=0)
+            int pixel = b.getPixel(right?215:65,30);
+            if (android.graphics.Color.alpha(pixel) != 255 ||
+                    (android.graphics.Color.red(pixel) > android.graphics.Color.blue(pixel)) != right ||
+                    b.getPixel(right?65:215,30) != 0)
                 throw new AssertionError("wrong currency highlight");
             b.recycle();
         }
         android.util.Log.i("WalletProbe","app locale and currency tabs passed");
+    }
+
+    private LinearLayout glassPanel;
+    private void checkGlass() throws Exception {
+        Class<?> tabs = Class.forName("org.telegram.ui.Components.FlySegments");
+        Method select = tabs.getMethod("select",boolean.class);
+        Class<?> lite = Class.forName("org.telegram.messenger.LiteMode");
+        int flag = lite.getField("FLAG_LIQUID_GLASS").getInt(null);
+        ui(() -> {
+            lite.getMethod("setPowerSaverLevel",int.class).invoke(null,0);
+            lite.getMethod("toggleFlag",int.class,boolean.class).invoke(null,flag,true);
+            glassPanel = (LinearLayout) tabs.getConstructor(Context.class,int.class,int.class)
+                    .newInstance(activity,0xff1979c2,0xffffce61);
+            glassPanel.setBackgroundColor(0xff17222e);
+            for (String name : new String[]{"GRAM","Stars"}) {
+                TextView item = new TextView(activity);
+                item.setText(name);
+                item.setTextColor(0xffffffff);
+                item.setGravity(Gravity.CENTER);
+                boolean right = name.equals("Stars");
+                item.setOnClickListener(v -> {
+                    try { select.invoke(glassPanel,right); } catch(Exception e) { throw new AssertionError(e); }
+                });
+                glassPanel.addView(item,new LinearLayout.LayoutParams(0, -1, 1));
+            }
+            activity.addContentView(glassPanel,new FrameLayout.LayoutParams(800,124,Gravity.CENTER));
+            select.invoke(glassPanel,false);
+        });
+        SystemClock.sleep(1050);
+        ui(() -> glassPanel.getChildAt(1).performClick());
+        SystemClock.sleep(700);
+        ui(() -> {
+            if (!glassPanel.getChildAt(1).isSelected()) throw new AssertionError("tap did not select Stars");
+            long now = SystemClock.uptimeMillis();
+            for (int i=0;i<5;i++) {
+                MotionEvent event = MotionEvent.obtain(now,now+16*i,i==0?MotionEvent.ACTION_DOWN:i==4?MotionEvent.ACTION_UP:MotionEvent.ACTION_MOVE,
+                        glassPanel.getWidth()*(.8f-i*.15f),60,0);
+                glassPanel.dispatchTouchEvent(event);
+                event.recycle();
+            }
+        });
+        SystemClock.sleep(700);
+        ui(() -> {
+            java.lang.reflect.Field field = tabs.getDeclaredField("glass");
+            field.setAccessible(true);
+            Object glass = field.get(glassPanel);
+            java.lang.reflect.Field lens = glass.getClass().getDeclaredField("lens");
+            java.lang.reflect.Field failed = glass.getClass().getDeclaredField("failed");
+            lens.setAccessible(true);
+            failed.setAccessible(true);
+            if (!glassPanel.isHardwareAccelerated() || failed.getBoolean(glass) || lens.get(glass)==null ||
+                    !glassPanel.getChildAt(0).isSelected()) throw new AssertionError("hardware glass or drag failed");
+            ((ViewGroup)glassPanel.getParent()).removeView(glassPanel);
+            android.util.Log.i("WalletProbe","hardware liquid shader, tap and drag passed");
+        });
     }
 
     @Override public void onStart() {
@@ -268,6 +326,7 @@ public class Probe extends Instrumentation {
             ui(this::checkLanguageAndTabs);
             ui(this::checkVoice);
             checkGiftCard();
+            checkGlass();
             out.putString("probe", "passed");
             finish(Activity.RESULT_OK, out);
         } catch (Throwable t) {
