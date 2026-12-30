@@ -57,7 +57,7 @@ public class ProfileBalanceView extends ProfileMusicView {
     public void setBalance(long nanograms) {
         String value = nanograms < 0 ? "GRAM" : balanceFormat.format(new BigDecimal(GramWallet.formatGramsBalance(nanograms,false))) + " GRAM";
         amount = new Text(value, 11, AndroidUtilities.bold());
-        setContentDescription((hasGram ? value + ", " : "") + "Звёзды");
+        setContentDescription(hasGram ? value : "Звёзды");
         requestLayout();
         invalidate();
     }
@@ -71,23 +71,22 @@ public class ProfileBalanceView extends ProfileMusicView {
 
     @Override
     protected float getContentWidth(float maxWidth) {
-        label.ellipsize(-1);
-        amount.ellipsize(-1);
-        if (!hasGram) return Math.min(maxWidth, label.getWidth()+dp(12));
-        final float available = Math.max(0, maxWidth - dp(16 + 4 + 13 + 2 + 8));
-        // Prefer the numeric balance when a translation or a large amount needs more room.
-        label.ellipsize(Math.max(0, available - dp(39)));
-        amount.ellipsize(Math.max(0, available - label.getWidth()));
-        return label.getWidth() + dp(4 + 13 + 2 + 8) + amount.getWidth();
+        if (!hasGram) {
+            label.ellipsize(Math.max(0, maxWidth - dp(16)));
+            return label.getWidth();
+        }
+        amount.ellipsize(Math.max(0, maxWidth - dp(16 + 13 + 2 + 8)));
+        return dp(13 + 2 + 8) + amount.getWidth();
     }
 
     @Override
     protected void drawContent(Canvas canvas, float alpha) {
         final float cy = getHeight() / 2f;
         canvas.translate(0, -dp(20) * ejectProgress);
-        label.draw(canvas, 0, cy, textColor, 0.85f * alpha);
-        canvas.translate(label.getWidth() + dp(4), 0);
-        if (!hasGram) return;
+        if (!hasGram) {
+            label.draw(canvas, 0, cy, textColor, alpha);
+            return;
+        }
         final Drawable icon = hasProfileColor || isOnProfilePhoto() ? gramColorIcon : gramIcon;
         final int size = dp(13);
         icon.setBounds(0, (int) cy - size / 2, size, (int) cy - size / 2 + size);

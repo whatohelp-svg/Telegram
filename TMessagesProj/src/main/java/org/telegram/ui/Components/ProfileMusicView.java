@@ -290,11 +290,6 @@ public class ProfileMusicView extends View {
         canvas.drawPath(arrowPath, arrowPaint);
     }
 
-    private boolean hasVisibleCompanion() {
-        ProfileMusicView companion = trailingView != null ? trailingView : leadingView;
-        return companion != null && companion.getVisibility() == VISIBLE;
-    }
-
     private float getPillWidth(float maxWidth) {
         return dp(16) + getContentWidth(maxWidth);
     }
@@ -315,21 +310,27 @@ public class ProfileMusicView extends View {
         final int padding = dp(12);
         final int maxWidth = getWidth() - padding * 2;
 
-        float containerWidth;
-        float left;
-        if (hasVisibleCompanion()) {
-            ProfileMusicView leading = leadingView != null ? leadingView : this;
-            ProfileMusicView trailing = trailingView != null ? trailingView : this;
-            // Reserve the balance first so long song titles cannot push it offscreen.
-            float trailingWidth = trailing.getPillWidth(maxWidth / 2f);
-            float leadingWidth = leading.getPillWidth(Math.max(0, maxWidth - trailingWidth - dp(6)));
-            left = (getWidth() - leadingWidth - dp(6) - trailingWidth) / 2f;
-            containerWidth = leadingView != null ? trailingWidth : leadingWidth;
-            if (leadingView != null) left += leadingWidth + dp(6);
-        } else {
-            containerWidth = getPillWidth(maxWidth);
-            left = (getWidth() - containerWidth) / 2f;
+        ProfileMusicView first = this;
+        while (first.leadingView != null) first = first.leadingView;
+        int count = 0;
+        for (ProfileMusicView pill = first; pill != null; pill = pill.trailingView) {
+            if (pill.getVisibility() == VISIBLE) count++;
         }
+        if (count == 0) return;
+        float remaining = Math.max(0, maxWidth - dp(6) * (count - 1));
+        // Reserve space for both currencies before measuring a long track name.
+        ProfileMusicView last = first;
+        while (last.trailingView != null) last = last.trailingView;
+        float total = 0, before = 0, containerWidth = 0;
+        for (ProfileMusicView pill = last; pill != null; pill = pill.leadingView) {
+            if (pill.getVisibility() != VISIBLE) continue;
+            float w = pill.getPillWidth(remaining / count--);
+            if (pill == this) containerWidth = w;
+            else if (containerWidth > 0) before += w + dp(6);
+            total += w + dp(6);
+            remaining = Math.max(0, remaining - w);
+        }
+        float left = (getWidth() - total + dp(6)) / 2f + before;
 
         rect.set(left, dp(10), left + containerWidth, dp(10) + dp(17) * alpha);
         canvas.save();

@@ -233,13 +233,11 @@ public class ProfileWalletCardDialog extends Dialog {
         }
         card.setCardOnClickListener(v -> {
             if (stars && !dismissing) {
-                android.os.Bundle args = new android.os.Bundle();
-                args.putLong("user_id",user.id);
-                afterDismiss = () -> fragment.presentFragment(new org.telegram.ui.QrShare.QrShareActivity(args));
+                afterDismiss = () -> WalletActivity.showStarsQr(fragment, user);
                 dismiss();
                 return;
             }
-            if (isSelf && !dismissing && profileCard != null
+            if (!stars && !dismissing && profileCard != null
                     && UserConfig.getInstance(fragment.getCurrentAccount()).isClientActivated()) {
                 final BottomSheet sheet = WalletActivity.createWalletAddressQrSheet(
                         getContext(), profileCard.address, fragment.getResourceProvider());

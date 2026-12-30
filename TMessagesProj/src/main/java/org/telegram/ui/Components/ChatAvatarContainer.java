@@ -765,8 +765,10 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         avatarImageView.setVisibility(GONE);
         if (communityItem!=null) communityItem.setVisibility(GONE);
         titleTextView.setTextSizePx(dp(16));
-        titleTextView.setGravity(Gravity.CENTER_HORIZONTAL);
-        if(subtitleTextView!=null)subtitleTextView.setGravity(Gravity.CENTER_HORIZONTAL);
+        // Center the measured group. Outside drawables ignore the centered text offset.
+        titleTextView.setGravity(Gravity.LEFT);
+        titleTextView.setRightDrawableOutside(false);
+        if (subtitleTextView != null) subtitleTextView.setGravity(Gravity.LEFT);
         requestLayout();
     }
     public void setGlassMode() {
@@ -827,8 +829,8 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         }
         if (flyCentered) {
             int mid = leftPadding + Math.min(getVisualWidth(),getWidth()-dp(10))/2 - dp(3);
-            titleTextView.offsetLeftAndRight(mid-titleTextView.getWidth()/2-titleTextView.getLeft());
-            if(subtitleTextView!=null)subtitleTextView.offsetLeftAndRight(mid-subtitleTextView.getWidth()/2-subtitleTextView.getLeft());
+            titleTextView.offsetLeftAndRight(mid-(int)Math.min(titleTextView.getWidth(),titleTextView.getExactWidth())/2-titleTextView.getLeft());
+            if(subtitleTextView!=null)subtitleTextView.offsetLeftAndRight(mid-(int)Math.min(subtitleTextView.getWidth(),subtitleTextView.getExactWidth())/2-subtitleTextView.getLeft());
         }
         SimpleTextView subtitleTextLargerCopyView = this.subtitleTextLargerCopyView.get();
         if (subtitleTextLargerCopyView != null) {

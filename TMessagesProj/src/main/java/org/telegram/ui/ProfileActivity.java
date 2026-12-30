@@ -404,7 +404,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private ProfileActionsView actionsView;
     private MessagesController.SavedMusicList savedMusicList;
     private ProfileMusicView musicView;
-    private ProfileBalanceView balanceView;
+    private ProfileBalanceView balanceView, starsBalanceView;
     private AnimatedStatusView animatedStatusView;
     private AvatarImageView avatarImage;
     private View avatarOverlay;
@@ -3830,6 +3830,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             musicView = new ProfileMusicView(context, resourcesProvider);
             balanceView = new ProfileBalanceView(context, resourcesProvider);
             musicView.setTrailingView(balanceView);
+            starsBalanceView = new ProfileBalanceView(context, resourcesProvider);
+            starsBalanceView.setHasGram(false);
+            starsBalanceView.setBalance(-1);
+            balanceView.setTrailingView(starsBalanceView);
             if (buttonsGlass != null) {
                 musicView.setGlassFactory(buttonsGlass.actionsFactory);
             }
@@ -3841,18 +3845,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (holder == null || holder.bot || UserObject.isDeleted(holder)) return;
                 boolean own = userId == getUserConfig().getClientUserId();
                 org.telegram.tgnet.tl.TL_wallet.card gram = userInfo != null ? userInfo.wallet_card : null;
-                ItemOptions options = ItemOptions.makeOptions(this, balanceView);
-                if (own || gram != null) options.add(R.drawable.profile_balance_gram, "GRAM", () -> {
-                    if (gram == null) presentFragment(new WalletActivity());
-                    else showDialog(new ProfileWalletCardDialog(ProfileActivity.this,balanceView,holder,gram));
-                });
-                options.add(R.drawable.menu_stars_gift,"Звёзды",()-> {
-                    org.telegram.tgnet.tl.TL_wallet.card layout = org.telegram.ui.Wallet.FlyStarsPanel.profileLayout(
-                            currentAccount,holder,gram);
-                    showDialog(new ProfileWalletCardDialog(ProfileActivity.this,balanceView,holder,layout,true));
-                });
-                if (own) options.add(R.drawable.msg_sticker,"Оформление звёзд",()->presentFragment(new org.telegram.ui.Wallet.WalletActivity().openStars()));
-                options.show();
+                if (gram != null) showDialog(new ProfileWalletCardDialog(this, balanceView, holder, gram));
+                else if (own) presentFragment(new WalletActivity());
+            });
+            starsBalanceView.setOnClickListener(v -> {
+                TLRPC.User holder = getMessagesController().getUser(userId);
+                if (getParentActivity() == null || holder == null || holder.bot || UserObject.isDeleted(holder)) return;
+                showDialog(new ProfileWalletCardDialog(this, starsBalanceView, holder,
+                        org.telegram.ui.Wallet.FlyStarsPanel.profileLayout(currentAccount, holder), true));
             });
             musicView.setColor(peerColor);
             if (userInfo != null && userInfo.saved_music != null) {
@@ -5492,6 +5492,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (musicView != null) {
             avatarContainer2.addView(musicView, LayoutHelper.createFrame(-1, -1));
             avatarContainer2.addView(balanceView, LayoutHelper.createFrame(-1, -1));
+            avatarContainer2.addView(starsBalanceView, LayoutHelper.createFrame(-1, -1));
         }
         avatarImage.setAvatarsViewPager(avatarsViewPager);
 
@@ -11335,11 +11336,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
             musicView.setVisibility(hasMusic ? View.VISIBLE : View.GONE);
             if (hasBalance) {
-                balanceView.setHasGram(userId == getUserConfig().getClientUserId() || userInfo != null && userInfo.wallet_card != null);
                 balanceView.setBalance(userInfo != null && userInfo.wallet_card != null
                         ? userInfo.wallet_card.balance : -1);
             }
-            balanceView.setVisibility(hasBalance ? View.VISIBLE : View.GONE);
+            balanceView.setVisibility(hasBalance && (userId == getUserConfig().getClientUserId()
+                    || userInfo != null && userInfo.wallet_card != null) ? View.VISIBLE : View.GONE);
+            starsBalanceView.setVisibility(hasBalance ? View.VISIBLE : View.GONE);
+            starsBalanceView.invalidate();
             musicView.invalidate();
             balanceView.invalidate();
         }
