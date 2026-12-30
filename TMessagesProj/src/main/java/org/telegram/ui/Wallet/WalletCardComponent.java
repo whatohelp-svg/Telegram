@@ -1,5 +1,7 @@
 package org.telegram.ui.Wallet;
 
+import static org.telegram.ui.Components.FlyText.flyText;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
@@ -743,7 +745,7 @@ public class WalletCardComponent extends FrameLayout implements NotificationCent
     void setStarsAmount(long amount) {
         String value = amount == -2 ? "…" : amount < 0 ? "••••" :
             java.text.NumberFormat.getIntegerInstance(new Locale("ru")).format(amount);
-        balanceView.setText("★ " + value + " Звёзды", false);
+        balanceView.setText("★ " + value + flyText(" Stars", " Звёзды"), false);
     }
 
     public void setProfileCard(int account, TLRPC.User user, TL_wallet.card profileCard) {

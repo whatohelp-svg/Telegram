@@ -1,5 +1,7 @@
 package org.telegram.ui.Components;
 
+import static org.telegram.ui.Components.FlyText.flyText;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.LocaleController.getString;
@@ -36,7 +38,7 @@ public class ProfileBalanceView extends ProfileMusicView {
         super(context, resourcesProvider);
         gramIcon = context.getResources().getDrawable(R.drawable.profile_balance_gram).mutate();
         gramColorIcon = context.getResources().getDrawable(R.drawable.profile_balance_gram_color).mutate();
-        label = new Text("★ Звёзды", 11, AndroidUtilities.bold());
+        label = new Text(flyText("★ Stars", "★ Звёзды"), 11, AndroidUtilities.bold());
         chevronPaint.setStyle(Paint.Style.STROKE);
         chevronPaint.setStrokeCap(Paint.Cap.ROUND);
         chevronPaint.setStrokeJoin(Paint.Join.ROUND);
@@ -57,7 +59,7 @@ public class ProfileBalanceView extends ProfileMusicView {
     public void setBalance(long nanograms) {
         String value = nanograms < 0 ? "GRAM" : balanceFormat.format(new BigDecimal(GramWallet.formatGramsBalance(nanograms,false))) + " GRAM";
         amount = new Text(value, 11, AndroidUtilities.bold());
-        setContentDescription(hasGram ? value : "Звёзды");
+        setContentDescription(hasGram ? value : flyText("Stars", "Звёзды"));
         requestLayout();
         invalidate();
     }

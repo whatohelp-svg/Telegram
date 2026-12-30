@@ -1,8 +1,11 @@
 package org.telegram.ui.Wallet;
 
+import static org.telegram.ui.Components.FlyText.flyText;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
+import org.telegram.ui.Components.FlySegments;
 import android.content.SharedPreferences;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -75,7 +78,7 @@ public final class FlyStarsPanel implements NotificationCenter.NotificationCente
         card = new FrameLayout(context);
         int ink = parent.getThemedColor(Theme.key_windowBackgroundWhiteBlackText);
         int surface = parent.getThemedColor(Theme.key_windowBackgroundWhite);
-        notice = label("Мои звёзды", 15, ink);
+        notice = label(flyText("My Stars", "Мои звёзды"), 15, ink);
         notice.setPadding(dp(16), dp(12), dp(16), dp(12));
         notice.setMinHeight(dp(56));
         notice.setBackground(Theme.createRoundRectDrawable(dp(20), surface));
@@ -93,33 +96,42 @@ public final class FlyStarsPanel implements NotificationCenter.NotificationCente
         LinearLayout actions = new LinearLayout(context);
         actions.setPadding(dp(16),0,dp(16),dp(12));
         receive = new ButtonWithCounterView(context, parent.getResourceProvider()).setRound();
-        receive.setText("Пополнить");
+        receive.setText(flyText("Add Funds", "Пополнить"));
         receive.setOnClickListener(v -> {
             ItemOptions menu = ItemOptions.makeOptions(parent, v, true);
-            menu.add(R.drawable.mini_topup, "Пополнить через Fragment", () -> org.telegram.ui.TON.TONIntroActivity.confirmFragment(parent));
-            menu.add(R.drawable.menu_stars_gift, "Получить по QR-коду", () -> WalletActivity.showStarsQr(parent, parent.getUserConfig().getCurrentUser()));
-            menu.add(R.drawable.ic_gram, "Обмен GRAM и звёзд", () -> parent.presentFragment(new org.telegram.ui.RiseGramEarningsActivity()));
+            menu.add(R.drawable.mini_topup, flyText("Top Up via Fragment", "Пополнить через Fragment"), () -> org.telegram.ui.TON.TONIntroActivity.confirmFragment(parent));
+            menu.add(R.drawable.menu_stars_gift, flyText("Receive via QR Code", "Получить по QR-коду"), () -> WalletActivity.showStarsQr(parent, parent.getUserConfig().getCurrentUser()));
+            menu.add(R.drawable.ic_gram, flyText("Exchange GRAM and Stars", "Обмен GRAM и звёзд"), () -> parent.presentFragment(new org.telegram.ui.RiseGramEarningsActivity()));
             menu.show();
         });
         send = new ButtonWithCounterView(context, parent.getResourceProvider()).setRound();
-        send.setText("Отправить");
-        send.setOnClickListener(v -> UserSelectorBottomSheet.open(UserSelectorBottomSheet.TYPE_STARS,
-                0, BirthdayController.getInstance(currentAccount).getState()));
+        send.setText(flyText("Send", "Отправить"));
+        send.setOnClickListener(v -> {
+            ItemOptions menu = ItemOptions.makeOptions(parent, v, true);
+            menu.add(R.drawable.menu_stars_gift, flyText("Gift Stars", "Подарить звёзды"), () -> UserSelectorBottomSheet.open(
+                    UserSelectorBottomSheet.TYPE_STARS, 0, BirthdayController.getInstance(currentAccount).getState()));
+            menu.add(R.drawable.msg_gift_premium, flyText("Send a Gift", "Отправить подарок"), () -> UserSelectorBottomSheet.open(
+                    UserSelectorBottomSheet.TYPE_STAR_GIFT, 0, BirthdayController.getInstance(currentAccount).getState()));
+            menu.show();
+        });
         actions.addView(receive, LayoutHelper.createLinear(0, 48, 1f, 0, 0, 4, 0));
         actions.addView(send, LayoutHelper.createLinear(0, 48, 1f, 4, 0, 0, 0));
         root.addView(actions,-1,-2);
-        LinearLayout tabs = new LinearLayout(context);
+        int selection = Theme.multAlpha(ink, .09f);
+        FlySegments tabs = new FlySegments(context, selection, selection);
         tabs.setBackground(Theme.createRoundRectDrawable(dp(20),surface));
         tabs.setPadding(dp(4),dp(4),dp(4),dp(4));
-        historyTab = label("Операции",14,ink);
-        giftsTab = label("Коллекция",14,ink);
+        historyTab = label(flyText("Transactions", "Операции"),14,ink);
+        giftsTab = label(flyText("Collectibles", "Коллекция"),14,ink);
         for (TextView tab : new TextView[]{historyTab, giftsTab}) {
             tab.setGravity(Gravity.CENTER);
             tab.setPadding(dp(13),0,dp(13),0);
             tabs.addView(tab,-2,dp(32));
             tab.setOnClickListener(v -> {
+                if (collectibles == (v == giftsTab)) return;
                 collectibles = v == giftsTab;
                 render();
+                FlySegments.reveal(list, collectibles);
             });
         }
         root.addView(tabs, LayoutHelper.createLinear(-2, -2, Gravity.CENTER_HORIZONTAL));
@@ -152,7 +164,7 @@ public final class FlyStarsPanel implements NotificationCenter.NotificationCente
         if (c.balanceAvailable()) {
             long amount = c.getBalance().amount;
             preview.setStarsAmount(amount);
-            notice.setText("Мои звёзды     ★ " + String.format(java.util.Locale.US, "%,d", amount).replace(',', ' ') + "   ›");
+            notice.setText(flyText("My Stars     ★ ", "Мои звёзды     ★ ") + String.format(java.util.Locale.US, "%,d", amount).replace(',', ' ') + "   ›");
         }
     }
 
@@ -243,8 +255,8 @@ public final class FlyStarsPanel implements NotificationCenter.NotificationCente
         }
         boolean more = n < c.transactions[0].size() || !c.didFullyLoadTransactions(0);
         if (n == 0 || more) {
-            TextView next = label(!more ? "Операций пока нет" : c.isLoadingTransactions(0)
-                    ? "Загрузка…" : n == 0 ? "Загрузить операции" : "Показать ещё",
+            TextView next = label(!more ? flyText("No transactions yet", "Операций пока нет") : c.isLoadingTransactions(0)
+                    ? flyText("Loading…", "Загрузка…") : n == 0 ? flyText("Load Transactions", "Загрузить операции") : flyText("Show More", "Показать ещё"),
                     15, parent.getThemedColor(Theme.key_windowBackgroundWhiteBlueText));
             next.setGravity(Gravity.CENTER);
             if (more) next.setOnClickListener(v -> {
@@ -266,13 +278,12 @@ public final class FlyStarsPanel implements NotificationCenter.NotificationCente
         for (TextView tab : new TextView[]{historyTab, giftsTab}) {
             boolean selected = (tab == giftsTab) == collectibles;
             tab.setSelected(selected);
-            tab.setBackground(selected ? Theme.createRoundRectDrawable(dp(16),
-                    Theme.multAlpha(parent.getThemedColor(Theme.key_windowBackgroundWhiteBlackText), .09f)) : null);
             tab.setAlpha(selected ? 1f : .6f);
         }
+        ((FlySegments) historyTab.getParent()).select(collectibles);
         list.setPadding(collectibles ? dp(12) : 0, 0, collectibles ? dp(12) : 0, 0);
         if (collectibles) {
-            TextView reset = label("★  Вернуть золотой цвет",15,blue);
+            TextView reset = label(flyText("★  Restore Gold", "★  Вернуть золотой цвет"),15,blue);
             reset.setOnClickListener(v -> { prefs.edit().remove("color").apply(); render(); });
             list.addView(reset,-1,dp(48));
         }
@@ -295,12 +306,12 @@ public final class FlyStarsPanel implements NotificationCenter.NotificationCente
             LinearLayout row = new LinearLayout(card.getContext());
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.addView(image(nft),dp(48),dp(48));
-            TextView pick = label(nft.name + (pinned ? "  ·  Снять" : "  ·  Наклеить"),14,
+            TextView pick = label(nft.name + (pinned ? flyText("  ·  Remove", "  ·  Снять") : flyText("  ·  Apply", "  ·  Наклеить")),14,
                     parent.getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
             pick.setPadding(dp(10),0,dp(8),0);
             pick.setOnClickListener(v -> {
                 if (!pinned && stickers.getChildCount()>=6) {
-                    Toast.makeText(v.getContext(),"На карте помещается 6 наклеек",Toast.LENGTH_SHORT).show();
+                    Toast.makeText(v.getContext(),flyText("You can add up to 6 stickers", "На карте помещается 6 наклеек"),Toast.LENGTH_SHORT).show();
                     return;
                 }
                 prefs.edit().putBoolean("pin"+id,!pinned).apply();
@@ -312,7 +323,7 @@ public final class FlyStarsPanel implements NotificationCenter.NotificationCente
                 TL_stars.starGiftAttributeBackdrop bg=(TL_stars.starGiftAttributeBackdrop)attr;
                 boolean chosen=id.equals(prefs.getString("color",""));
                 if (chosen) color(bg.center_color,bg.edge_color);
-                TextView swatch=label(chosen ? "✓ Цвет" : "Цвет",15,blue);
+                TextView swatch=label(chosen ? flyText("✓ Color", "✓ Цвет") : flyText("Color", "Цвет"),15,blue);
                 swatch.setOnClickListener(v -> {prefs.edit().putString("color",id).apply();render();});
                 row.addView(swatch,dp(60),-1);
                 break;
@@ -321,11 +332,11 @@ public final class FlyStarsPanel implements NotificationCenter.NotificationCente
         }
         if (!collectibles) { renderHistory(); return; }
         if (!gifts.isEndReached() || gifts.getError()!=null) {
-            TextView more=label(gifts.isLoading() ? "Загрузка…" : "Загрузить подарки",16,blue);
+            TextView more=label(gifts.isLoading() ? flyText("Loading…", "Загрузка…") : flyText("Load Gifts", "Загрузить подарки"),16,blue);
             more.setOnClickListener(v -> gifts.load());
             list.addView(more,-1,dp(56));
         } else if (list.getChildCount()==1) {
-            list.addView(label("Нет доступных коллекционных подарков",15,blue));
+            list.addView(label(flyText("No collectible gifts available", "Нет доступных коллекционных подарков"),15,blue));
         }
     }
 

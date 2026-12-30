@@ -1,5 +1,7 @@
 package org.telegram.ui.Components;
 
+import static org.telegram.ui.Components.FlyText.flyText;
+
 import android.graphics.*;
 import android.graphics.drawable.*;
 import android.view.*;
@@ -59,7 +61,7 @@ public final class FlyPlaylistMenu implements NotificationCenter.NotificationCen
         window.setBackgroundDrawable(new ColorDrawable(0));
         window.setOutsideTouchable(true);
         window.setElevation(dp(12));
-        TextView show = line("Показать плейлист",15,Color.WHITE);
+        TextView show = line(flyText("Show Playlist", "Показать плейлист"),15,Color.WHITE);
         show.setPadding(dp(30),0,0,0);
         Drawable folder = chip.getContext().getDrawable(R.drawable.msg_folders).mutate();
         folder.setTint(Color.WHITE);
@@ -100,7 +102,7 @@ public final class FlyPlaylistMenu implements NotificationCenter.NotificationCen
     }
 
     private void choose(MessageObject target) {
-        window.dismiss();
+        if (target == null) window.dismiss();
         if (songs.list.isEmpty()) return;
         boolean show = target == null;
         if (show && (media.currentSavedMusicList != songs || media.getPlayingMessageObject() == null))
@@ -110,6 +112,10 @@ public final class FlyPlaylistMenu implements NotificationCenter.NotificationCen
             chip.setMusicDocument(target.getDocument());
         }
         if (show) open.run();
+        else {
+            refresh();
+            chip.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+        }
     }
 
     private void refresh() {
@@ -118,7 +124,16 @@ public final class FlyPlaylistMenu implements NotificationCenter.NotificationCen
             LinearLayout row = new LinearLayout(chip.getContext());
             row.setGravity(Gravity.CENTER_VERTICAL);
             boolean selected = media.currentSavedMusicList == songs && m == media.getPlayingMessageObject();
-            row.addView(line(selected ? "✓" : "",19,Color.WHITE),dp(64),-1);
+            TextView tick = line(selected ? "✓" : "",19,Color.WHITE);
+            tick.setGravity(Gravity.CENTER);
+            row.addView(tick,dp(64),-1);
+            if (selected && window.isShowing()) {
+                tick.setScaleX(.45f);
+                tick.setScaleY(.45f);
+                tick.animate().scaleX(1).scaleY(1).setDuration(240)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(1.5f)).start();
+            }
+            ScaleStateListAnimator.apply(row, .025f, 1.2f);
             LinearLayout text = new LinearLayout(chip.getContext());
             text.setOrientation(LinearLayout.VERTICAL);
             text.setGravity(Gravity.CENTER_VERTICAL);

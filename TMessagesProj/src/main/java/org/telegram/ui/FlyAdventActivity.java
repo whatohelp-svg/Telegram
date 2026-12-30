@@ -1,5 +1,7 @@
 package org.telegram.ui;
 
+import static org.telegram.ui.Components.FlyText.flyText;
+
 import android.content.Context;
 import android.graphics.Color;
 import org.telegram.ui.Components.RLottieImageView;
@@ -29,7 +31,7 @@ public final class FlyAdventActivity extends BaseFragment {
 
     @Override public View createView(Context context) {
         actor = FlyGramAdminTransport.currentUser(currentAccount);
-        actionBar.setTitle("Адвент-календарь");
+        actionBar.setTitle(flyText("Advent Calendar", "Адвент-календарь"));
         actionBar.setBackButtonDrawable(new BackDrawable(false));
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override public void onItemClick(int id) { if (id == -1) finishFragment(); }
@@ -75,7 +77,7 @@ public final class FlyAdventActivity extends BaseFragment {
         int serial = ++generation;
         if (token != null || body.getChildCount() == 0) {
             body.removeAllViews();
-            hero(token == null ? "Загружаем календарь…" : "Открываем подарок…", "FlyGram  •  21 день");
+            hero(token == null ? flyText("Loading calendar…", "Загружаем календарь…") : flyText("Opening gift…", "Открываем подарок…"), flyText("FlyGram  •  21 days", "FlyGram  •  21 день"));
         }
         FlyActions.send(currentAccount, token == null ? "winter.advent" : "winter.advent_claim",
                 token == null ? "" : token, 0, null, data -> {
@@ -83,11 +85,11 @@ public final class FlyAdventActivity extends BaseFragment {
             busy = false;
             body.removeAllViews();
             if (data == null) {
-                hero("Нет ответа от сервера", "Обновите календарь. При повторной проверке награда сохранится.");
-                FlyPanel.primary(body, "Обновить", refresh);
+                hero(flyText("Server unavailable", "Нет ответа от сервера"), flyText("Refresh the calendar. Your reward will be saved.", "Обновите календарь. При повторной проверке награда сохранится."));
+                FlyPanel.primary(body, flyText("Refresh", "Обновить"), refresh);
             } else if (!data.optBoolean("enabled")) {
-                hero("Сезон пока закрыт", "Новые подарки появятся здесь после старта.");
-                FlyPanel.primary(body, "Проверить снова", refresh);
+                hero(flyText("The season hasn’t started yet", "Сезон пока закрыт"), flyText("Gifts will appear here when the season starts.", "Новые подарки появятся здесь после старта."));
+                FlyPanel.primary(body, flyText("Check Again", "Проверить снова"), refresh);
             } else {
                 render(data);
             }
@@ -114,7 +116,7 @@ public final class FlyAdventActivity extends BaseFragment {
 
     private String prize(JSONObject row) {
         int stars = row.optInt("stars"), gram = row.optInt("gram");
-        return stars > 0 ? stars + " ★" : gram > 0 ? gram + " GRAM" : "Без приза";
+        return stars > 0 ? stars + " ★" : gram > 0 ? gram + " GRAM" : flyText("No prize", "Без приза");
     }
 
     private void render(JSONObject data) {
@@ -124,24 +126,24 @@ public final class FlyAdventActivity extends BaseFragment {
         String season = data.optString("season");
         JSONArray days = data.optJSONArray("days");
         if (days == null || days.length() != 21 || season.isEmpty()) {
-            hero("Не удалось загрузить дни", "Попробуйте ещё раз.");
-            FlyPanel.primary(body, "Обновить", refresh);
+            hero(flyText("Couldn’t load calendar days", "Не удалось загрузить дни"), flyText("Please try again.", "Попробуйте ещё раз."));
+            FlyPanel.primary(body, flyText("Refresh", "Обновить"), refresh);
             return;
         }
-        String title = today == 0 ? "Старт " + season : today > 21 ? "Сезон завершён" : "День " + today + " из 21";
-        String sub = "Сохранённые дни можно открыть позже.";
+        String title = today == 0 ? flyText("Starts ", "Старт ") + season : today > 21 ? flyText("Season ended", "Сезон завершён") : flyText("Day ", "День ") + today + flyText(" of 21", " из 21");
+        String sub = flyText("You can open saved days later.", "Сохранённые дни можно открыть позже.");
         if (today >= 1 && today <= 21) {
             JSONObject current = days.optJSONObject(today - 1);
-            if (current != null && "opened".equals(current.optString("state"))) sub = "Сегодня открыто  ·  " + prize(current);
-            else if (seconds >= 1200) sub = "Сегодняшний день сохранён. Его можно открыть позже.";
-            else sub = "В приложении сегодня " + (seconds / 60) + " из 20 мин. После 20 минут подарок не сгорит.";
+            if (current != null && "opened".equals(current.optString("state"))) sub = flyText("Opened today  ·  ", "Сегодня открыто  ·  ") + prize(current);
+            else if (seconds >= 1200) sub = flyText("Today’s gift is saved. You can open it later.", "Сегодняшний день сохранён. Его можно открыть позже.");
+            else sub = flyText("Time in FlyGram today ", "В приложении сегодня ") + (seconds / 60) + flyText(" of 20 min. After 20 minutes your gift won’t expire.", " из 20 мин. После 20 минут подарок не сгорит.");
         }
         if (claimed > 0 && claimed <= 21 && days.optJSONObject(claimed-1) != null) {
             JSONObject result = days.optJSONObject(claimed-1);
-            title = "День " + claimed + "  ·  " + prize(result);
+            title = flyText("Day ", "День ") + claimed + "  ·  " + prize(result);
             if (result.optInt("stars") > 0) StarsController.getInstance(currentAccount).invalidateBalance();
             if (result.optInt("gram") > 0) StarsController.getInstance(currentAccount, true).invalidateBalance();
-            sub = result.optInt("stars") + result.optInt("gram") > 0 ? "Начислено на ваш баланс" : "День открыт. В этот раз награды нет.";
+            sub = result.optInt("stars") + result.optInt("gram") > 0 ? flyText("Added to your balance", "Начислено на ваш баланс") : flyText("Day opened. No prize this time.", "День открыт. В этот раз награды нет.");
         }
         hero(title, sub);
         if (today>=1 && today<=21) {
@@ -149,7 +151,7 @@ public final class FlyAdventActivity extends BaseFragment {
             meter.setMax(1200);
             meter.setProgress(Math.max(0,Math.min(1200,seconds)));
             meter.setProgressTintList(android.content.res.ColorStateList.valueOf(getThemedColor(Theme.key_windowBackgroundWhiteBlueText)));
-            meter.setContentDescription("Время в приложении сегодня, минут: "+seconds/60);
+            meter.setContentDescription(flyText("Minutes in FlyGram today, ", "Время в приложении сегодня, минут: ")+seconds/60);
             LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-1,dp(8));
             mp.setMargins(dp(32),0,dp(32),dp(18));body.addView(meter,mp);
         }
@@ -166,8 +168,8 @@ public final class FlyAdventActivity extends BaseFragment {
             String state = item.optString("state");
             boolean now = "today".equals(state), saved = "saved".equals(state);
             boolean opened = "opened".equals(state);
-            String caption = now ? "Открыть" : saved ? "Забрать" : opened ? prize(item)
-                    : "missed".equals(state) ? "Сгорел" : "Закрыт";
+            String caption = now ? flyText("Open", "Открыть") : saved ? flyText("Claim", "Забрать") : opened ? prize(item)
+                    : "missed".equals(state) ? flyText("Expired", "Сгорел") : flyText("Locked", "Закрыт");
             int accent=getThemedColor(Theme.key_windowBackgroundWhiteBlueText);
             int color=now?0xff168afa:getThemedColor(Theme.key_windowBackgroundWhite);
             int muted=getThemedColor(Theme.key_windowBackgroundWhiteGrayText2);
@@ -188,24 +190,36 @@ public final class FlyAdventActivity extends BaseFragment {
             else if(now)shell.setStroke(dp(1),0x65ffffff);
             tile.setBackground(shell);
             if("missed".equals(state))tile.setAlpha(.54f);
-            tile.setContentDescription("День " + day + ". " + caption);
-            if (now || saved) tile.setOnClickListener(v -> request(season + "/" + day));
+            tile.setContentDescription(flyText("Day ", "День ") + day + ". " + caption);
+            if (now || saved) {
+                org.telegram.ui.Components.ScaleStateListAnimator.apply(tile, .06f, 1.2f);
+                tile.setOnClickListener(v -> request(season + "/" + day));
+            }
+            if (claimed == 0 || claimed == day) {
+                tile.setScaleX(.86f);
+                tile.setScaleY(.86f);
+                tile.setTranslationY(dp(12));
+                tile.animate().translationY(0).scaleX(1).scaleY(1)
+                        .setStartDelay(claimed > 0 ? 0 : day * 12L).setDuration(340)
+                        .setInterpolator(new android.view.animation.OvershootInterpolator(1.1f)).start();
+            }
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
             lp.setMargins(dp(3),dp(3),dp(3),dp(3));
             line.addView(tile, lp);
         }
-        TextView disclosure=FlyPanel.label(body,"Правила и шансы",16,getThemedColor(Theme.key_windowBackgroundWhiteBlueText),false);
+        TextView disclosure=FlyPanel.label(body,flyText("Rules and Odds", "Правила и шансы"),16,getThemedColor(Theme.key_windowBackgroundWhiteBlueText),false);
         disclosure.setPadding(dp(12),0,dp(12),0);
         body.addView(disclosure,-1,dp(50));
-        TextView rules = FlyPanel.label(body, "Один шанс в день. Звёзды от 100 до 100 000 — 55%, GRAM от 1 до 1 000 — 15%, без приза — 30%. Чем больше сумма, тем реже она выпадает.\n\nНовый день начинается в 00:00 по Астане. Если не открыть день и провести в приложении меньше 20 минут, он сгорит. Учитывается время онлайн.", 14, getThemedColor(Theme.key_windowBackgroundWhiteGrayText2), false);
+        TextView rules = FlyPanel.label(body, flyText("One chance a day. You have a 55% chance of winning 100 to 100,000 Stars, a 15% chance of winning 1 to 1,000 GRAM and a 30% chance of no prize. Larger prizes are rarer.\n\nEach day starts at midnight in Astana. If you leave a day unopened and spend less than 20 minutes online in FlyGram, that day expires.", "Один шанс в день. Звёзды от 100 до 100 000 — 55%, GRAM от 1 до 1 000 — 15%, без приза — 30%. Чем больше сумма, тем реже она выпадает.\n\nНовый день начинается в 00:00 по Астане. Если не открыть день и провести в приложении меньше 20 минут, он сгорит. Учитывается время онлайн."), 14, getThemedColor(Theme.key_windowBackgroundWhiteGrayText2), false);
         rules.setPadding(dp(12), 0, dp(12), dp(10));
         rules.setVisibility(View.GONE);
         disclosure.setOnClickListener(v->{
+            android.transition.TransitionManager.beginDelayedTransition(body, new android.transition.AutoTransition().setDuration(165));
             rules.setVisibility(rules.getVisibility()==View.VISIBLE?View.GONE:View.VISIBLE);
-            disclosure.setText(rules.getVisibility()==View.VISIBLE?"Скрыть правила":"Правила и шансы");
+            disclosure.setText(rules.getVisibility()==View.VISIBLE?flyText("Hide Rules", "Скрыть правила"):flyText("Rules and Odds", "Правила и шансы"));
         });
         body.addView(rules,-1,-2);
-        FlyPanel.primary(body, "Обновить", refresh);
+        FlyPanel.primary(body, flyText("Refresh", "Обновить"), refresh);
         long delay = Math.max(2L, data.optLong("next") - data.optLong("now") + 1);
         if (!paused && today <= 21) AndroidUtilities.runOnUIThread(refresh, 1000L * Math.min(delay, today > 0 && seconds < 1200 ? 65 : 86400));
     }

@@ -1,5 +1,7 @@
 package org.telegram.ui.Wallet;
 
+import static org.telegram.ui.Components.FlyText.flyText;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 
@@ -73,7 +75,7 @@ public class ProfileWalletCardDialog extends Dialog {
     private final View blurView;
     private final WalletCardComponent card;
     private final WalletGiftStickers stickers;
-    private final ProfileActivity.Button2 sendPill;
+    private final ProfileActivity.Button2 sendPill, giftPill;
     private final TextView publicNote;
     private final Paint blurPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final RectF blurBounds = new RectF();
@@ -114,6 +116,8 @@ public class ProfileWalletCardDialog extends Dialog {
         }
         AndroidUtilities.enableEdgeToEdge(getWindow());
 
+        final boolean canGift = stars && !isSelf && user != null && !user.deleted
+                && (!user.bot || UserObject.isGiftRecipientBot(user));
         root = new FrameLayout(getContext()) {
             @Override
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
@@ -123,10 +127,12 @@ public class ProfileWalletCardDialog extends Dialog {
                 final int safeWidth = Math.max(1, width - insets.left - insets.right);
                 sendPill.measure(MeasureSpec.makeMeasureSpec(Math.max(1, safeWidth - dp(24)), MeasureSpec.AT_MOST),
                         MeasureSpec.makeMeasureSpec(dp(60), MeasureSpec.EXACTLY));
+                giftPill.measure(MeasureSpec.makeMeasureSpec(Math.max(1, safeWidth - dp(24)), MeasureSpec.AT_MOST),
+                        MeasureSpec.makeMeasureSpec(dp(60), MeasureSpec.EXACTLY));
                 publicNote.measure(MeasureSpec.makeMeasureSpec(Math.max(1, safeWidth - dp(48)), MeasureSpec.AT_MOST),
                         MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
                 int cardWidth = Math.min(dp(420), Math.max(1, safeWidth - dp(24)));
-                final int maxHeight = Math.max(1, height - safeTop() - insets.bottom - dp(showButton() ? 120 : 48) - noteHeight());
+                final int maxHeight = Math.max(1, height - safeTop() - insets.bottom - dp(canGift ? 186 : showButton() ? 120 : 48) - noteHeight());
                 card.measure(MeasureSpec.makeMeasureSpec(cardWidth, MeasureSpec.EXACTLY),
                         MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
                 if (card.getMeasuredHeight() > maxHeight) {
@@ -151,12 +157,17 @@ public class ProfileWalletCardDialog extends Dialog {
                 final int buttonTop = getHeight() - insets.bottom - dp(16) - (showButton() ? sendPill.getMeasuredHeight() : 0);
                 sendPill.layout(centerX - sendPill.getMeasuredWidth() / 2, buttonTop,
                         centerX + (sendPill.getMeasuredWidth() + 1) / 2, buttonTop + sendPill.getMeasuredHeight());
+                if (canGift) {
+                    int bottomEdge = buttonTop - dp(6);
+                    giftPill.layout(centerX - giftPill.getMeasuredWidth() / 2, bottomEdge - giftPill.getMeasuredHeight(),
+                            centerX + (giftPill.getMeasuredWidth() + 1) / 2, bottomEdge);
+                }
                 final int noteTop = safeTop() + dp(36);
                 publicNote.layout(centerX - publicNote.getMeasuredWidth() / 2, noteTop,
                         centerX + (publicNote.getMeasuredWidth() + 1) / 2, noteTop + publicNote.getMeasuredHeight());
                 updateNoteColor();
                 final int minTop = safeTop() + dp(24) + noteHeight();
-                final int maxTop = Math.max(minTop, buttonTop - dp(24) - card.getMeasuredHeight());
+                final int maxTop = Math.max(minTop, buttonTop - dp(canGift ? 90 : 24) - card.getMeasuredHeight());
                 final int cardTop = Math.max(minTop, Math.min(maxTop,
                         (getHeight() - card.getMeasuredHeight()) / 2));
                 final int cardLeft = centerX - card.getMeasuredWidth() / 2;
@@ -265,8 +276,8 @@ public class ProfileWalletCardDialog extends Dialog {
         send.setUseWrapContent(true);
         send.setPadding(dp(16), 0, dp(16), 0);
         send.setRoundRadius(19);
-        final String buttonText = stars ? (isSelf ? "Звёзды в Money" : "Подарить звёзды")
-                : showSendMoney ? "Отправить GRAM" : "Открыть Money";
+        final String buttonText = stars ? (isSelf ? flyText("Stars in Money", "Звёзды в Money") : flyText("Gift Stars", "Подарить звёзды"))
+                : showSendMoney ? flyText("Send GRAM", "Отправить GRAM") : flyText("Open Money", "Открыть Money");
         if (!showSendMoney) {
             send.setText(buttonText, false);
         } else {
@@ -304,6 +315,33 @@ public class ProfileWalletCardDialog extends Dialog {
         sendPill.setVisibility(showButton() ? View.VISIBLE : View.GONE);
         root.addView(sendPill, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 60, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
 
+        giftPill = new ProfileActivity.Button2(getContext());
+        giftPill.setVisibility(canGift ? View.VISIBLE : View.GONE);
+        if (canGift) {
+            BlurredBackgroundDrawable glass = buttonBlurFactory.create(giftPill,
+                    new BlurredBackgroundColorProviderThemed(fragment.getResourceProvider(), Theme.key_windowBackgroundWhite));
+            glass.setPadding(dp(8));
+            glass.setRadius(dp(22));
+            giftPill.setBackground(glass);
+            ScaleStateListAnimator.apply(giftPill, .04f, 1.2f);
+            ButtonWithCounterView gift = new ButtonWithCounterView(getContext(), fragment.getResourceProvider());
+            gift.setUseWrapContent(true);
+            gift.setPadding(dp(16), 0, dp(16), 0);
+            gift.setRoundRadius(19);
+            String title = flyText("Send a Gift", "Отправить подарок");
+            gift.setText(title, false);
+            gift.setStateListAnimator(null);
+            giftPill.setContentDescription(title);
+            giftPill.addView(gift, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.CENTER));
+            giftPill.setOnClickListener(v -> {
+                if (dismissing) return;
+                afterDismiss = () -> fragment.showDialog(new org.telegram.ui.Gifts.GiftSheet(
+                        fragment.getContext(), fragment.getCurrentAccount(), user.id, null, null));
+                dismiss();
+            });
+            giftPill.setAlpha(0);
+            root.addView(giftPill, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 60, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+        }
         publicNote = new TextView(getContext());
         publicNote.setTextSize(14);
         publicNote.setTypeface(AndroidUtilities.bold());
@@ -312,10 +350,10 @@ public class ProfileWalletCardDialog extends Dialog {
         updateNoteColor();
         publicNote.setAlpha(0);
         if (isSelf) {
-            publicNote.setText("Карточка видна в профиле. Баланс видите только вы");
+            publicNote.setText(flyText("Your profile shows the card. Only you can see the balance.", "Карточка видна в профиле. Баланс видите только вы"));
         } else if (user != null) {
             publicNote.setText(UserObject.getFirstName(user) + " · " + (stars || profileCard.balance < 0
-                    ? "Баланс скрыт" : WalletCardComponent.formatBalance(profileCard.balance) + " GRAM"));
+                    ? flyText("Balance hidden", "Баланс скрыт") : WalletCardComponent.formatBalance(profileCard.balance) + " GRAM"));
         }
         publicNote.setVisibility(user != null ? View.VISIBLE : View.GONE);
         root.addView(publicNote, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
@@ -389,6 +427,10 @@ public class ProfileWalletCardDialog extends Dialog {
         blurView.setAlpha(progress);
         stickers.setAlpha(settle);
         sendPill.setAlpha(settle);
+        giftPill.setAlpha(settle);
+        giftPill.setTranslationY(dp(38) * (1 - settle));
+        giftPill.setScaleX(.78f + .22f * settle);
+        giftPill.setScaleY(.78f + .22f * settle);
         publicNote.setAlpha(settle);
         publicNote.setTranslationY(-dp(8) * (1 - settle));
         sendPill.setTranslationY(dp(16) * (1 - settle));
@@ -502,6 +544,7 @@ public class ProfileWalletCardDialog extends Dialog {
         // Freeze the ramp; the closing animation fades the current tilt out with settle.
         if (gyroscopeAnimator != null) gyroscopeAnimator.cancel();
         sendPill.setEnabled(false);
+        giftPill.setEnabled(false);
         if (!root.isAttachedToWindow() || progress == 0) finishDismiss();
         else animateTo(0);
     }

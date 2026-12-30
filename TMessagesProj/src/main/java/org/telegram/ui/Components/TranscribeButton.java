@@ -203,6 +203,7 @@ public class TranscribeButton {
         if (parent == null) {
             return;
         }
+        if (FlySpeech.cancel(parent.getMessageObject())) return;
         if (!shouldBeOpen && !loading && FlySpeech.local(parent.getMessageObject())) {
             pressed = false;
             if (selectorDrawable != null) selectorDrawable.setState(StateSet.NOTHING);
@@ -665,6 +666,7 @@ public class TranscribeButton {
     }
 
     public static boolean isTranscribing(MessageObject messageObject) {
+        if (FlySpeech.running(messageObject)) return true;
         return (
             (transcribeOperationsByDialogPosition != null && (transcribeOperationsByDialogPosition.containsValue(messageObject) || transcribeOperationsByDialogPosition.containsKey((Integer) reqInfoHash(messageObject)))) ||
             (transcribeOperationsById != null && messageObject != null && messageObject.messageOwner != null && transcribeOperationsById.containsKey(messageObject.messageOwner.voiceTranscriptionId))

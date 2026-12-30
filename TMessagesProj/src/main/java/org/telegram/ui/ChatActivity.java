@@ -8,6 +8,8 @@
 
 package org.telegram.ui;
 
+import static org.telegram.ui.Components.FlyText.flyText;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.lerp;
 import static org.telegram.messenger.LocaleController.formatPluralStringComma;
@@ -4410,7 +4412,7 @@ public class ChatActivity extends BaseFragment implements
                 headerItem.lazilyAddSubItem(boost_group, drawable, LocaleController.getString(ChatObject.isChannelAndNotMegaGroup(currentChat) ? R.string.BoostingBoostChannelMenu : R.string.BoostingBoostGroupMenu));
             }
             if (android.os.Build.VERSION.SDK_INT >= 31 && currentEncryptedChat == null) {
-                headerItem.lazilyAddSubItem(org.telegram.ui.Components.FlySpeech.MENU, R.drawable.input_mic, "Голосовой ввод");
+                headerItem.lazilyAddSubItem(org.telegram.ui.Components.FlySpeech.MENU, R.drawable.input_mic, flyText("Voice Input", "Голосовой ввод"));
             }
             translateItem = headerItem.lazilyAddSubItem(translate, R.drawable.msg_translate, LocaleController.getString(R.string.TranslateMessage));
             updateTranslateItemVisibility();

@@ -1,5 +1,7 @@
 package org.telegram.ui.Wallet;
 
+import static org.telegram.ui.Components.FlyText.flyText;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.ilerp;
@@ -11,6 +13,7 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
+import org.telegram.ui.Components.FlySegments;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Canvas;
@@ -233,12 +236,12 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         if (giftStickers == null || getParentActivity() == null) return;
         CharSequence[] slots = new CharSequence[3];
         for (int i = 0; i < slots.length; i++) {
-            slots[i] = "Карточка " + (i + 1) + (giftStickers.hasLayout(i) ? " · сохранена" : " · пусто");
+            slots[i] = flyText("Card ", "Карточка ") + (i + 1) + (giftStickers.hasLayout(i) ? flyText(" · saved", " · сохранена") : flyText(" · empty", " · пусто"));
         }
         showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider())
-                .setTitle("Витрина карточек")
+                .setTitle(flyText("Card Gallery", "Витрина карточек"))
                 .setItems(slots, (dialog, slot) -> AndroidUtilities.runOnUIThread(() -> showCardLayoutSlot(slot)))
-                .setNegativeButton("Закрыть", null)
+                .setNegativeButton(flyText("Close", "Закрыть"), null)
                 .create());
     }
 
@@ -246,28 +249,28 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         if (giftStickers == null || getParentActivity() == null) return;
         boolean saved = giftStickers.hasLayout(slot);
         AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), getResourceProvider())
-                .setTitle("Карточка " + (slot + 1))
+                .setTitle(flyText("Card ", "Карточка ") + (slot + 1))
                 .setMessage(saved
-                        ? "Применение заменит текущее оформление профиля. Копия хранится только на этом устройстве."
-                        : "Сохраните текущее оформление как копию на этом устройстве.")
-                .setNegativeButton("Отмена", null);
+                        ? flyText("This replaces your current profile card design. The copy is stored only on this device.", "Применение заменит текущее оформление профиля. Копия хранится только на этом устройстве.")
+                        : flyText("Save a copy of your card design on this device.", "Сохраните текущее оформление как копию на этом устройстве."))
+                .setNegativeButton(flyText("Cancel", "Отмена"), null);
         final Runnable save = () -> {
             if (giftStickers == null) return;
             boolean success = giftStickers.saveLayout(slot);
-            android.widget.Toast.makeText(getParentActivity(), success ? "Оформление сохранено"
-                    : "Дождитесь загрузки и сохранения карточки", android.widget.Toast.LENGTH_SHORT).show();
+            android.widget.Toast.makeText(getParentActivity(), success ? flyText("Design saved", "Оформление сохранено")
+                    : flyText("Wait for the card to load and save", "Дождитесь загрузки и сохранения карточки"), android.widget.Toast.LENGTH_SHORT).show();
         };
         if (saved) {
-            builder.setNeutralButton("Перезаписать", (d, which) -> save.run());
-            builder.setPositiveButton("Применить", (d, which) -> {
+            builder.setNeutralButton(flyText("Replace", "Перезаписать"), (d, which) -> save.run());
+            builder.setPositiveButton(flyText("Apply", "Применить"), (d, which) -> {
                 if (giftStickers != null && !giftStickers.applyLayout(slot, nftsList)) {
                     android.widget.Toast.makeText(getParentActivity(),
-                            "Проверьте, загрузилась ли карточка и остались ли подарки у вас",
+                            flyText("Make sure your card has loaded and you still own these gifts", "Проверьте, загрузилась ли карточка и остались ли подарки у вас"),
                             android.widget.Toast.LENGTH_LONG).show();
                 }
             });
         } else {
-            builder.setPositiveButton("Сохранить", (d, which) -> save.run());
+            builder.setPositiveButton(flyText("Save", "Сохранить"), (d, which) -> save.run());
         }
         showDialog(builder.create());
     }
@@ -331,7 +334,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         LinearLayout stack = new LinearLayout(context);
         stack.setOrientation(LinearLayout.VERTICAL);
         stack.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
-        LinearLayout strip = new LinearLayout(context);
+        FlySegments strip = new FlySegments(context, 0xff1979c2, 0xffffce61);
         strip.setPadding(dp(3),dp(3),dp(3),dp(3));
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(24));
@@ -340,7 +343,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         for (int i=0; i<2; i++) {
             final boolean stars = i==1;
             TextView tab = moneyTabs[i] = new TextView(context);
-            tab.setText(stars ? "★  Звёзды" : "◆  GRAM");
+            tab.setText(stars ? flyText("★  Stars", "★  Звёзды") : "◆  GRAM");
             tab.setTextSize(15);
             tab.setGravity(Gravity.CENTER);
             tab.setTypeface(AndroidUtilities.bold());
@@ -358,6 +361,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
     }
 
     private void selectMoney(boolean stars) {
+        boolean changed = starsSelected != stars;
         starsSelected = stars;
         if (stars && starsPage==null) {
             starsPanel = new FlyStarsPanel(this);
@@ -365,6 +369,8 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             moneyPages.addView(starsPage,-1,-1);
         }
         if (stars && historySearchTabs!=null) historySearchTabs.dismissKeyboard();
+        ((FlySegments) moneyTabs[0].getParent()).select(stars);
+        if (changed) FlySegments.reveal(stars ? starsPage : gramPage, stars);
         gramPage.setVisibility(stars ? View.INVISIBLE : View.VISIBLE);
         if (starsPage!=null) starsPage.setVisibility(stars ? View.VISIBLE : View.GONE);
         actionBarBalance.setVisibility(stars ? View.INVISIBLE : View.VISIBLE);
@@ -378,11 +384,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             TextView v=moneyTabs[i];
             boolean selected=(i==1)==stars;
             v.setSelected(selected);
-            GradientDrawable pill = new GradientDrawable();
-            pill.setCornerRadius(dp(22));
-            pill.setColor(selected ? (stars ? 0xffffce61 : 0xff1979c2) : 0);
             v.setTextColor(selected ? (stars ? 0xff38250c : 0xffffffff) : getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
-            v.setBackground(pill);
         }
     }
 
@@ -423,21 +425,21 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
 
         final ActionBarMenu menu = actionBar.createMenu();
         scanItem = menu.addItem(2, R.drawable.scan_qr);
-        scanItem.setContentDescription("Сканировать QR-код");
+        scanItem.setContentDescription(flyText("Scan QR Code", "Сканировать QR-код"));
         scanItem.setOnClickListener(v -> openWalletQrScanner());
         menu.addItem(1, R.drawable.ic_ab_other).setOnClickListener(v -> {
             ItemOptions options = ItemOptions.makeOptions(WalletActivity.this, v, true);
-            options.add(R.drawable.msg_sticker, "★ Карточка звёзд", () -> selectMoney(true));
-            options.add(R.drawable.msg_sticker, "Казино · без ставок", () -> presentFragment(new FlyReelsActivity()));
-            options.add(R.drawable.ic_gram, "Обмен GRAM и звёзд", () -> presentFragment(new org.telegram.ui.RiseGramEarningsActivity()));
+            options.add(R.drawable.msg_sticker, flyText("★ Stars Card", "★ Карточка звёзд"), () -> selectMoney(true));
+            options.add(R.drawable.msg_sticker, flyText("Casino · no bets", "Казино · без ставок"), () -> presentFragment(new FlyReelsActivity()));
+            options.add(R.drawable.ic_gram, flyText("Exchange GRAM and Stars", "Обмен GRAM и звёзд"), () -> presentFragment(new org.telegram.ui.RiseGramEarningsActivity()));
             options.add(R.drawable.msg_sticker, "Fragment", () -> Browser.openUrl(context, BuildVars.RISEGRAM_API_URL + "/market/"));
-            options.add(R.drawable.ic_gram, "Блокчейн FlyGram", () -> presentFragment(new org.telegram.ui.RiseGramMoneyActivity()));
-            options.add(R.drawable.msg_sticker, "Карточка в профиле", () -> showDialog(new AlertDialog.Builder(context, getResourceProvider())
-                    .setTitle("Карточка в профиле")
-                    .setMessage("Перетащите коллекционный подарок на карту. С первой наклейкой карточка станет видна в профиле. Видимость баланса зависит от настроек приватности. Чтобы скрыть карту, уберите все наклейки. Доступны только открытые подарки FlyGram.")
-                    .setPositiveButton("Понятно", null).create()));
-            options.add(R.drawable.msg_sticker, "Витрина карточек", this::showCardLayouts);
-            options.add(R.drawable.wallet_help, "Обновить баланс", () -> GramWallet.getInstance(currentAccount).invalidateState());
+            options.add(R.drawable.ic_gram, flyText("FlyGram Blockchain", "Блокчейн FlyGram"), () -> presentFragment(new org.telegram.ui.RiseGramMoneyActivity()));
+            options.add(R.drawable.msg_sticker, flyText("Profile Card", "Карточка в профиле"), () -> showDialog(new AlertDialog.Builder(context, getResourceProvider())
+                    .setTitle(flyText("Profile Card", "Карточка в профиле"))
+                    .setMessage(flyText("Drag a collectible gift onto your card to show the card on your profile. Your privacy settings control who can see your balance. Remove all stickers to hide the card. Only visible FlyGram gifts are available.", "Перетащите коллекционный подарок на карту. С первой наклейкой карточка станет видна в профиле. Видимость баланса зависит от настроек приватности. Чтобы скрыть карту, уберите все наклейки. Доступны только открытые подарки FlyGram."))
+                    .setPositiveButton(flyText("Got It", "Понятно"), null).create()));
+            options.add(R.drawable.msg_sticker, flyText("Card Gallery", "Витрина карточек"), this::showCardLayouts);
+            options.add(R.drawable.wallet_help, flyText("Refresh Balance", "Обновить баланс"), () -> GramWallet.getInstance(currentAccount).invalidateState());
             options.show();
         });
 
@@ -496,7 +498,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         ThemeBind.textColor(tosText, Theme.key_windowBackgroundWhiteGrayText2, resourceProvider);
         tosText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         tosText.setGravity(Gravity.CENTER);
-        tosText.setText("GRAM действует только внутри FlyGram");
+        tosText.setText(flyText("GRAM can only be used in FlyGram", "GRAM действует только внутри FlyGram"));
         tosText.setVisibility(View.INVISIBLE);
         if (content instanceof FrameLayout) {
             ((FrameLayout) content).addView(tosText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 12, 0, 12, 24));
@@ -727,17 +729,17 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         buttonsContainer.setPadding(dp(16), 0, dp(16), dp(12));
 
         addFundsButton = new ButtonWithCounterView(context, resourceProvider).setRound();
-        addFundsButton.setText("Пополнить");
+        addFundsButton.setText(flyText("Add Funds", "Пополнить"));
         buttonsContainer.addView(addFundsButton, LayoutHelper.createLinear(0, 48, 1.0f, 0, 0, 4, 0));
         addFundsButton.setOnClickListener(v -> {
             ItemOptions topUpOptions = ItemOptions.makeOptions(WalletActivity.this, v, true);
-            topUpOptions.add(R.drawable.mini_topup, "Пополнить через Fragment", () -> TONIntroActivity.confirmFragment(this));
-            topUpOptions.add(R.drawable.ic_gram, "Получить по QR-коду", () -> openWalletQRAlert(context, currentAccount, getResourceProvider()));
-            topUpOptions.add(R.drawable.menu_stars_gift, "Обмен GRAM и звёзд", () -> presentFragment(new org.telegram.ui.RiseGramEarningsActivity()));
+            topUpOptions.add(R.drawable.mini_topup, flyText("Top Up via Fragment", "Пополнить через Fragment"), () -> TONIntroActivity.confirmFragment(this));
+            topUpOptions.add(R.drawable.ic_gram, flyText("Receive via QR Code", "Получить по QR-коду"), () -> openWalletQRAlert(context, currentAccount, getResourceProvider()));
+            topUpOptions.add(R.drawable.menu_stars_gift, flyText("Exchange GRAM and Stars", "Обмен GRAM и звёзд"), () -> presentFragment(new org.telegram.ui.RiseGramEarningsActivity()));
             topUpOptions.show();
         });
         sendButton = new ButtonWithCounterView(context, resourceProvider).setRound();
-        sendButton.setText("Отправить");
+        sendButton.setText(flyText("Send", "Отправить"));
         sendButton.setOnClickListener(v -> presentFragment(new WalletSendSelectSender()));
         buttonsContainer.addView(sendButton, LayoutHelper.createLinear(0, 48, 1.0f, 4, 0, 0, 0));
         updateButtonColors(card.getStickerStyle());
@@ -2046,7 +2048,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         layout.addView(qrView, LayoutHelper.createLinear(288, 302, Gravity.CENTER_HORIZONTAL));
 
         final TextView description = new TextView(context);
-        description.setText("Поделитесь адресом или QR-кодом,\nчтобы получить " + (stars ? "звёзды" : "GRAM") + " в FlyGram.");
+        description.setText(flyText("Share your address or QR code\nto receive ", "Поделитесь адресом или QR-кодом,\nчтобы получить ") + (stars ? flyText("Stars", "звёзды") : "GRAM") + flyText(" in FlyGram.", " в FlyGram."));
         description.setTextColor(Color.WHITE);
         description.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         description.setGravity(Gravity.CENTER);
@@ -2064,7 +2066,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         final SpannableStringBuilder buttonText = new SpannableStringBuilder();
         buttonText.append("$");
         buttonText.setSpan(new ColoredImageSpan(R.drawable.wallet_buy), 0, buttonText.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        buttonText.append(" ").append("Пополнить через Fragment");
+        buttonText.append(" ").append(flyText("Top Up via Fragment", "Пополнить через Fragment"));
         button.setText(buttonText);
         layout.addView(button, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0));
 
@@ -3505,8 +3507,8 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         updateWalletTopPanel();
 
         if (!wallet.ledgerReady()) {
-            balanceView.setText(wallet.stateFailed ? "Нет связи" : loading(0));
-            usdBalanceView.setText(wallet.stateFailed ? "Нажмите для повтора" : loading(1));
+            balanceView.setText(wallet.stateFailed ? flyText("No connection", "Нет связи") : loading(0));
+            usdBalanceView.setText(wallet.stateFailed ? flyText("Tap to retry", "Нажмите для повтора") : loading(1));
             return;
         }
 
@@ -3660,8 +3662,8 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         items.add(UItem.asCustomShadow(buttonsContainer));
         showingLearnCells = shouldShowLearnCells();
         if (showingLearnCells) {
-            items.add(LearnCell.Factory.of(R.drawable.wallet_learn_instant, "Внутренний баланс", "Обменивайте GRAM и RiseStars в FlyGram. Переводы из сети TON не поддерживаются."));
-            items.add(LearnCell.Factory.of(R.drawable.wallet_learn_verified, "Подарки на карточке", "Откройте коллекционный подарок в профиле, чтобы он появился в Money. Перетащите его на карту."));
+            items.add(LearnCell.Factory.of(R.drawable.wallet_learn_instant, flyText("In-app Balance", "Внутренний баланс"), flyText("Exchange GRAM and Stars in FlyGram. Transfers from the TON network are unsupported.", "Обменивайте GRAM и RiseStars в FlyGram. Переводы из сети TON не поддерживаются.")));
+            items.add(LearnCell.Factory.of(R.drawable.wallet_learn_verified, flyText("Card Stickers", "Подарки на карточке"), flyText("Show a collectible gift on your profile to see it in Money, then drag it onto your card.", "Откройте коллекционный подарок в профиле, чтобы он появился в Money. Перетащите его на карту.")));
             items.add(UItem.asCustomShadow(tosSpacer));
         } else if (historyLayout != null) {
             if (loadedPassword && !hasPassword && wallet.getBalance() > 500_000_000) {
@@ -4067,7 +4069,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             }
 
             copyButton = new TextView(context);
-            copyButton.setText("Копировать адрес");
+            copyButton.setText(flyText("Copy address", "Копировать адрес"));
             copyButton.setTextColor(WALLET_BLUE);
             copyButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             copyButton.setGravity(Gravity.CENTER);
@@ -4116,7 +4118,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             ));
 
             final TextView copiedView = new TextView(context);
-            copiedView.setText("Адрес скопирован");
+            copiedView.setText(flyText("Address copied", "Адрес скопирован"));
             copiedView.setTextColor(WALLET_BLUE);
             copiedView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             copiedView.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
@@ -4136,7 +4138,7 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
             ));
 
             showQrButton = new TextView(context);
-            showQrButton.setText("Показать QR-код");
+            showQrButton.setText(flyText("Show QR code", "Показать QR-код"));
             showQrButton.setTextColor(WALLET_BLUE);
             showQrButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
             showQrButton.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));

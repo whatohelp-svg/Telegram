@@ -1,6 +1,9 @@
 package org.telegram.ui;
 
+import static org.telegram.ui.Components.FlyText.flyText;
+
 import android.content.Context;
+import org.telegram.ui.Components.FlySegments;
 import android.content.SharedPreferences;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
@@ -29,6 +32,7 @@ public final class FlyNewsActivity extends BaseFragment implements MainTabsActiv
     private EditText search;
     private ListView list;
     private boolean filtered;
+    private FlySegments segment;
     private final ArrayList<MessageObject> posts = new ArrayList<>();
     private final Runnable refresh = this::rebuild;
 
@@ -68,9 +72,9 @@ public final class FlyNewsActivity extends BaseFragment implements MainTabsActiv
         TextView settings = label("",16);
         settings.setBackground(pill(getThemedColor(Theme.key_windowBackgroundWhite)));
         glyph(settings,R.drawable.msg_settings);
-        settings.setContentDescription("Настройки новостей");
+        settings.setContentDescription(flyText("News Settings", "Настройки новостей"));
         settings.setOnClickListener(v -> options(v));
-        TextView title=label("Новости",30);
+        TextView title=label(flyText("News", "Новости"),30);
         title.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
         title.setPadding(dp(5),0,0,0);
         title.setTypeface(AndroidUtilities.bold());
@@ -84,14 +88,14 @@ public final class FlyNewsActivity extends BaseFragment implements MainTabsActiv
         icon.setBounds(0,0,dp(22),dp(22));
         contacts.setPadding(dp(10),0,dp(10),0);
         contacts.setCompoundDrawables(icon,null,null,null);
-        contacts.setContentDescription("Контакты");
+        contacts.setContentDescription(flyText("Contacts", "Контакты"));
         contacts.setOnClickListener(v -> presentFragment(new ContactsActivity(null)));
         tabs.addView(contacts,dp(42),dp(42));
         page.addView(tabs,-1,dp(58));
         search=new EditText(context);
         search.setSingleLine();
         search.setTextSize(16);
-        search.setHint("Поиск");
+        search.setHint(flyText("Search", "Поиск"));
         search.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
         search.setHintTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
         search.setBackground(pill(getThemedColor(Theme.key_windowBackgroundWhite)));
@@ -101,16 +105,19 @@ public final class FlyNewsActivity extends BaseFragment implements MainTabsActiv
         search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
         search.setOnEditorActionListener((v,id,e)->{AndroidUtilities.hideKeyboard(search);return true;});
         page.addView(search,-1,dp(40));
-        LinearLayout segment=new LinearLayout(context);
+        int tint = (getThemedColor(Theme.key_windowBackgroundWhiteBlueText) & 0xffffff) | 0x26000000;
+        segment = new FlySegments(context, tint, tint);
         segment.setPadding(dp(3),dp(3),dp(3),dp(3));
         segment.setBackground(pill(getThemedColor(Theme.key_windowBackgroundWhite)));
-        segment.addView(all=label("Для вас",15),new LinearLayout.LayoutParams(0,-1,1));
-        segment.addView(folders=label("Добавлены",15),new LinearLayout.LayoutParams(0,-1,1));
+        segment.addView(all=label(flyText("For You", "Для вас"),15),new LinearLayout.LayoutParams(0,-1,1));
+        segment.addView(folders=label(flyText("Following", "Добавлены"),15),new LinearLayout.LayoutParams(0,-1,1));
         LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,dp(41));
         sp.topMargin=dp(10);
         page.addView(segment,sp);
-        all.setOnClickListener(v -> { filtered=false; rebuild(); });
-        folders.setOnClickListener(v -> { filtered=true; rebuild(); });
+        all.setOnClickListener(v -> switchFeed(false));
+        folders.setOnClickListener(v -> switchFeed(true));
+        org.telegram.ui.Components.ScaleStateListAnimator.apply(settings, .08f, 1.2f);
+        org.telegram.ui.Components.ScaleStateListAnimator.apply(contacts, .08f, 1.2f);
 
         FrameLayout body=new FrameLayout(context);
         list=new ListView(context);
@@ -169,8 +176,8 @@ public final class FlyNewsActivity extends BaseFragment implements MainTabsActiv
                     avatar.setForUserOrChat(channel,placeholder);
                 } else avatar.setImageDrawable(null);
                 ((TextView)header.getChildAt(1)).setText(channel==null ? "" : channel.title);
-                ((TextView)header.getChildAt(2)).setText(android.text.format.DateUtils.getRelativeTimeSpanString(
-                    m.messageOwner.date*1000L,System.currentTimeMillis(),60000,android.text.format.DateUtils.FORMAT_ABBREV_RELATIVE));
+                ((TextView)header.getChildAt(2)).setText(LocaleController.formatRelativeDate(
+                        Math.max(0L, System.currentTimeMillis()/1000L - m.messageOwner.date)));
                 ((TextView)row.getChildAt(1)).setText(preview(m));
                 return row;
             }
@@ -192,18 +199,32 @@ public final class FlyNewsActivity extends BaseFragment implements MainTabsActiv
         return fragmentView=page;
     }
 
+    private void switchFeed(boolean next) {
+        if (next == filtered) return;
+        filtered = next;
+        rebuild();
+        list.setSelection(0);
+        FlySegments.reveal(posts.isEmpty() ? empty : list, next);
+    }
+
+    private void toggle(String key) {
+        prefs.edit().putBoolean(key, !prefs.getBoolean(key, false)).apply();
+        rebuild();
+        FlySegments.reveal(posts.isEmpty() ? empty : list, true);
+    }
+
     private void options(View anchor) {
-        PopupMenu popup=new PopupMenu(anchor.getContext(),anchor);
-        popup.getMenu().add(0,-1,0,"Показывать каналы из архива").setCheckable(true).setChecked(prefs.getBoolean("archive",false));
-        for (MessagesController.DialogFilter f:getMessagesController().dialogFilters) {
-            if (f.id>0 && !f.locked) popup.getMenu().add(0,f.id,1,f.name).setCheckable(true).setChecked(prefs.getBoolean("folder"+f.id,false));
+        org.telegram.ui.Components.ItemOptions menu = org.telegram.ui.Components.ItemOptions.makeOptions(this, anchor, true);
+        menu.addChecked(prefs.getBoolean("archive", false), flyText("Show archived channels", "Показывать каналы из архива"), () -> toggle("archive"));
+        boolean first = true;
+        for (MessagesController.DialogFilter f : getMessagesController().dialogFilters) {
+            if (f.id <= 0 || f.locked) continue;
+            if (first) menu.addGap();
+            first = false;
+            String key = "folder" + f.id;
+            menu.addChecked(prefs.getBoolean(key, false), f.name, () -> toggle(key));
         }
-        popup.setOnMenuItemClickListener(item -> {
-            prefs.edit().putBoolean(item.getItemId()==-1 ? "archive" : "folder"+item.getItemId(),!item.isChecked()).apply();
-            rebuild();
-            return true;
-        });
-        popup.show();
+        menu.show();
     }
 
     private CharSequence preview(MessageObject m) {
@@ -213,8 +234,7 @@ public final class FlyNewsActivity extends BaseFragment implements MainTabsActiv
     private void rebuild() {
         if (list==null) return;
         int accent=getThemedColor(Theme.key_windowBackgroundWhiteBlueText);
-        all.setBackground(pill(filtered ? 0 : (accent & 0xffffff) | 0x26000000));
-        folders.setBackground(pill(filtered ? (accent & 0xffffff) | 0x26000000 : 0));
+        segment.select(filtered);
         int secondary=getThemedColor(Theme.key_windowBackgroundWhiteGrayText2);
         all.setTextColor(filtered?secondary:accent);
         folders.setTextColor(filtered?accent:secondary);
@@ -243,7 +263,7 @@ public final class FlyNewsActivity extends BaseFragment implements MainTabsActiv
             posts.add(m);
         }
         java.util.Collections.sort(posts,(a,b)->Integer.compare(b.messageOwner.date,a.messageOwner.date));
-        empty.setText(!q.isEmpty() ? "Ничего не найдено" : filtered ? "Выберите папки с каналами" : "Здесь появятся публикации каналов, на которые вы подписаны.");
+        empty.setText(!q.isEmpty() ? flyText("No results", "Ничего не найдено") : filtered ? flyText("Select channel folders", "Выберите папки с каналами") : flyText("Posts from channels you follow will appear here.", "Здесь появятся публикации каналов, на которые вы подписаны."));
         ((BaseAdapter)list.getAdapter()).notifyDataSetChanged();
     }
 

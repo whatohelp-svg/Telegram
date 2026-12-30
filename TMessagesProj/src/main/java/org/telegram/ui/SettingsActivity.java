@@ -1,5 +1,7 @@
 package org.telegram.ui;
 
+import static org.telegram.ui.Components.FlyText.flyText;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.replaceSingleTag;
 import static org.telegram.messenger.LocaleController.formatString;
@@ -831,7 +833,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
         items.add(UItem.asShadow(null));
         if (!FlyTestRoom.available()) {
-            items.add(SettingCell.Factory.of(523, 0xFF688FFF, 0xFF7446C6, R.drawable.fly_snow, "Адвент-календарь"));
+            items.add(SettingCell.Factory.of(523, 0xFF688FFF, 0xFF7446C6, R.drawable.fly_snow, flyText("Advent Calendar", "Адвент-календарь")));
             items.add(SettingCell.Factory.of(521, 0xFFFF8073, 0xFFE24159, R.drawable.msg_gift_premium, "Тайный Санта"));
             items.add(SettingCell.Factory.of(522, 0xFF41D3B0, 0xFF0DAB88, R.drawable.msg_sticker, "Трейды"));
         }

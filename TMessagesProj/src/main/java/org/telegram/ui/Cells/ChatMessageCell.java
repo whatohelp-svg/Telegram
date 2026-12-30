@@ -11168,6 +11168,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 UserConfig.getInstance(currentAccount).isPremium()
                 ||
                 org.telegram.ui.Components.FlySpeech.local(currentMessageObject)
+                || currentMessageObject.messageOwner != null && (currentMessageObject.messageOwner.voiceTranscriptionFinal
+                        || TranscribeButton.isTranscribing(currentMessageObject))
                 ||
                 TranscribeButton.isFreeTranscribeInChat(currentMessageObject)
                 ||

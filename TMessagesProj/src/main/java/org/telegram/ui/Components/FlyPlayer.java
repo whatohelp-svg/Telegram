@@ -1,5 +1,7 @@
 package org.telegram.ui.Components;
 
+import static org.telegram.ui.Components.FlyText.flyText;
+
 import android.content.*;
 import android.content.res.ColorStateList;
 import android.graphics.*;
@@ -86,7 +88,7 @@ final class FlyPlayer extends FrameLayout {
         return i;
     }
     private View skip(boolean next) {
-        ImageView b=icon(0,next?"Следующий":"Предыдущий",WHITE,GLASS,
+        ImageView b=icon(0,next?flyText("Next", "Следующий"):flyText("Previous", "Предыдущий"),WHITE,GLASS,
                 next ? media::playNextMessage : media::playPreviousMessage);
         b.setImageDrawable(new Drawable() {
             final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -114,7 +116,7 @@ final class FlyPlayer extends FrameLayout {
         column.setPadding(dp(18),AndroidUtilities.statusBarHeight+dp(5),dp(18),dp(12));
         addView(column,-1,-1);
         LinearLayout top=stack(false);
-        ImageView down=icon(R.drawable.ic_ab_back,"Свернуть",WHITE,GLASS,host::dismiss);
+        ImageView down=icon(R.drawable.ic_ab_back,flyText("Minimize", "Свернуть"),WHITE,GLASS,host::dismiss);
         down.setRotation(-90);
         top.addView(down,dp(40),dp(40));
         LinearLayout labels=stack(true);
@@ -122,14 +124,14 @@ final class FlyPlayer extends FrameLayout {
         position=text("",13,MUTED,false);
         labels.addView(heading); labels.addView(position);
         top.addView(labels,weight(0,-1));
-        top.addView(icon(R.drawable.ic_ab_other,"Меню",WHITE,GLASS,this::menu),dp(40),dp(40));
+        top.addView(icon(R.drawable.ic_ab_other,flyText("Menu", "Меню"),WHITE,GLASS,this::menu),dp(40),dp(40));
         column.addView(top,-1,dp(46));
         pages=new FrameLayout(context);
         column.addView(pages,weight(-1,0));
         LinearLayout queue=stack(true);
         queue.setPadding(dp(6),dp(6),dp(6),dp(8));
         search=new EditText(context);
-        search.setHint("Поиск в очереди");
+        search.setHint(flyText("Search queue", "Поиск в очереди"));
         search.setTextSize(16);
         search.setTextColor(WHITE);search.setHintTextColor(MUTED);
         search.setSingleLine();
@@ -228,19 +230,19 @@ final class FlyPlayer extends FrameLayout {
         times.addView(elapsed);times.addView(new View(context),weight(0,1));times.addView(remaining);
         dock.addView(times,-1,dp(19));
         LinearLayout keys=stack(false);
-        shuffle=icon(R.drawable.player_new_shuffle,"Перемешать",WHITE,0,()->{
+        shuffle=icon(R.drawable.player_new_shuffle,flyText("Shuffle", "Перемешать"),WHITE,0,()->{
             media.setPlaybackOrderType(SharedConfig.shuffleMusic?0:2); updateKeys();
         });
         keys.addView(shuffle,weight(0,dp(50)));
         keys.addView(skip(false),dp(51),dp(51));
-        play=icon(R.drawable.ic_play,"Играть",0xff171719,WHITE,this::toggle);
+        play=icon(R.drawable.ic_play,flyText("Play", "Играть"),0xff171719,WHITE,this::toggle);
         play.setScaleType(ImageView.ScaleType.FIT_CENTER);
         play.setPadding(dp(13),dp(13),dp(13),dp(13));
         LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(dp(88),dp(60));
         pp.setMargins(dp(12),0,dp(12),0);
         keys.addView(play,pp);
         keys.addView(skip(true),dp(51),dp(51));
-        repeat=icon(R.drawable.player_new_repeatall,"Повтор",WHITE,0,()->{
+        repeat=icon(R.drawable.player_new_repeatall,flyText("Repeat", "Повтор"),WHITE,0,()->{
             SharedConfig.setRepeatMode((SharedConfig.repeatMode+1)%3); updateKeys();
         });
         keys.addView(repeat,weight(0,dp(50)));
@@ -253,11 +255,11 @@ final class FlyPlayer extends FrameLayout {
         foot.addView(speed,dp(60),dp(36));
         foot.addView(new View(context),weight(0,1));
         quotes=text("❞",26,WHITE,true);
-        quotes.setContentDescription("Текст песни");
+        quotes.setContentDescription(flyText("Lyrics", "Текст песни"));
         quotes.setOnClickListener(v->page(page==LYRICS?ART:LYRICS));
         foot.addView(quotes,dp(42),dp(42));
         foot.addView(new View(context),dp(10),1);
-        queueButton=icon(R.drawable.msg_reorder,"Очередь",WHITE,0,()->page(page==QUEUE?ART:QUEUE));
+        queueButton=icon(R.drawable.msg_reorder,flyText("Queue", "Очередь"),WHITE,0,()->page(page==QUEUE?ART:QUEUE));
         foot.addView(queueButton,dp(42),dp(42));
         dock.addView(foot,-1,dp(64));
         setBackgroundColor(0xff24252b);
@@ -277,11 +279,12 @@ final class FlyPlayer extends FrameLayout {
     }
     private void page(int target) {
         if(page==QUEUE && search.hasFocus()){ AndroidUtilities.hideKeyboard(search); search.clearFocus(); }
+        int previous = page;
         page=target;
         for(int i=0;i<3;i++){
             View v=pages.getChildAt(i);
             v.setVisibility(i==page?VISIBLE:GONE);
-            if(i==page){ v.setAlpha(.3f); v.animate().alpha(1).setDuration(170).start(); }
+            if(i==page && previous!=page) FlySegments.reveal(v, page > previous);
         }
         small.setVisibility(page==ART?GONE:VISIBLE);
         quotes.setBackground(round(page==LYRICS?GLASS:0,22));
@@ -319,7 +322,7 @@ final class FlyPlayer extends FrameLayout {
                 image.setRoundRadius(dp(8));
                 image.setBackground(round(0x33a8dcff,8));
                 box.addView(image,-1,-1);
-                box.addView(icon(R.drawable.ic_pause,"Пауза",WHITE,0x88000000,null),-1,-1);
+                box.addView(icon(R.drawable.ic_pause,flyText("Pause", "Пауза"),WHITE,0x88000000,null),-1,-1);
                 row.addView(box,dp(44),dp(44));
                 LinearLayout details=stack(true);
                 details.setPadding(dp(12),0,0,0);
@@ -362,8 +365,22 @@ final class FlyPlayer extends FrameLayout {
         hsv[2]=.39f+.29f*hsv[2];
         return Color.HSVToColor(hsv);
     }
+    private int shownColor;
+    private android.animation.ValueAnimator colorTransition;
     private void tint(){
-        int c=prefs.getBoolean("cover",true)?coverColor:0xff323746;
+        int target = prefs.getBoolean("cover",true)?coverColor:0xff323746;
+        if (colorTransition != null) colorTransition.cancel();
+        if (!isShown() || shownColor == 0 || shownColor == target) {
+            paintCover(target);
+            return;
+        }
+        colorTransition = android.animation.ValueAnimator.ofArgb(shownColor, target);
+        colorTransition.setDuration(430);
+        colorTransition.addUpdateListener(a -> paintCover((int)a.getAnimatedValue()));
+        colorTransition.start();
+    }
+    private void paintCover(int c){
+        shownColor = c;
         setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{c,
             androidx.core.graphics.ColorUtils.blendARGB(c,0xff100f12,.68f)}));
         int progress=androidx.core.graphics.ColorUtils.blendARGB(c,WHITE,.48f);
@@ -394,11 +411,11 @@ final class FlyPlayer extends FrameLayout {
             tint();
             title.setText(m.getMusicTitle()); artist.setText(m.getMusicAuthor());
             MessagesController.SavedMusicList source=media.currentSavedMusicList;
-            heading.setText(source==null?"Сейчас играет":host.isMyList()?"Ваш плейлист":"Плейлист");
+            heading.setText(source==null?flyText("Now Playing", "Сейчас играет"):host.isMyList()?flyText("Your Playlist", "Ваш плейлист"):flyText("Playlist", "Плейлист"));
             int index=media.getPlaylist().indexOf(m);
-            position.setText(index<0?"":"Трек "+(index+1)+" из "+songCount);
+            position.setText(index<0?"":flyText("Track ", "Трек ")+(index+1)+flyText(" of ", " из ")+songCount);
             play.setImageResource(paused?R.drawable.ic_play:R.drawable.ic_pause);
-            play.setContentDescription(paused?"Играть":"Пауза");
+            play.setContentDescription(paused?flyText("Play", "Играть"):flyText("Pause", "Пауза"));
             filter();updateKeys();
             if(changed && page==LYRICS)loadLyrics();
         }
@@ -416,14 +433,14 @@ final class FlyPlayer extends FrameLayout {
         boolean liked=host.saved();
         like.setText(liked?"♥":"♡");
         like.setTextColor(liked?0xffff315a:WHITE);
-        like.setContentDescription(liked?"Убрать из профиля":"Добавить в профиль");
+        like.setContentDescription(liked?flyText("Remove from Profile", "Убрать из профиля"):flyText("Add to Profile", "Добавить в профиль"));
         like.setVisibility(host.protectedAudio()?GONE:VISIBLE);
     }
     private String speedLabel(float s){return (s==(int)s?Integer.toString((int)s):Float.toString(s))+"x";}
     private void speeds(){
-        PopupMenu m=new PopupMenu(getContext(),speed);
+        ItemOptions m=ItemOptions.makeOptions(this, speed);
         for(float s:new float[]{.5f,.75f,1f,1.25f,1.5f,1.75f,2f})
-            m.getMenu().add(speedLabel(s)).setOnMenuItemClickListener(i->{media.setPlaybackSpeed(true,s);updateKeys();return true;});
+            m.addChecked(media.getPlaybackSpeed(true)==s, speedLabel(s), ()->{media.setPlaybackSpeed(true,s);updateKeys();});
         m.show();
     }
     private boolean closeOverlay(){
@@ -453,15 +470,15 @@ final class FlyPlayer extends FrameLayout {
         box.setBackground(round(androidx.core.graphics.ColorUtils.blendARGB(coverColor,0xff222226,.64f),32));
         box.setElevation(dp(16));
         if(!host.protectedAudio()){
-            option(box,R.drawable.msg_forward,"Переслать",false,()->host.onSubItemClick(1));
-            option(box,R.drawable.msg_shareout,"Поделиться",false,()->host.onSubItemClick(2));
-            option(box,R.drawable.msg_download,"Сохранить в Музыку",false,()->host.onSubItemClick(5));
+            option(box,R.drawable.msg_forward,flyText("Forward", "Переслать"),false,()->host.onSubItemClick(1));
+            option(box,R.drawable.msg_shareout,flyText("Share", "Поделиться"),false,()->host.onSubItemClick(2));
+            option(box,R.drawable.msg_download,flyText("Save to Music", "Сохранить в Музыку"),false,()->host.onSubItemClick(5));
             boolean saved=host.saved();
-            option(box,saved?R.drawable.msg_delete:R.drawable.msg_add,saved?"Убрать из профиля":"Добавить в профиль",saved,host::toggleSaved);
+            option(box,saved?R.drawable.msg_delete:R.drawable.msg_add,saved?flyText("Remove from Profile", "Убрать из профиля"):flyText("Add to Profile", "Добавить в профиль"),saved,host::toggleSaved);
             View line=new View(getContext());line.setBackgroundColor(GLASS);
             LinearLayout.LayoutParams div=new LinearLayout.LayoutParams(-1,1);div.setMargins(dp(22),dp(6),dp(22),dp(6));box.addView(line,div);
         }
-        option(box,R.drawable.msg_settings,"Настройки плеера",false,this::settings);
+        option(box,R.drawable.msg_settings,flyText("Player Settings", "Настройки плеера"),false,this::settings);
         LayoutParams lp=new LayoutParams(Math.min(getWidth()-dp(28),dp(252)),-2,Gravity.END|Gravity.TOP);
         lp.rightMargin=dp(14);lp.topMargin=AndroidUtilities.statusBarHeight+dp(6);
         mask.addView(box,lp);
@@ -495,7 +512,7 @@ final class FlyPlayer extends FrameLayout {
             boolean on=prefs.getBoolean(key,def);
             toggle.setBackground(round(on?0xff229efa:0xffdb4d51,18));
             knob.setTranslationX(on?dp(15):0);
-            row.setContentDescription(title+(on?", включено":", выключено"));
+            row.setContentDescription(title+(on?flyText(", on", ", включено"):flyText(", off", ", выключено")));
         };
         bind.run();
         row.setOnClickListener(v->{
@@ -513,15 +530,15 @@ final class FlyPlayer extends FrameLayout {
         LinearLayout root=stack(true);
         root.setPadding(dp(12),AndroidUtilities.statusBarHeight,dp(12),dp(24));
         LinearLayout bar=stack(false);
-        bar.addView(icon(R.drawable.ic_ab_back,"Назад",WHITE,0,this::closeOverlay),dp(44),dp(48));
-        TextView heading=text("Настройки плеера",20,WHITE,true);
+        bar.addView(icon(R.drawable.ic_ab_back,flyText("Back", "Назад"),WHITE,0,this::closeOverlay),dp(44),dp(48));
+        TextView heading=text(flyText("Player Settings", "Настройки плеера"),20,WHITE,true);
         heading.setGravity(Gravity.CENTER_VERTICAL);heading.setPadding(dp(12),0,0,0);
         bar.addView(heading,weight(0,-1));root.addView(bar,-1,dp(56));
-        LinearLayout look=section(root,"Внешний вид");
-        setting(look,"cover","Цвета обложки в плеере","Фон и полоса прогресса берут цвета обложки трека.",true);
-        setting(look,"mini","Цвета обложки в мини-плеере","Панель плеера над чатами окрашивается в цвета обложки.",true);
-        setting(section(root,"Текст песни"),"online","Текст из сети","Если в файле нет текста, искать его в LRCLIB. Туда уходят название, исполнитель, альбом и длительность трека.",false);
-        setting(section(root,"Плеер"),"stock","Плеер Telegram","При следующем открытии использовать стандартный плеер Telegram.",false);
+        LinearLayout look=section(root,flyText("Appearance", "Внешний вид"));
+        setting(look,"cover",flyText("Use Cover Colors in Player", "Цвета обложки в плеере"),flyText("Match the background and progress bar to the album cover.", "Фон и полоса прогресса берут цвета обложки трека."),true);
+        setting(look,"mini",flyText("Use Cover Colors in Mini Player", "Цвета обложки в мини-плеере"),flyText("Match the player above chats to the album cover.", "Панель плеера над чатами окрашивается в цвета обложки."),true);
+        setting(section(root,flyText("Lyrics", "Текст песни")),"online",flyText("Online Lyrics", "Текст из сети"),flyText("If the file has no lyrics, look them up on LRCLIB. The track title, artist, album and duration will be sent to LRCLIB.", "Если в файле нет текста, искать его в LRCLIB. Туда уходят название, исполнитель, альбом и длительность трека."),false);
+        setting(section(root,flyText("Player", "Плеер")),"stock",flyText("Telegram Player", "Плеер Telegram"),flyText("Use the standard Telegram player next time.", "При следующем открытии использовать стандартный плеер Telegram."),false);
         scroll.addView(root);
         addView(overlay=scroll,-1,-1);
     }
@@ -529,15 +546,15 @@ final class FlyPlayer extends FrameLayout {
         final int id=++lyricRequest;
         lines.clear();lyrics.removeAllViews();active=-1;
         if(current==null)return;
-        lyrics.addView(text("Загрузка…",16,MUTED,false),-1,-2);
+        lyrics.addView(text(flyText("Loading…", "Загрузка…"),16,MUTED,false),-1,-2);
         AudioInfo info=media.getAudioInfo();
         FlyLyrics.load(current.getMusicTitle(false),current.getMusicAuthor(false),info==null?null:info.getAlbum(),
                 (int)current.getDuration(),info==null?null:info.getLyrics(),prefs.getBoolean("online",false),result->{
             if(id!=lyricRequest || !isAttachedToWindow())return;
             lyrics.removeAllViews();words.scrollTo(0,0);lines.addAll(result);
             if(lines.isEmpty()){
-                lyrics.addView(text("Текст не найден",19,WHITE,true),-1,dp(42));
-                TextView hint=text(prefs.getBoolean("online",false)?"Текст недоступен в файле и в сети.":"Поиск в сети можно включить в настройках плеера.",14,MUTED,false);
+                lyrics.addView(text(flyText("Lyrics not found", "Текст не найден"),19,WHITE,true),-1,dp(42));
+                TextView hint=text(prefs.getBoolean("online",false)?flyText("No lyrics found in the file or online.", "Текст недоступен в файле и в сети."):flyText("You can enable online search in Player Settings.", "Поиск в сети можно включить в настройках плеера."),14,MUTED,false);
                 hint.setOnClickListener(v->settings());lyrics.addView(hint,-1,-2);
             }
             for(FlyLyrics.Line l:lines){
@@ -559,10 +576,15 @@ final class FlyPlayer extends FrameLayout {
         if(i<0)return;
         TextView row=(TextView)lyrics.getChildAt(i);
         row.setTextColor(WHITE);
+        row.setPivotX(0);
+        row.setScaleX(.96f);
+        row.setScaleY(.96f);
+        row.animate().scaleX(1).scaleY(1).setDuration(280).setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT).start();
         words.smoothScrollTo(0,Math.max(0,row.getTop()-words.getHeight()/3));
     }
     @Override protected void onDetachedFromWindow(){
         lyricRequest++;
+        if (colorTransition != null) colorTransition.cancel();
         super.onDetachedFromWindow();
     }
 }

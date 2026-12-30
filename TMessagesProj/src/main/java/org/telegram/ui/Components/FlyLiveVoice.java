@@ -1,5 +1,7 @@
 package org.telegram.ui.Components;
 
+import static org.telegram.ui.Components.FlyText.flyText;
+
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -35,8 +37,8 @@ final class FlyLiveVoice extends LinearLayout implements ViewTreeObserver.OnPreD
     private SpeechRecognizer recognizer;
     private ParcelFileDescriptor read;
     private FlyRecordingFeed feed;
-    private PopupMenu menu;
-    private final Runnable timeout = () -> finish("Нет ответа • Повторить");
+    private ItemOptions menu;
+    private final Runnable timeout = () -> finish(flyText("No response • Retry", "Нет ответа • Повторить"));
     private final Paint rim = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     FlyLiveVoice(FrameLayout host, View anchor, int account, int guid) {
@@ -46,13 +48,13 @@ final class FlyLiveVoice extends LinearLayout implements ViewTreeObserver.OnPreD
         this.account = account;
         this.guid = guid;
         prefs = getContext().getSharedPreferences("fly_voice_" + account, Context.MODE_PRIVATE);
-        index = Math.max(0, Math.min(CODES.length - 1, prefs.getInt("language", 0)));
+        index = Math.max(0, Math.min(CODES.length - 1, prefs.getInt("language", FlyText.voiceLanguage())));
         setOrientation(VERTICAL);
         setPadding(dp(7), 0, dp(7), dp(7));
         LinearLayout toolbar = new LinearLayout(getContext());
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
         TextView gear = button("", R.drawable.msg_settings);
-        gear.setContentDescription("Настройки голосового ввода");
+        gear.setContentDescription(flyText("Voice Input Settings", "Настройки голосового ввода"));
         gear.setGravity(Gravity.CENTER);
         gear.setPadding(dp(9),0,dp(9),0);
         toolbar.addView(gear, dp(42), dp(42));
@@ -62,7 +64,7 @@ final class FlyLiveVoice extends LinearLayout implements ViewTreeObserver.OnPreD
         toolbar.addView(language,lp);
         addView(toolbar,-1,dp(46));
         caption = button("",0);
-        caption.setHint("Голосовой ввод…");
+        caption.setHint(flyText("Voice input…", "Голосовой ввод…"));
         caption.setHintTextColor(0xffa5b8d7);
         caption.setTextSize(17);
         caption.setEllipsize(TextUtils.TruncateAt.START);
@@ -84,13 +86,15 @@ final class FlyLiveVoice extends LinearLayout implements ViewTreeObserver.OnPreD
         setAlpha(0f);
         host.addView(this, new FrameLayout.LayoutParams(1, dp(105), Gravity.LEFT | Gravity.TOP));
         host.getViewTreeObserver().addOnPreDrawListener(this);
-        animate().alpha(1f).setDuration(155).start();
+        setScaleX(.92f);
+        setScaleY(.82f);
+        animate().alpha(1f).scaleX(1).scaleY(1).setDuration(300).setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT).start();
         if (prefs.getBoolean("auto",true)) start();
-        else caption.setText("Включить голосовой ввод");
+        else caption.setText(flyText("Enable Voice Input", "Включить голосовой ввод"));
     }
 
     private void copy() {
-        if (AndroidUtilities.addToClipboard(text)) Toast.makeText(getContext(),"Текст скопирован",Toast.LENGTH_SHORT).show();
+        if (AndroidUtilities.addToClipboard(text)) Toast.makeText(getContext(),flyText("Text copied", "Текст скопирован"),Toast.LENGTH_SHORT).show();
     }
 
     private static GradientDrawable glass(int a, int b) {
@@ -160,27 +164,27 @@ final class FlyLiveVoice extends LinearLayout implements ViewTreeObserver.OnPreD
     }
 
     private void options(View v, boolean languages) {
-        menu = new PopupMenu(getContext(),v);
+        menu = ItemOptions.makeOptions(host, v);
         if (languages) {
-            for (int i=0;i<LABELS.length;i++) menu.getMenu().add(0,i,0,LABELS[i]).setCheckable(true).setChecked(index==i);
+            for (int i = 0; i < LABELS.length; i++) {
+                final int chosen = i;
+                menu.addChecked(index == i, LABELS[i], () -> {
+                    index = chosen;
+                    language.setText(LABELS[index] + "  ⌃");
+                    prefs.edit().putInt("language", index).apply();
+                    start();
+                });
+            }
         } else {
-            menu.getMenu().add(0,0,0,"Включать при записи").setCheckable(true).setChecked(prefs.getBoolean("auto",true));
-            menu.getMenu().add(0,1,1,recognizer==null ? "Начать распознавание" : "Остановить распознавание");
-            if (!text.isEmpty()) menu.getMenu().add(0,2,2,"Скопировать текст");
+            boolean auto = prefs.getBoolean("auto", true);
+            menu.addChecked(auto, flyText("Enable while recording", "Включать при записи"), () -> {
+                prefs.edit().putBoolean("auto", !auto).apply();
+                if (auto) finish(flyText("Enable Voice Input", "Включить голосовой ввод")); else start();
+            });
+            menu.add(R.drawable.input_mic, recognizer == null ? flyText("Start transcription", "Начать распознавание") : flyText("Stop transcription", "Остановить распознавание"),
+                    () -> { if (recognizer == null) start(); else finish(flyText("Resume voice input", "Продолжить голосовой ввод")); });
+            if (!text.isEmpty()) menu.add(R.drawable.msg_copy, flyText("Copy Text", "Скопировать текст"), this::copy);
         }
-        menu.setOnMenuItemClickListener(item -> {
-            if (languages) {
-                index = item.getItemId();
-                language.setText(LABELS[index]+"  ⌃");
-                prefs.edit().putInt("language",index).apply();
-                start();
-            } else if (item.getItemId()==0) {
-                prefs.edit().putBoolean("auto",!item.isChecked()).apply();
-                if (item.isChecked()) finish("Включить голосовой ввод"); else start();
-            } else if (item.getItemId()==2) copy();
-            else if (recognizer!=null) finish("Продолжить голосовой ввод"); else start();
-            return true;
-        });
         menu.show();
     }
 
@@ -208,12 +212,12 @@ final class FlyLiveVoice extends LinearLayout implements ViewTreeObserver.OnPreD
 
     private void start() {
         finish("");
-        if (Build.VERSION.SDK_INT < 33) { caption.setText("Нужен Android 13 или новее"); return; }
+        if (Build.VERSION.SDK_INT < 33) { caption.setText(flyText("Requires Android 13 or later", "Нужен Android 13 или новее")); return; }
         final int id = generation;
         committed = text;
         try {
             if (!SpeechRecognizer.isOnDeviceRecognitionAvailable(getContext())) {
-                finish("Нет офлайн-распознавания");
+                finish(flyText("Offline recognition unavailable", "Нет офлайн-распознавания"));
                 return;
             }
             recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(getContext());
@@ -225,7 +229,7 @@ final class FlyLiveVoice extends LinearLayout implements ViewTreeObserver.OnPreD
                     byte[] chunk;
                     while ((chunk = source.take()) != null) out.write(chunk);
                 } catch (Exception ignored) {
-                    AndroidUtilities.runOnUIThread(() -> { if (id==generation) finish("Повторить голосовой ввод"); });
+                    AndroidUtilities.runOnUIThread(() -> { if (id==generation) finish(flyText("Retry voice input", "Повторить голосовой ввод")); });
                 }
             },"FlyVoiceInput").start();
             recognizer.setRecognitionListener(new RecognitionListener() {
@@ -242,9 +246,9 @@ final class FlyLiveVoice extends LinearLayout implements ViewTreeObserver.OnPreD
                 @Override public void onResults(Bundle b) { if (id==generation) { result(b,true); onEndOfSegmentedSession(); } }
                 @Override public void onSegmentResults(Bundle b) { result(b,true); }
                 @Override public void onPartialResults(Bundle b) { result(b,false); }
-                @Override public void onEndOfSegmentedSession() { if (generation==id) finish("Повторить голосовой ввод"); }
+                @Override public void onEndOfSegmentedSession() { if (generation==id) finish(flyText("Retry voice input", "Повторить голосовой ввод")); }
                 @Override public void onError(int e) {
-                    if (generation==id) finish(e==12 || e==13 ? "Нужен пакет языка • Сменить" : "Не распознано • Повторить");
+                    if (generation==id) finish(e==12 || e==13 ? flyText("Language pack required • Change", "Нужен пакет языка • Сменить") : flyText("No speech detected • Retry", "Не распознано • Повторить"));
                 }
                 @Override public void onReadyForSpeech(Bundle b) {}
                 @Override public void onBeginningOfSpeech() {}
@@ -265,6 +269,6 @@ final class FlyLiveVoice extends LinearLayout implements ViewTreeObserver.OnPreD
                     .putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION,RecognizerIntent.EXTRA_AUDIO_SOURCE));
             postDelayed(timeout,45000);
             invalidate();
-        } catch (Exception unavailable) { finish("Офлайн-ввод недоступен"); }
+        } catch (Exception unavailable) { finish(flyText("Offline input unavailable", "Офлайн-ввод недоступен")); }
     }
 }

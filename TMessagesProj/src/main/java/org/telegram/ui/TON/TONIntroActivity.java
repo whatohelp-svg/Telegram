@@ -1,5 +1,7 @@
 package org.telegram.ui.TON;
 
+import static org.telegram.ui.Components.FlyText.flyText;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import org.telegram.utils.glass.BaseFragmentSimpleGlass;
 import static org.telegram.messenger.LocaleController.formatString;
@@ -124,10 +126,10 @@ public class TONIntroActivity extends GradientHeaderActivity implements Notifica
     public static void confirmFragment(org.telegram.ui.ActionBar.BaseFragment host) {
         if (host.getParentActivity() == null) return;
         new org.telegram.ui.ActionBar.AlertDialog.Builder(host.getParentActivity())
-            .setTitle("Перейти на fragment.com?")
-            .setMessage("Это внешний сервис Telegram. Платежи на Fragment не зачисляются на баланс GRAM или звёзд в FlyGram.")
-            .setNegativeButton("Отмена", null)
-            .setPositiveButton("Перейти", (d, which) -> {
+            .setTitle(flyText("Open fragment.com?", "Перейти на fragment.com?"))
+            .setMessage(flyText("This is an external Telegram service. Payments on Fragment will not credit your GRAM or Stars balance in FlyGram.", "Это внешний сервис Telegram. Платежи на Fragment не зачисляются на баланс GRAM или звёзд в FlyGram."))
+            .setNegativeButton(flyText("Cancel", "Отмена"), null)
+            .setPositiveButton(flyText("Open", "Перейти"), (d, which) -> {
                 if (host.getParentActivity() != null)
                     org.telegram.messenger.browser.Browser.openUrlInSystemBrowser(host.getParentActivity(), "https://fragment.com/");
             }).show();
@@ -338,7 +340,7 @@ public class TONIntroActivity extends GradientHeaderActivity implements Notifica
         if (allowTopUp) {
             buyButton = new ButtonWithCounterView(getContext(), resourceProvider).setRound();
             buyButton.setRound();
-            buyButton.setText("Пополнить через Fragment", false);
+            buyButton.setText(flyText("Top Up via Fragment", "Пополнить через Fragment"), false);
             buyButton.setOnClickListener(v -> {
                 confirmFragment(this);
             });
