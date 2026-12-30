@@ -33,6 +33,7 @@ for f in gram stars header; do
  timeout -k 2 15 adb exec-out run-as "$app" cat "files/$f.png" > "screens/$f.png"
 done
 grep 'probe=passed' result
+timeout 10 adb logcat -s WalletProbe -d |tail -15
 timeout 45 python3 -m pip install --only-binary=:all: -q zxing-cpp Pillow
 python3 - <<'PY'
 from PIL import Image

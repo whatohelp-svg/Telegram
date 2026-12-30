@@ -85,6 +85,32 @@ public class Probe extends Instrumentation {
         int nameWidth = (int) text.getMethod("getTextWidth").invoke(title);
         if (nameWidth <= 0 || badge.getBounds().left < nameWidth) throw new AssertionError("status overlap");
     }
+    private void checkComposer() throws Exception {
+        Class<?> input = Class.forName("org.telegram.ui.Components.ChatActivityEnterView");
+        Class<?> container = Class.forName("org.telegram.ui.Components.SizeNotifierFrameLayout");
+        Class<?> chat = Class.forName("org.telegram.ui.ChatActivity");
+        Class<?> controls = Class.forName("org.telegram.ui.Components.chat.layouts.ChatActivitySideControlsButtonsLayout");
+        Object frame = container.getConstructor(Context.class).newInstance(activity);
+        View view = (View)input.getConstructor(Activity.class,container,chat,boolean.class).newInstance(activity, frame, null, true);
+        input.getMethod("enableFlyDirectInput").invoke(view);
+        Object side = controls.getConstructors()[0].newInstance(activity,null,null,null);
+        input.getMethod("setSideButtonsForAttach",controls).invoke(view,side);
+        int w = (int)(360 * activity.getResources().getDisplayMetrics().density);
+        for (String draft : new String[]{"", "Вложение", "Проверяем поле ввода и скрепку при переносе текста на несколько строк. Пример сообщения.", ""}) {
+            input.getMethod("setFieldText",CharSequence.class).invoke(view, draft);
+            input.getMethod("checkSendButton",boolean.class).invoke(view,false);
+            view.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.AT_MOST));
+            view.layout(0,0,w,view.getMeasuredHeight());
+            View clip = (View)input.getMethod("getAttachButton").invoke(view);
+            View emoji = (View)input.getMethod("getEmojiButton").invoke(view);
+            EditText text = (EditText)input.getMethod("getEditField").invoke(view);
+            android.util.Log.i("WalletProbe","draft length " + draft.length() + " clip " + clip.getAlpha() + " right " + clip.getRight() + " text " + text.getLeft() + ".." + text.getRight() + " emoji " + emoji.getLeft());
+            if (clip.getVisibility()!=View.VISIBLE || clip.getAlpha()<.9f || clip.getWidth()==0
+                    || text.getWidth()==0 || clip.getRight() > text.getLeft() || text.getRight() > emoji.getLeft()) {
+                throw new AssertionError("attachment or emoji bounds");
+            }
+        }
+    }
     @Override public void onStart() {
         Bundle out = new Bundle();
         try {
@@ -101,6 +127,7 @@ public class Probe extends Instrumentation {
             check("flygram://stars/123456789/fixture",true);
             android.util.Log.i("WalletProbe","chat status");
             ui(this::checkHeader);
+            ui(this::checkComposer);
             out.putString("probe", "passed");
             finish(Activity.RESULT_OK, out);
         } catch (Throwable t) {
