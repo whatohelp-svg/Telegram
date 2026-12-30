@@ -1,0 +1,236 @@
+package org.flygram.walletcheck;
+
+import android.app.*;
+import android.content.*;
+import android.os.*;
+import android.view.*;
+import android.widget.*;
+import java.io.*;
+import java.lang.reflect.Method;
+
+public class Probe extends Instrumentation {
+    Activity activity;
+    Dialog sheet;
+    Throwable failure;
+    @Override public void onCreate(Bundle args) { super.onCreate(args); start(); }
+    private TextView find(View v, String label) {
+        if (v instanceof TextView && label.contentEquals(((TextView)v).getText())) return (TextView)v;
+        if (v instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup)v;
+            for (int i=0; i<group.getChildCount(); i++) {
+                TextView hit = find(group.getChildAt(i), label);
+                if (hit!=null) return hit;
+            }
+        }
+        return null;
+    }
+    interface Step { void run() throws Exception; }
+    void ui(Step task) {
+        runOnMainSync(() -> { try { task.run(); } catch (Throwable t) { failure = t; } });
+        if (failure != null) throw new AssertionError(failure);
+    }
+    void check(String data, boolean stars) throws Exception {
+        ui(() -> {
+            Class<?> wallet = Class.forName("org.telegram.ui.Wallet.WalletActivity");
+            Class<?> provider = Class.forName("org.telegram.ui.ActionBar.Theme$ResourcesProvider");
+            Method open = wallet.getDeclaredMethod("createReceiveSheet", Context.class, String.class, provider, boolean.class);
+            open.setAccessible(true);
+            sheet = (Dialog) open.invoke(null, activity, data, null, stars);
+            android.util.Log.i("WalletProbe", "QR sheet stars=" + stars);
+            sheet.show();
+        });
+        SystemClock.sleep(3200);
+        try (FileOutputStream output = activity.openFileOutput(stars ? "stars.png" : "gram.png", 0)) {
+            getUiAutomation().takeScreenshot().compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output);
+        }
+        ui(() -> {
+            View root = sheet.getWindow().getDecorView();
+            if (find(root, "LOC_ERR:null") != null) throw new AssertionError("missing translation");
+            TextView copy = find(root, "Copy address");
+            if (copy == null || !copy.isShown() || !copy.performClick()) throw new AssertionError("copy");
+            ClipboardManager cm = activity.getSystemService(ClipboardManager.class);
+            if (!data.contentEquals(cm.getPrimaryClip().getItemAt(0).getText())) throw new AssertionError("address");
+        });
+        SystemClock.sleep(800);
+        ui(() -> {
+            TextView qr = find(sheet.getWindow().getDecorView(),"Show QR code");
+            if (qr == null || !qr.isShown() || !qr.performClick()) throw new AssertionError("flip");
+        });
+        SystemClock.sleep(600);
+        ui(() -> sheet.dismiss());
+        SystemClock.sleep(500);
+    }
+    private void checkHeader() throws Exception {
+        Class<?> header = Class.forName("org.telegram.ui.Components.ChatAvatarContainer");
+        Class<?> fragment = Class.forName("org.telegram.ui.ActionBar.BaseFragment");
+        Class<?> text = Class.forName("org.telegram.ui.ActionBar.SimpleTextView");
+        View bar = (View)header.getConstructor(Context.class, fragment, boolean.class).newInstance(activity, null, false);
+        header.getMethod("centerFlyContact").invoke(bar);
+        header.getMethod("setOccupyStatusBar",boolean.class).invoke(bar, false);
+        header.getMethod("setSubtitle",CharSequence.class).invoke(bar, "last seen at 15:38");
+        Object title = header.getMethod("getTitleTextView").invoke(bar);
+        text.getMethod("setText",CharSequence.class).invoke(title, "Пример#тест");
+        android.graphics.drawable.Drawable badge = activity.getDrawable(android.R.drawable.btn_star_big_on);
+        text.getMethod("setRightDrawable",android.graphics.drawable.Drawable.class).invoke(title, badge);
+        float density = bar.getResources().getDisplayMetrics().density;
+        int w = (int)(220*density), h = (int)(64*density);
+        bar.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h,View.MeasureSpec.EXACTLY));
+        bar.layout(0,0,w,h);
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(w,h,android.graphics.Bitmap.Config.ARGB_8888);
+        bitmap.eraseColor(0xff252d3d);
+        bar.draw(new android.graphics.Canvas(bitmap));
+        try (FileOutputStream output = activity.openFileOutput("header.png", 0)) {
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, output);
+        }
+        int nameWidth = (int) text.getMethod("getTextWidth").invoke(title);
+        if (nameWidth <= 0 || badge.getBounds().left < nameWidth) throw new AssertionError("status overlap");
+    }
+    private void checkComposer() throws Exception {
+        Class<?> input = Class.forName("org.telegram.ui.Components.ChatActivityEnterView");
+        Class<?> container = Class.forName("org.telegram.ui.Components.SizeNotifierFrameLayout");
+        Class<?> chat = Class.forName("org.telegram.ui.ChatActivity");
+        Class<?> controls = Class.forName("org.telegram.ui.Components.chat.layouts.ChatActivitySideControlsButtonsLayout");
+        Object frame = container.getConstructor(Context.class).newInstance(activity);
+        View view = (View)input.getConstructor(Activity.class,container,chat,boolean.class).newInstance(activity, frame, null, true);
+        input.getMethod("enableFlyDirectInput").invoke(view);
+        // ChatActivity sets the delegate before binding the side controls. No actual dialog is attached.
+        Class<?> callbacks = Class.forName(input.getName() + "$ChatActivityEnterViewDelegate");
+        Object delegate = java.lang.reflect.Proxy.newProxyInstance(callbacks.getClassLoader(), new Class<?>[]{callbacks},
+            (proxy, method, args) -> {
+                Class<?> type = method.getReturnType();
+                if (type == boolean.class) return false;
+                if (type == int.class) return 0;
+                if (type == long.class) return 0L;
+                if (type == float.class) return 0f;
+                return null;
+            });
+        input.getMethod("setDelegate", callbacks).invoke(view, delegate);
+        Object side = controls.getConstructors()[0].newInstance(activity,null,null,null);
+        input.getMethod("setSideButtonsForAttach",controls).invoke(view,side);
+        int w = (int)(360 * activity.getResources().getDisplayMetrics().density);
+        for (String draft : new String[]{"", "Вложение", "Проверяем поле ввода и скрепку при переносе текста на несколько строк. Пример сообщения.", ""}) {
+            input.getMethod("setFieldText",CharSequence.class).invoke(view, draft);
+            input.getMethod("checkSendButton",boolean.class).invoke(view,false);
+            view.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.AT_MOST));
+            view.layout(0,0,w,view.getMeasuredHeight());
+            View clip = (View)input.getMethod("getAttachButton").invoke(view);
+            View emoji = (View)input.getMethod("getEmojiButton").invoke(view);
+            EditText text = (EditText)input.getMethod("getEditField").invoke(view);
+            android.util.Log.i("WalletProbe","draft length " + draft.length() + " clip " + clip.getAlpha() + " right " + clip.getRight() + " text " + text.getLeft() + ".." + text.getRight() + " emoji " + emoji.getLeft());
+            if (clip.getVisibility()!=View.VISIBLE || clip.getAlpha()<.9f || clip.getWidth()==0
+                    || text.getWidth()==0 || clip.getRight() > text.getLeft() || text.getRight() > emoji.getLeft()) {
+                throw new AssertionError("attachment or emoji bounds");
+            }
+        }
+    }
+    private static void put(Object o, String name, Object v) throws Exception {
+        o.getClass().getField(name).set(o, v);
+    }
+
+    private void checkVoice() throws Exception {
+        String tg = "org.telegram.tgnet.TLRPC$";
+        Class<?> msg = Class.forName("org.telegram.messenger.MessageObject");
+        Object raw = Class.forName(tg + "TL_message").newInstance();
+        Object peer = Class.forName(tg + "TL_peerUser").newInstance();
+        put(peer, "user_id", 123456789L);
+        put(raw, "peer_id", peer);
+        put(raw, "from_id", peer);
+        put(raw, "message", "");
+        put(raw, "id", 100);
+        Object media = Class.forName(tg + "TL_messageMediaDocument").newInstance();
+        Object document = Class.forName(tg + "TL_document").newInstance();
+        put(document, "mime_type", "audio/ogg");
+        Object audio = Class.forName(tg + "TL_documentAttributeAudio").newInstance();
+        put(audio, "voice", true);
+        ((java.util.List)document.getClass().getField("attributes").get(document)).add(audio);
+        put(media, "document", document);
+        put(raw, "media", media);
+        Object m = msg.getConstructor(int.class, Class.forName(tg + "Message"), boolean.class, boolean.class)
+                .newInstance(0,raw,false,false);
+        Class<?> input = Class.forName("org.telegram.ui.Components.ChatActivityEnterView");
+        Class<?> engine = Class.forName("org.telegram.ui.Components.FlySpeech");
+        java.lang.reflect.Constructor<?> init = engine.getDeclaredConstructor(Activity.class,input,File.class);
+        init.setAccessible(true);
+        Object session = init.newInstance(activity, null, new File(activity.getFilesDir(), "fixture.ogg"));
+        java.lang.reflect.Field dialog = engine.getDeclaredField("dialog");
+        dialog.setAccessible(true);
+        if (dialog.get(session) != null) throw new AssertionError("voice opened a dialog");
+        for (Object[] pair : new Object[][] {{"voice", m}, {"windowRoot", activity.getWindow().getDecorView()},
+                {"active", session}, {"transcript","Voice fixture"}}) {
+            java.lang.reflect.Field field = engine.getDeclaredField((String)pair[0]);
+            field.setAccessible(true);
+            field.set(session, pair[1]);
+        }
+        Method finish = engine.getDeclaredMethod("finish", String.class);
+        finish.setAccessible(true);
+        finish.invoke(session, "Done");
+        if (!Boolean.TRUE.equals(msg.getMethod("isVoiceTranscriptionOpen").invoke(m))
+                || !"Voice fixture".equals(msg.getMethod("getVoiceTranscription").invoke(m).toString())
+                || ((Float)msg.getMethod("measureVoiceTranscriptionHeight").invoke(m)) <= 0)
+            throw new AssertionError("voice did not expand");
+        put(raw,"voiceTranscriptionOpen",false);
+        if (Boolean.TRUE.equals(msg.getMethod("isVoiceTranscriptionOpen").invoke(m))
+                || Boolean.TRUE.equals(engine.getMethod("local",msg).invoke(null,m)))
+            throw new AssertionError("collapsed voice lost cache");
+        android.util.Log.i("WalletProbe","inline voice fixture passed");
+    }
+
+    private void checkLanguageAndTabs() throws Exception {
+        Class<?> lc = Class.forName("org.telegram.messenger.LocaleController");
+        Object controller = lc.getMethod("getInstance").invoke(null);
+        java.lang.reflect.Field locale = lc.getDeclaredField("currentLocale");
+        locale.setAccessible(true);
+        Object original = locale.get(controller);
+        Method text = Class.forName("org.telegram.ui.Components.FlyText").getMethod("flyText",String.class,String.class);
+        try {
+            for (String code : new String[]{"ru","en","fr"}) {
+                locale.set(controller, new java.util.Locale(code));
+                if (!(code.equals("ru") ? "Звёзды":"Stars").equals(text.invoke(null,"Stars","Звёзды")))
+                    throw new AssertionError("app locale " + code);
+            }
+        } finally { locale.set(controller,original); }
+        Class<?> tabs = Class.forName("org.telegram.ui.Components.FlySegments");
+        LinearLayout panel = (LinearLayout) tabs.getConstructor(Context.class,int.class,int.class)
+                .newInstance(activity,0xff1979c2,0xffffce61);
+        panel.addView(new TextView(activity),130,60);
+        panel.addView(new TextView(activity),170,60);
+        panel.measure(View.MeasureSpec.makeMeasureSpec(300,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(60,View.MeasureSpec.EXACTLY));
+        panel.layout(0,0,300,60);
+        for (boolean right : new boolean[]{false,true,false}) {
+            tabs.getMethod("select",boolean.class).invoke(panel,right);
+            android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(300,60,android.graphics.Bitmap.Config.ARGB_8888);
+            panel.draw(new android.graphics.Canvas(b));
+            if (b.getPixel(right?215:65,30) != (right?0xffffce61:0xff1979c2) || b.getPixel(right?65:215,30)!=0)
+                throw new AssertionError("wrong currency highlight");
+            b.recycle();
+        }
+        android.util.Log.i("WalletProbe","app locale and currency tabs passed");
+    }
+
+    @Override public void onStart() {
+        Bundle out = new Bundle();
+        try {
+            Intent launch = new Intent().setClassName(getTargetContext().getPackageName(),"org.telegram.ui.LaunchActivity");
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ActivityMonitor monitor = addMonitor("org.telegram.ui.LaunchActivity", null, false);
+            android.util.Log.i("WalletProbe","launch");
+            getTargetContext().startActivity(launch);
+            activity = waitForMonitorWithTimeout(monitor, 20000);
+            removeMonitor(monitor);
+            if (activity == null) throw new AssertionError("no launcher");
+            SystemClock.sleep(3500);
+            check("EQ"+ "abcdef1234567890abcdef1234567890abcdef12345678",false);
+            check("flygram://stars/123456789/fixture",true);
+            android.util.Log.i("WalletProbe","chat status");
+            ui(this::checkHeader);
+            ui(this::checkComposer);
+            ui(this::checkLanguageAndTabs);
+            ui(this::checkVoice);
+            out.putString("probe", "passed");
+            finish(Activity.RESULT_OK, out);
+        } catch (Throwable t) {
+            out.putString("failure",android.util.Log.getStackTraceString(t));
+            finish(Activity.RESULT_CANCELED, out);
+        }
+    }
+}
