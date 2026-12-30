@@ -36,6 +36,7 @@ public class Probe extends Instrumentation {
             Method open = wallet.getDeclaredMethod("createReceiveSheet", Context.class, String.class, provider, boolean.class);
             open.setAccessible(true);
             sheet = (Dialog) open.invoke(null, activity, data, null, stars);
+            android.util.Log.i("WalletProbe", "QR sheet stars=" + stars);
             sheet.show();
         });
         SystemClock.sleep(3200);
@@ -89,10 +90,16 @@ public class Probe extends Instrumentation {
         try {
             Intent launch = new Intent().setClassName(getTargetContext().getPackageName(),"org.telegram.ui.LaunchActivity");
             launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            activity = startActivitySync(launch);
+            ActivityMonitor monitor = addMonitor("org.telegram.ui.LaunchActivity", null, false);
+            android.util.Log.i("WalletProbe","launch");
+            getTargetContext().startActivity(launch);
+            activity = waitForMonitorWithTimeout(monitor, 20000);
+            removeMonitor(monitor);
+            if (activity == null) throw new AssertionError("no launcher");
             SystemClock.sleep(3500);
             check("EQ"+ "abcdef1234567890abcdef1234567890abcdef12345678",false);
             check("flygram://stars/123456789/fixture",true);
+            android.util.Log.i("WalletProbe","chat status");
             ui(this::checkHeader);
             out.putString("probe", "passed");
             finish(Activity.RESULT_OK, out);

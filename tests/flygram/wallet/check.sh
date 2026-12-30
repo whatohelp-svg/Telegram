@@ -1,7 +1,9 @@
 #!/bin/bash
 # Isolated emulator only. A disposable signing identity pairs instrumentation and a test copy.
-set -euo pipefail
+set -euxo pipefail
+trap 'timeout -k 2 10 adb logcat -b crash -d | tail -45 || true; timeout -k 2 10 adb logcat -s WalletProbe -d | tail -15 || true' ERR
 app=$(cat package.id)
+timeout 10 adb shell am force-stop "$app"
 sdk=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -type d -name '[0-9]*'|sort -V|tail -1)
 android=$(find "$ANDROID_HOME/platforms" -name android.jar|sort -V|tail -1)
 mkdir -p probe/classes probe/screens
@@ -17,21 +19,21 @@ javac -source 8 -target 8 -classpath "$android" -d classes ../tests/flygram/wall
 "$sdk/d8" --min-api 28 --lib "$android" --output . classes/org/flygram/walletcheck/*.class
 "$sdk/aapt" package -f -M AndroidManifest.xml -I "$android" -F check.apk
 zip -q check.apk classes.dex
-keytool -genkeypair -alias probe -keystore temp.jks -storepass ephemeral -keypass ephemeral -keyalg RSA -dname CN=Fixture -validity 1
+timeout 30 keytool -genkeypair -alias probe -keystore temp.jks -storepass ephemeral -keypass ephemeral -keyalg RSA -dname CN=Fixture -validity 1
 for f in check.apk ../update.apk; do
   "$sdk/apksigner" sign --ks temp.jks --ks-pass pass:ephemeral --out "test-${f##*/}" "$f"
 done
-adb shell svc wifi disable
-adb shell svc data disable
-adb uninstall "$app"
-adb install --streaming test-update.apk
-adb install --streaming test-check.apk
-timeout 110 adb shell am instrument -w org.flygram.walletcheck/.Probe | tee result
+timeout -k 3 30 adb uninstall "$app"
+timeout -k 3 75 adb install --streaming test-update.apk
+timeout -k 3 75 adb install --streaming test-check.apk
+timeout -k 2 15 adb shell svc wifi disable
+timeout -k 2 15 adb shell svc data disable
+timeout -k 3 85 adb shell am instrument -w org.flygram.walletcheck/.Probe | tee result
 for f in gram stars header; do
- adb exec-out run-as "$app" cat "files/$f.png" > "screens/$f.png"
+ timeout -k 2 15 adb exec-out run-as "$app" cat "files/$f.png" > "screens/$f.png"
 done
 grep 'probe=passed' result
-python3 -m pip install -q zxing-cpp Pillow
+timeout 45 python3 -m pip install --only-binary=:all: -q zxing-cpp Pillow
 python3 - <<'PY'
 from PIL import Image
 import zxingcpp

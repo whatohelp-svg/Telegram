@@ -147,6 +147,7 @@ jobs:
           adb shell dumpsys activity activities | grep -m1 -F "$app" > foreground.log || test -s foreground.log
           cat foreground.log
       - name: Verify FlyGram QR display, clipboard, flip, decoding and chat title layout offline
+        timeout-minutes: 5
         run: bash tests/flygram/wallet/check.sh
       - uses: actions/upload-artifact@v4
         if: always()
