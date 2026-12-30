@@ -16,6 +16,15 @@ jobs:
         include:
           - {api: '36', image: google_apis, gpu: swiftshader}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tests/flygram/player
+            TMessagesProj/src/main/java/org/telegram/ui/Components/FlyPlayer.java
+            TMessagesProj/src/main/res/drawable
+            TMessagesProj/src/main/res/drawable-xhdpi
+          sparse-checkout-cone-mode: false
       - name: Prepare Android image
         env:
           API: ${{ matrix.api }}
@@ -51,15 +60,6 @@ jobs:
           nohup emulator -avd fg -no-window -noaudio -no-boot-anim -no-snapshot -gpu "$GPU" -memory 4096 -cores 2 -partition-size 6000 >emu.log 2>&1 </dev/null &
           echo $! > emulator.pid
           adb start-server
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-          sparse-checkout: |
-            tests/flygram/player
-            TMessagesProj/src/main/java/org/telegram/ui/Components/FlyPlayer.java
-            TMessagesProj/src/main/res/drawable
-            TMessagesProj/src/main/res/drawable-xhdpi
-          sparse-checkout-cone-mode: false
       - name: Exercise isolated music controls with synthetic data
         continue-on-error: true
         run: bash tests/flygram/player/smoke.sh

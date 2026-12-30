@@ -41,6 +41,7 @@ shot() {
  adb shell pidof org.flygram.fixture
  adb exec-out screencap -p > "screens/$1.png"
 }
+sleep 4
 shot queue
 adb shell input tap 705 121
 shot menu
