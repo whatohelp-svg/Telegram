@@ -672,7 +672,14 @@ public class ChatActivityEnterView extends FrameLayout implements
     @Nullable
     private ImageView reactionsButton;
     public FrameLayout messageEditTextContainer;
-    public boolean flyDirectInput;
+    private boolean flyDirectInput;
+
+    public void enableFlyDirectInput() {
+        flyDirectInput = true;
+        updateFieldRight(lastAttachVisible);
+        requestLayout();
+    }
+
     public boolean separateInputButtons() {
         return flyDirectInput && getVisibility()==VISIBLE && attachButton!=null &&
                 attachButton.getVisibility()==VISIBLE && attachButton.getAlpha()>.9f &&
@@ -2740,9 +2747,10 @@ public class ChatActivityEnterView extends FrameLayout implements
                 super.onLayout(changed, left, top, right, bottom);
                 if (flyDirectInput && attachButton!=null && emojiButton!=null && !isEditingMessage() && getWidth()>dp(180)) {
                     // Keep both real controls, including their hold and accessibility handlers.
-                    int x=emojiButton.getLeft();
-                    emojiButton.offsetLeftAndRight(attachButton.getLeft()-x-dp(6));
-                    attachButton.offsetLeftAndRight(x-attachButton.getLeft());
+                    int start = emojiButton.getLeft();
+                    int end = attachButton.getLeft() - dp(6) - extraSendWidth();
+                    emojiButton.offsetLeftAndRight(end - emojiButton.getLeft());
+                    attachButton.offsetLeftAndRight(start - attachButton.getLeft());
                 }
                 if (!animationParamsX.isEmpty()) {
                     for (int i = 0; i < getChildCount(); i++) {
@@ -8923,6 +8931,10 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     private int lastAttachVisible;
+    private int extraSendWidth() {
+        return sendButton == null ? 0 : Math.max(0, sendButton.width() - dp(DEFAULT_HEIGHT));
+    }
+
     private void updateFieldRight(int attachVisible) {
         lastAttachVisible = attachVisible;
         if (messageEditText == null || (editingMessageObject != null && !editingMessageObject.needResendWhenEdit())) {
@@ -8947,7 +8959,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                 layoutParams.rightMargin = dp(2);
             }
         }
-        layoutParams.rightMargin = Math.max(layoutParams.rightMargin, Math.max(0, sendButton.width() - dp(DEFAULT_HEIGHT)));
+        // The emoji button stays on the right when typing hides the legacy action strip.
+        int reserved = flyDirectInput && !isEditingMessage() ? dp(DEFAULT_HEIGHT + 6 + 8) : 0;
+        layoutParams.rightMargin = Math.max(layoutParams.rightMargin, reserved + extraSendWidth());
         if (doneButton != null && doneButton.getVisibility() == VISIBLE) {
             layoutParams.rightMargin = Math.max(layoutParams.rightMargin, Math.max(0, doneButton.width() - dp(DEFAULT_HEIGHT)));
         }
@@ -15084,6 +15098,10 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     private void updateAttachButtonTranslationX() {
         if (attachButton == null) return;
+        if (flyDirectInput && !isEditingMessage()) {
+            attachButton.setTranslationX(0);
+            return;
+        }
         attachButton.setTranslationX(attachLayoutPaddingTranslationX + attachLayoutTranslationX + (sendButton != null ? (
             -Math.max(0, sendButton.width() - dp(DEFAULT_HEIGHT + 12)) * sendButton.getAlpha()
         ) : 0));
@@ -15904,6 +15922,8 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     private boolean isCaptionNearAttach() {
+        // Direct chats keep the clip at the start of the input, clear of the caption.
+        if (flyDirectInput && !isEditingMessage()) return false;
         return messageEditText != null && (!TextUtils.isEmpty(messageEditText.getCaption()) || messageEditText.isNearRightCaption(dp(DEFAULT_HEIGHT))) || LocaleController.isRTL;
     }
 
