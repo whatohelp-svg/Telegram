@@ -30,6 +30,8 @@ public final class FlyNewsActivity extends BaseFragment implements MainTabsActiv
     private SharedPreferences prefs;
     private TextView all, folders, empty;
     private EditText search;
+    private LinearLayout emptyPanel;
+    private org.telegram.ui.Components.RLottieImageView mascot;
     private ListView list;
     private boolean filtered;
     private FlySegments segment;
@@ -126,12 +128,20 @@ public final class FlyNewsActivity extends BaseFragment implements MainTabsActiv
         list.setClipToPadding(false);
         list.setPadding(0,dp(12),0,dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS)+AndroidUtilities.navigationBarHeight);
         body.addView(list,-1,-1);
-        empty=label("",17);
-        empty.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
-        empty.setPadding(dp(24),0,dp(24),dp(80));
-        empty.setOnClickListener(v -> options(settings));
-        body.addView(empty,-1,-1);
-        list.setEmptyView(empty);
+        emptyPanel = new LinearLayout(context);
+        emptyPanel.setOrientation(LinearLayout.VERTICAL);
+        emptyPanel.setGravity(Gravity.CENTER);
+        emptyPanel.setPadding(dp(24), 0, dp(24), dp(74));
+        mascot = new org.telegram.ui.Components.RLottieImageView(context);
+        mascot.setAnimation(R.raw.utyan_empty2, 122, 122);
+        emptyPanel.addView(mascot, dp(122), dp(122));
+        empty = label("", 16);
+        empty.setPadding(0, dp(14), 0, 0);
+        empty.setTypeface(AndroidUtilities.bold());
+        emptyPanel.addView(empty, -1, -2);
+        emptyPanel.setOnClickListener(v -> options(settings));
+        body.addView(emptyPanel, -1, -1);
+        list.setEmptyView(emptyPanel);
         list.setAdapter(new BaseAdapter() {
             @Override public int getCount() { return posts.size(); }
             @Override public MessageObject getItem(int i) { return posts.get(i); }
@@ -204,17 +214,19 @@ public final class FlyNewsActivity extends BaseFragment implements MainTabsActiv
         filtered = next;
         rebuild();
         list.setSelection(0);
-        FlySegments.reveal(posts.isEmpty() ? empty : list, next);
+        FlySegments.reveal(posts.isEmpty() ? emptyPanel : list, next);
     }
 
     private void toggle(String key) {
         prefs.edit().putBoolean(key, !prefs.getBoolean(key, false)).apply();
         rebuild();
-        FlySegments.reveal(posts.isEmpty() ? empty : list, true);
+        FlySegments.reveal(posts.isEmpty() ? emptyPanel : list, true);
     }
 
     private void options(View anchor) {
         org.telegram.ui.Components.ItemOptions menu = org.telegram.ui.Components.ItemOptions.makeOptions(this, anchor, true);
+        menu.setRoundRadius(dp(21)).setBlur(org.telegram.messenger.LiteMode.isEnabled(
+                org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS));
         menu.addChecked(prefs.getBoolean("archive", false), flyText("Show archived channels", "Показывать каналы из архива"), () -> toggle("archive"));
         boolean first = true;
         for (MessagesController.DialogFilter f : getMessagesController().dialogFilters) {
@@ -240,6 +252,7 @@ public final class FlyNewsActivity extends BaseFragment implements MainTabsActiv
         folders.setTextColor(filtered?accent:secondary);
         all.setTypeface(filtered?null:AndroidUtilities.bold());
         folders.setTypeface(filtered?AndroidUtilities.bold():null);
+        boolean wasEmpty = posts.isEmpty();
         posts.clear();
         String q=search.getText().toString().trim().toLowerCase(Locale.ROOT);
         MessagesController mc=getMessagesController();
@@ -265,6 +278,8 @@ public final class FlyNewsActivity extends BaseFragment implements MainTabsActiv
         java.util.Collections.sort(posts,(a,b)->Integer.compare(b.messageOwner.date,a.messageOwner.date));
         empty.setText(!q.isEmpty() ? flyText("No results", "Ничего не найдено") : filtered ? flyText("Select channel folders", "Выберите папки с каналами") : flyText("Posts from channels you follow will appear here.", "Здесь появятся публикации каналов, на которые вы подписаны."));
         ((BaseAdapter)list.getAdapter()).notifyDataSetChanged();
+        if (posts.isEmpty() && (search.length() == 0 || !wasEmpty)) mascot.playAnimation();
+        if (!posts.isEmpty()) mascot.stopAnimation();
     }
 
     private void schedule() {
@@ -279,6 +294,7 @@ public final class FlyNewsActivity extends BaseFragment implements MainTabsActiv
         getNotificationCenter().removeObserver(this,NotificationCenter.dialogsNeedReload);
         if (list!=null) list.removeCallbacks(refresh);
         if (search!=null) AndroidUtilities.hideKeyboard(search);
+        if (mascot != null) mascot.stopAnimation();
         super.onPause();
     }
     @Override public void didReceivedNotification(int id,int account,Object... args) { schedule(); }

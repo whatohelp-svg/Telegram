@@ -222,7 +222,6 @@ public final class FlySpeech {
         dialog.setOnDismissListener(d -> release());
         start.setOnClickListener(v -> {
             if (engine == null) begin();
-            else if (audio != null) finish(flyText("Stopped", "Остановлено"));
             else {
                 try {
                     engine.stopListening();
@@ -232,8 +231,8 @@ public final class FlySpeech {
                 }
                 start.setEnabled(false);
                 status.setText(flyText("Processing…", "Обработка…"));
-                status.removeCallbacks(timeout);
-                status.postDelayed(timeout, 5000);
+                AndroidUtilities.cancelRunOnUIThread(timeout);
+                AndroidUtilities.runOnUIThread(timeout, 5000);
             }
         });
         dialog.show();
@@ -247,7 +246,6 @@ public final class FlySpeech {
         }
         generation++;
         AndroidUtilities.cancelRunOnUIThread(timeout);
-        if (status != null) status.removeCallbacks(timeout);
         if (writer != null) writer.interrupt();
         writer = null;
         if (engine != null) {
@@ -279,7 +277,7 @@ public final class FlySpeech {
             return;
         }
         status.setText(message);
-        start.setText(audio != null ? flyText("Retry", "Повторить") : transcript.isEmpty() ? flyText("Dictate", "Диктовать") : flyText("Continue", "Продолжить"));
+        start.setText(transcript.isEmpty() ? flyText("Dictate", "Диктовать") : flyText("Continue", "Продолжить"));
         language.setEnabled(true);
         start.setEnabled(true);
         if (composer != null && !transcript.isEmpty()) insert.setVisibility(View.VISIBLE);

@@ -656,7 +656,9 @@ public class TranscribeButton {
     }
 
     public static boolean isVideoTranscriptionOpen(MessageObject messageObject) {
-        return videoTranscriptionsOpen != null && (!messageObject.isRoundVideo() || videoTranscriptionsOpen.contains(reqInfoHash(messageObject)));
+        // A voice note expands in its own bubble, even before any round video was opened.
+        return messageObject != null && (!messageObject.isRoundVideo()
+                || videoTranscriptionsOpen != null && videoTranscriptionsOpen.contains(reqInfoHash(messageObject)));
     }
 
     public static void resetVideoTranscriptionsOpen() {
