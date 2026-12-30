@@ -1428,7 +1428,7 @@ public class ChatActivity extends BaseFragment implements
 
     public void showHeaderItem(boolean show) {
         if (show) {
-            if (chatActivityEnterView.hasText() && TextUtils.isEmpty(chatActivityEnterView.getSlowModeTimer()) && !isSidebarAttach()) {
+            if (chatActivityEnterView.hasText() && TextUtils.isEmpty(chatActivityEnterView.getSlowModeTimer()) && !keepAttachmentInComposer()) {
                 if (attachItem != null) {
                     attachItem.setVisibility(View.VISIBLE);
                 }
@@ -2251,7 +2251,7 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public void onAttachButtonHidden() {
-            if (actionBar.isSearchFieldVisible() || isSidebarAttach()) {
+            if (actionBar.isSearchFieldVisible() || keepAttachmentInComposer()) {
                 return;
             }
             if (TextUtils.isEmpty(chatActivityEnterView.getSlowModeTimer())) {
@@ -8035,7 +8035,7 @@ public class ChatActivity extends BaseFragment implements
         chatActivityEnterView.setVisibility(View.VISIBLE);
         chatActivityEnterView.getEditField().adaptiveCreateLinkDialog = true;
         if (flyDirectHeader && chatInputViewsContainer!=null) {
-            chatActivityEnterView.flyDirectInput=true;
+            chatActivityEnterView.enableFlyDirectInput();
             chatInputViewsContainer.splitInput(chatActivityEnterView,
                 glassBackgroundDrawableFactory.create(chatInputViewsContainer, blurredBackgroundColorProvider),
                 glassBackgroundDrawableFactory.create(chatInputViewsContainer, blurredBackgroundColorProvider));
@@ -10058,18 +10058,18 @@ public class ChatActivity extends BaseFragment implements
 
     /** With the sidebar's button in the action bar, the attach button stays in the input (and over it) instead of the action bar's menu. */
     private boolean isAttachInSideButtons() {
-        return chatMode == MODE_SCHEDULED || isComments || isSidebarAttach();
+        return chatMode == MODE_SCHEDULED || isComments || keepAttachmentInComposer();
     }
 
-    private boolean isSidebarAttach() {
-        return topicsPanelItem != null && isTopicsSidebarEnabled();
+    private boolean keepAttachmentInComposer() {
+        return flyDirectHeader || (topicsPanelItem != null && isTopicsSidebarEnabled());
     }
 
     private boolean lastSidebarAttach;
     private void updateSideButtonsForAttach() {
         if (chatActivityEnterView == null) return;
         chatActivityEnterView.setSideButtonsForAttach(isAttachInSideButtons() ? sideControlsButtonsLayout : null);
-        final boolean sidebarAttach = isSidebarAttach();
+        final boolean sidebarAttach = keepAttachmentInComposer();
         if (lastSidebarAttach != sidebarAttach) {
             lastSidebarAttach = sidebarAttach;
             final boolean headerShown = headerItem != null && headerItem.getVisibility() == View.VISIBLE || attachItem != null && attachItem.getVisibility() == View.VISIBLE;
@@ -39590,7 +39590,7 @@ public class ChatActivity extends BaseFragment implements
             searchItem.setSearchFieldCaption(null);
             animatorSearchFieldVisibility.setValue(false, true);
             animatorSearchHashtagHistoryVisibility.setValue(false, true);
-            if (chatActivityEnterView.hasText() && TextUtils.isEmpty(chatActivityEnterView.getSlowModeTimer()) && (currentChat == null || ChatObject.canSendPlain(currentChat)) && !isSidebarAttach()) {
+            if (chatActivityEnterView.hasText() && TextUtils.isEmpty(chatActivityEnterView.getSlowModeTimer()) && (currentChat == null || ChatObject.canSendPlain(currentChat)) && !keepAttachmentInComposer()) {
                 if (headerItem != null) {
                     headerItem.setVisibility(View.GONE);
                 }
