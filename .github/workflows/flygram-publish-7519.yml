@@ -1,0 +1,43 @@
+name: Publish verified FlyGram Android 7519
+on:
+  push:
+    branches: [codex/flygram-7519-publish]
+    paths: [.github/workflows/flygram-publish-7519.yml]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'whatohelp-svg/Telegram'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: whatohelp-svg/Telegram
+      TARGET: 520d159b75b4b98e267b319c891cd3296bb2e791
+    steps:
+      - name: Verify the exact signed artifact before upload
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GH_REPO/actions/runs/52687467369 --jq '.conclusion + ":" + .head_sha')" = "success:$TARGET"
+          test "$(gh api repos/$GH_REPO/actions/jobs/163058955687 --jq '.conclusion + ":" + .head_sha')" = "success:3574043431f88f676483784559ece7c269048e8e"
+          gh api repos/$GH_REPO/actions/artifacts/18213703687/zip > signed.zip
+          echo 'b67b485d977ee5d6f1d595c75b747169de62327a5178737b5252de83adb442e3  signed.zip' | sha256sum -c -
+          unzip -p signed.zip FlyGram-15.0-7519-advent.apk > FlyGram-15.0-7519.apk
+          echo '5c859fea17130137ac4dacf13cfe951ab747dd2e54f0554bca6cb2dc2989e39e  FlyGram-15.0-7519.apk' | sha256sum -c -
+          cat > notes.md <<'NOTES'
+          ## FlyGram 15.0 для Android · 7519
+
+          - В личных чатах имя и статус собеседника теперь по центру, аватар открывает меню справа. Звонок доступен в этом меню. Внизу чата скрепка и микрофон вынесены в отдельные стеклянные кнопки.
+          - В профиле нажмите на название песни для быстрого выбора или на «Показать плейлист» для всей очереди. В плеере есть поиск, обложка, текст с подсветкой по времени, скорость, повтор и перемешивание.
+          - Плеер сначала читает текст из самого файла. Если включить «Текст из сети» в настройках плеера, при отсутствии текста в файле FlyGram отправит в LRCLIB название, исполнителя, альбом и длительность. По умолчанию поиск в сети выключен.
+          - Стеклянные шары с подарками можно потянуть и отпустить. Касание открывает карточку подарка.
+          - Для кнопки расшифровки голосовых выделена отдельная область касания. Для локального распознавания нужны Android 13 или новее, системная служба распознавания на устройстве и языковой пакет.
+          - В Money добавлена кнопка «Пополнить через Fragment». Перед переходом на внешний сайт приложение запрашивает подтверждение. Платежи на fragment.com не пополняют балансы FlyGram. Внутренний обмен и QR-код остались в меню пополнения.
+          - В «Новостях» появились аватары и время публикации. В адвент-календаре теперь семь рядов по три дня, индикатор 20 минут и раскрывающиеся правила. Вероятности и сроки не менялись.
+
+          SHA-256
+
+          `5c859fea17130137ac4dacf13cfe951ab747dd2e54f0554bca6cb2dc2989e39e`
+          NOTES
+          gh release create android-v15.0-7519 FlyGram-15.0-7519.apk --repo "$GH_REPO" --target "$TARGET" --title "FlyGram 15.0 · Android 7519" --notes-file notes.md
