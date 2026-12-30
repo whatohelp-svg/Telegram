@@ -218,6 +218,33 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             position = b.position;
         }
 
+        private float swing, velocity, lift, offsetY, baseX, baseY;
+        private long lastFrame;
+        private void hang(Canvas canvas, float x, float y, float size, float alpha, long now) {
+            baseX = x;
+            baseY = y;
+            float dt = Math.min(.04f, (now - lastFrame) / 1000f);
+            lastFrame = now;
+            float length = Math.max(dp(32), y);
+            boolean moving = android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled();
+            float phase = now % 120000 * .001f;
+            float wind = moving ? dpf2(9) * (float)Math.sin(phase * (1.6 + position * .081) + position * 2.2) : 0;
+            if (pressedGift == this) {
+                swing = Math.min(getWidth() - x - dp(23), Math.max(dp(23) - x, fingerX - x));
+                offsetY = Math.max(dp(36) - y, Math.min(expandY - y - dp(26), fingerY - y));
+                velocity = 0;
+            } else {
+                velocity += ((wind - swing) * 33f - velocity * 3.4f) * dt;
+                swing += velocity * dt;
+                offsetY *= Math.max(0, 1 - dt * 10);
+            }
+            lift += ((pressedGift == this ? 1f : 0f) - lift) * Math.min(1f, dt * 14f);
+            float dx = swing * alpha;
+            float dy = offsetY - Math.min(dp(16), dx * dx / (2 * length)) * (1f - lift);
+            float angle = (float)Math.toDegrees(Math.atan2(-dx, Math.max(dp(15), length + dy)));
+            draw(canvas, x + dx, y + dy, size * (1 + lift * 1.12f), angle, alpha, .26f);
+        }
+
         public void draw(
                 Canvas canvas,
                 float cx, float cy,
@@ -227,25 +254,34 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         ) {
             if (alpha <= 0.0f) return;
             final float gsz = dp(45);
-            bounds.set(cx - gsz / 2, cy - gsz / 2, cx + gsz / 2, cy + gsz / 2);
+            float r = Math.max(dp(21), dp(20) * ascale);
+            bounds.set(cx-r, cy-r, cx+r, cy+r);
             canvas.save();
             canvas.translate(cx, cy);
             canvas.rotate(rotate);
-            final float scale = ascale * bounce.getScale(0.1f) * (pressedGift == this ? 1.45f : 1f);
-            bauble.setColor(0xffd4c598);
-            bauble.setAlpha((int)(155*alpha));
-            bauble.setStrokeWidth(AndroidUtilities.dpf2(.75f));
-            canvas.drawLine(0, -cy, 0, -dp(16)*scale, bauble);
-            canvas.drawRoundRect(-dp(3), -dp(22)*scale, dp(3), -dp(16)*scale, dp(1), dp(1), bauble);
-            canvas.scale(scale, scale);
+            bauble.setColor(0xffe8c680);
+            bauble.setAlpha((int)(135*alpha));
+            bauble.setStrokeWidth(dpf2(.65f));
+            canvas.drawLine(0, -getHeight(), 0, -dp(18)*ascale, bauble);
+            canvas.scale(ascale, ascale);
+            bauble.setShader(halo);
+            bauble.setAlpha((int)(200*alpha));
+            canvas.drawCircle(0,0,dp(33),bauble);
+            bauble.setShader(cap);
+            canvas.drawRoundRect(-dp(4), -dp(25), dp(4), -dp(18), dpf2(1.4f), dpf2(1.4f), bauble);
             bauble.setShader(frost);
-            bauble.setAlpha((int)(240*alpha));
-            canvas.drawCircle(0,0,dp(19),bauble);
+            bauble.setAlpha((int)(250*alpha));
+            canvas.drawCircle(0,0,dp(20),bauble);
             bauble.setShader(null);
             bauble.setStyle(Paint.Style.STROKE);
-            bauble.setColor(0xffe2f0ff);
-            bauble.setAlpha((int)(164*alpha));
-            canvas.drawCircle(0,0,dp(19),bauble);
+            bauble.setColor(0xfff6faff);
+            bauble.setStrokeWidth(dpf2(.95f));
+            bauble.setAlpha((int)(180*alpha));
+            canvas.drawCircle(0,0,dp(20),bauble);
+            bauble.setStrokeCap(Paint.Cap.ROUND);
+            bauble.setStrokeWidth(dpf2(1.7f));
+            canvas.drawArc(glint,211,37,false,bauble);
+            canvas.drawArc(glint,37,19,false,bauble);
             bauble.setStyle(Paint.Style.FILL);
             particles.process();
             particles.draw(canvas, color, alpha);
@@ -254,7 +290,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 canvas.drawRect(-gsz / 2.0f, -gsz / 2.0f, gsz / 2.0f, gsz / 2.0f, gradientPaint);
             }
             if (emojiDrawable != null) {
-                final int sz = dp(24);
+                final int sz = dp(22);
                 emojiDrawable.setBounds(-sz / 2, -sz / 2, sz / 2, sz / 2);
                 emojiDrawable.setAlpha((int) (0xFF * alpha));
                 emojiDrawable.draw(canvas);
@@ -410,7 +446,10 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         final float realCX = realX + realW / 2.0f;
         final float realCY = realY + realH / 2.0f;
 
-        float expandScale = expandY / maxExpandY;
+        long now = android.os.SystemClock.uptimeMillis();
+        boolean animate = isShown() && getWindowVisibility() == VISIBLE && actionBarProgress < 1f &&
+                (android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled());
+        float expandScale = expandY / Math.max(1f, maxExpandY);
         float closedAlpha = Utilities.clamp01((expandY - (AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight())) / dp(50));
 
         for (int i = 0; i < gifts.size(); ++i) {
@@ -475,7 +514,13 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 scale = AndroidUtilities.lerp(scale / 2f, scale, collapse);
             }
 
-            gift.draw(canvas, gx, gy, scale, 0, alpha, 1f);
+            if (alpha <= .01f) gift.bounds.setEmpty();
+            else if (gift != pressedGift) gift.hang(canvas,gx,gy,scale,alpha,now);
+            else { gift.baseX=gx; gift.baseY=gy; }
+        }
+        if (pressedGift != null) pressedGift.hang(canvas,pressedGift.baseX,pressedGift.baseY,1f,closedAlpha,now);
+        if (animate && closedAlpha > 0) {
+            postInvalidateOnAnimation();
         }
 
         canvas.restore();
@@ -491,37 +536,41 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
     private Gift pressedGift;
     private final Paint bauble = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final RadialGradient frost = new RadialGradient(-dp(5), -dp(6), dp(25),
-            new int[]{0x66ffffff,0x182b3854,0x30effaff,0xbbe5f2ff},
-            new float[]{0f,.55f,.84f,1f}, Shader.TileMode.CLAMP);
+    private final RectF glint = new RectF(-dp(17), -dp(17), dp(17), dp(17));
+    private final RadialGradient halo = new RadialGradient(0,0,dp(33),
+            new int[]{0x00ffffff,0x4cffffff,0x00ffffff},new float[]{0f,.59f,1f},Shader.TileMode.CLAMP);
+    private final android.graphics.LinearGradient cap = new android.graphics.LinearGradient(-dp(4),0,dp(4),0,
+            new int[]{0xff836125,0xffffdf97,0xffb58641,0xffffeba3,0xff7f5415},null,Shader.TileMode.CLAMP);
+    private final RadialGradient frost = new RadialGradient(0,0,dp(20),
+            new int[]{0x34232a39,0x50505e6c,0x99e3ebf4,0xdfffffff},
+            new float[]{0f,.56f,.91f,1f}, Shader.TileMode.CLAMP);
+    private float fingerX, fingerY, downX, downY;
+    private boolean dragged;
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        if (!active) return false;
-        final Gift hit = getGiftUnder(event.getX(), event.getY());
-        if (event.getAction() == MotionEvent.ACTION_DOWN) {
-            pressedGift = hit;
-            if (pressedGift != null) {
-                pressedGift.bounce.setPressed(true);
-            }
-        } else if (event.getAction() == MotionEvent.ACTION_MOVE) {
-            if (pressedGift != hit && pressedGift != null) {
-                pressedGift.bounce.setPressed(false);
-                pressedGift = null;
-            }
-        } else if (event.getAction() == MotionEvent.ACTION_UP) {
-            if (pressedGift != null) {
-                onGiftClick(pressedGift);
-                pressedGift.bounce.setPressed(false);
-                pressedGift = null;
-            }
-        } else if (event.getAction() == MotionEvent.ACTION_CANCEL) {
-            if (pressedGift != null) {
-                pressedGift.bounce.setPressed(false);
-                pressedGift = null;
-            }
+        if (!active || expandProgress >= 1 || collapseProgress <= 0) return false;
+        int action = event.getActionMasked();
+        fingerX = event.getX();
+        fingerY = event.getY();
+        if (action == MotionEvent.ACTION_DOWN) {
+            pressedGift = getGiftUnder(fingerX,fingerY);
+            if (pressedGift == null) return false;
+            downX = fingerX;
+            downY = fingerY;
+            dragged = false;
+            getParent().requestDisallowInterceptTouchEvent(true);
         }
-        return pressedGift != null;
+        if (pressedGift == null) return false;
+        if (Math.hypot(fingerX-downX, fingerY-downY) > dp(9)) dragged = true;
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            Gift tapped = pressedGift;
+            pressedGift = null;
+            getParent().requestDisallowInterceptTouchEvent(false);
+            if (action == MotionEvent.ACTION_UP && !dragged) onGiftClick(tapped);
+        }
+        invalidate();
+        return true;
     }
 
     public void onGiftClick(Gift gift) {

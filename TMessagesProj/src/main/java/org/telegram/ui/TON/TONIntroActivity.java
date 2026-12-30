@@ -118,7 +118,19 @@ public class TONIntroActivity extends GradientHeaderActivity implements Notifica
     private ButtonWithCounterView withdrawButton;
 
     public static boolean allowTopUp() {
-        return ApplicationLoader.isStandaloneBuild() || BuildVars.isBetaApp() || BuildVars.isHuaweiStoreApp();
+        return true; // FlyGram also distributes its universal APK on GitHub.
+    }
+
+    public static void confirmFragment(org.telegram.ui.ActionBar.BaseFragment host) {
+        if (host.getParentActivity() == null) return;
+        new org.telegram.ui.ActionBar.AlertDialog.Builder(host.getParentActivity())
+            .setTitle("Перейти на fragment.com?")
+            .setMessage("Это внешний сервис Telegram. Платежи на Fragment не зачисляются на баланс GRAM или звёзд в FlyGram.")
+            .setNegativeButton("Отмена", null)
+            .setPositiveButton("Перейти", (d, which) -> {
+                if (host.getParentActivity() != null)
+                    org.telegram.messenger.browser.Browser.openUrlInSystemBrowser(host.getParentActivity(), "https://fragment.com/");
+            }).show();
     }
 
     public TONIntroActivity() {
@@ -326,9 +338,9 @@ public class TONIntroActivity extends GradientHeaderActivity implements Notifica
         if (allowTopUp) {
             buyButton = new ButtonWithCounterView(getContext(), resourceProvider).setRound();
             buyButton.setRound();
-            buyButton.setText(getString(R.string.RiseGramExchange), false);
+            buyButton.setText("Пополнить через Fragment", false);
             buyButton.setOnClickListener(v -> {
-                presentFragment(new org.telegram.ui.RiseGramEarningsActivity());
+                confirmFragment(this);
             });
             oneButtonsLayout.addView(buyButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.FILL));
         }
@@ -345,10 +357,10 @@ public class TONIntroActivity extends GradientHeaderActivity implements Notifica
         topUpButton = new ButtonWithCounterView(getContext(), resourceProvider).setRound();
         SpannableStringBuilder ssb = new SpannableStringBuilder("x  ");
         ssb.setSpan(new ColoredImageSpan(R.drawable.mini_topup, ColoredImageSpan.ALIGN_CENTER), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        ssb.append(getString(R.string.TonTopUp));
+        ssb.append("Fragment");
         topUpButton.setText(ssb, false);
         topUpButton.setOnClickListener(v -> {
-            presentFragment(new org.telegram.ui.RiseGramEarningsActivity());
+            confirmFragment(this);
         });
         if (allowTopUp) {
             twoButtonsLayout.addView(topUpButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, Gravity.CENTER, 1, 0, 0, 8, 0));
@@ -394,8 +406,8 @@ public class TONIntroActivity extends GradientHeaderActivity implements Notifica
         starBalanceTextView.setText(sb);
 
         final double dollars = balance.amount / 1_000_000_000.0 * ton_usd_rate;
-        if ((int) (dollars * 100) > 0) {
-            starBalanceTitleView.setText("≈" + BillingController.getInstance().formatCurrency((int) (dollars * 100), "USD"));
+        if (dollars >= .005 && dollars < Long.MAX_VALUE / 100.0) {
+            starBalanceTitleView.setText("≈" + BillingController.getInstance().formatCurrency(Math.round(dollars * 100), "USD"));
         } else {
             starBalanceTitleView.setText(LocaleController.getString(R.string.YourTonBalance));
         }

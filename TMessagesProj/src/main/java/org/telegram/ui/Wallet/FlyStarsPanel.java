@@ -83,6 +83,12 @@ public final class FlyStarsPanel implements NotificationCenter.NotificationCente
         actions.addView(history,new LinearLayout.LayoutParams(0,dp(48),1));
         root.addView(actions,-1,-2);
         int blue = parent.getThemedColor(Theme.key_windowBackgroundWhiteBlueText);
+        TextView fragment = label("Пополнить через Fragment", 16, android.graphics.Color.WHITE);
+        fragment.setGravity(Gravity.CENTER);
+        fragment.setTypeface(AndroidUtilities.bold());
+        fragment.setBackground(Theme.createRoundRectDrawable(dp(24), 0xff137bd4));
+        fragment.setOnClickListener(v -> org.telegram.ui.TON.TONIntroActivity.confirmFragment(parent));
+        root.addView(fragment, -1, dp(48));
         TextView reset = label("★  Вернуть золотой цвет", 15, blue);
         reset.setOnClickListener(v -> { prefs.edit().remove("color").apply(); render(); });
         root.addView(reset,-1,dp(50));

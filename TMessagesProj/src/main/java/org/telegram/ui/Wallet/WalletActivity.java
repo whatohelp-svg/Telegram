@@ -726,7 +726,13 @@ public class WalletActivity extends UniversalFragment implements NotificationCen
         addFundsButton = new ButtonWithCounterView(context, resourceProvider).setRound();
         addFundsButton.setText("Пополнить");
         buttonsContainer.addView(addFundsButton, LayoutHelper.createLinear(0, 48, 1.0f, 0, 0, 4, 0));
-        addFundsButton.setOnClickListener(v -> openWalletQRAlert(context, currentAccount, getResourceProvider()));
+        addFundsButton.setOnClickListener(v -> {
+            ItemOptions menu = ItemOptions.makeOptions(WalletActivity.this, v, true);
+            menu.add(R.drawable.mini_topup, "Пополнить через Fragment", () -> TONIntroActivity.confirmFragment(this));
+            menu.add(R.drawable.ic_gram, "Получить по QR-коду", () -> openWalletQRAlert(context, currentAccount, getResourceProvider()));
+            menu.add(R.drawable.menu_stars_gift, "Обмен GRAM и звёзд", () -> presentFragment(new org.telegram.ui.RiseGramEarningsActivity()));
+            menu.show();
+        });
         sendButton = new ButtonWithCounterView(context, resourceProvider).setRound();
         sendButton.setText("Отправить");
         sendButton.setOnClickListener(v -> presentFragment(new WalletSendSelectSender()));

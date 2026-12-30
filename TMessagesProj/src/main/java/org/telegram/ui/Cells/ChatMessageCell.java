@@ -1360,6 +1360,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     boolean useTranscribeButton;
     public TranscribeButton transcribeButton;
+    private MessageObject transcriptionTouch;
     private ChatMessageAudio audio;
 
     StaticLayout durationLayout;
@@ -4330,7 +4331,19 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) lastTouchDownTime = event.getDownTime();
+        final int touchAction = event.getActionMasked();
+        if (touchAction == MotionEvent.ACTION_DOWN) {
+            lastTouchDownTime = event.getDownTime();
+            transcriptionTouch = null;
+        } else if (transcriptionTouch != null) {
+            cancelCheckLongPress();
+            if (transcribeButton != null) {
+                boolean cancel = currentMessageObject != transcriptionTouch || touchAction == MotionEvent.ACTION_POINTER_DOWN;
+                transcribeButton.onTouch(cancel ? MotionEvent.ACTION_CANCEL : touchAction, getEventX(event), getEventY(event));
+            }
+            if (touchAction == MotionEvent.ACTION_UP || touchAction == MotionEvent.ACTION_CANCEL) transcriptionTouch = null;
+            return true;
+        }
         if (currentMessageObject == null || delegate != null && !delegate.canPerformActions() || animationRunning) {
             if (currentMessageObject != null && currentMessageObject.richLayout != null
                     && (event.getActionMasked() == MotionEvent.ACTION_UP || event.getActionMasked() == MotionEvent.ACTION_CANCEL)) {
@@ -4374,6 +4387,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         lastTouchY = getEventY(event);
         backgroundDrawable.setTouchCoords(lastTouchX, lastTouchY);
 
+        if (touchAction == MotionEvent.ACTION_DOWN && checkTranscribeButtonMotionEvent(event)) {
+            transcriptionTouch = currentMessageObject;
+            disallowLongPress = true;
+            cancelCheckLongPress();
+            return true;
+        }
         boolean result = checkSpoilersMotionEvent(event, 0);
 
         if (!result) {
@@ -4431,9 +4450,6 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
         if (!result) {
             result = poll != null && poll.checkExplanationMotionEvent(event);
-        }
-        if (!result) {
-            result = checkTranscribeButtonMotionEvent(event);
         }
         if (!result) {
             result = checkAudioMotionEvent(event);

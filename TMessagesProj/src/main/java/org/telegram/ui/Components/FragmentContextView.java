@@ -1846,6 +1846,8 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
             return;
         }
         MessageObject messageObject = MediaController.getInstance().getPlayingMessageObject();
+        if (frameLayout != null && currentStyle == STYLE_AUDIO_PLAYER && (messageObject == null || !messageObject.isMusic()))
+            frameLayout.setBackgroundColor(0);
         View fragmentView = fragment.getFragmentView();
         if (!create && fragmentView != null) {
             if (fragmentView.getParent() == null || ((View) fragmentView.getParent()).getVisibility() != VISIBLE) {
@@ -2004,6 +2006,12 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
 
                     updatePlaybackButton(false);
                 } else {
+                    org.telegram.messenger.audioinfo.AudioInfo song=MediaController.getInstance().getAudioInfo();
+                    int tint=0;
+                    if (song!=null && song.getCover()!=null && FlyPlayer.preferences(getContext()).getBoolean("mini",true)) {
+                        tint=androidx.core.graphics.ColorUtils.setAlphaComponent(FlyPlayer.palette(song.getCover()),110);
+                    }
+                    frameLayout.setBackgroundColor(tint);
                     isMusic = true;
                     if (playbackSpeedButton != null) {
                         if (messageObject.getDuration() >= 10 * 60) {

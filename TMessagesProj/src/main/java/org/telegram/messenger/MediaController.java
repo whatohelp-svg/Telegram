@@ -3039,6 +3039,22 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         return true;
     }
 
+    public void playSavedTrack(MessagesController.SavedMusicList source, MessageObject track) {
+        int index = source.list.indexOf(track);
+        if (index < 0) return;
+        if (currentSavedMusicList == source && playingMessageObject == track) {
+            if (isMessagePaused()) playMessage(track);
+            return;
+        }
+        if (currentSavedMusicList != source) cleanup();
+        currentSavedMusicList = source;
+        playlist.clear();
+        playlist.addAll(source.list);
+        currentPlaylistNum = index;
+        if (SharedConfig.shuffleMusic) buildShuffledPlayList();
+        playMessageAtIndex(index);
+    }
+
     public void playMessageAtIndex(int index) {
         if (currentPlaylistNum < 0 || currentPlaylistNum >= playlist.size()) {
             return;

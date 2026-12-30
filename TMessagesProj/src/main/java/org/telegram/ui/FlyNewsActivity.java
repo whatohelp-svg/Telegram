@@ -11,6 +11,8 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.*;
+import org.telegram.ui.Components.AvatarDrawable;
+import org.telegram.ui.Components.BackupImageView;
 import java.util.ArrayList;
 import java.util.Locale;
 import org.telegram.messenger.*;
@@ -46,6 +48,14 @@ public final class FlyNewsActivity extends BaseFragment implements MainTabsActiv
         return t;
     }
 
+    private void glyph(TextView v,int id) {
+        android.graphics.drawable.Drawable d=v.getContext().getDrawable(id).mutate();
+        d.setTint(v.getCurrentTextColor());
+        d.setBounds(0,0,dp(22),dp(22));
+        v.setPadding(dp(10),0,dp(10),0);
+        v.setCompoundDrawables(d,null,null,null);
+    }
+
     @Override public View createView(Context context) {
         if (actionBar!=null) actionBar.setVisibility(View.GONE);
         prefs=context.getSharedPreferences("fly_news_"+getUserConfig().getClientUserId(), Context.MODE_PRIVATE);
@@ -55,14 +65,18 @@ public final class FlyNewsActivity extends BaseFragment implements MainTabsActiv
         page.setPadding(dp(12),AndroidUtilities.statusBarHeight+dp(6),dp(12),0);
         LinearLayout tabs = new LinearLayout(context);
         tabs.setGravity(Gravity.CENTER);
-        TextView settings = label("☷",25);
+        TextView settings = label("",16);
+        settings.setBackground(pill(getThemedColor(Theme.key_windowBackgroundWhite)));
+        glyph(settings,R.drawable.msg_settings);
         settings.setContentDescription("Настройки новостей");
         settings.setOnClickListener(v -> options(v));
+        TextView title=label("Новости",30);
+        title.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+        title.setPadding(dp(5),0,0,0);
+        title.setTypeface(AndroidUtilities.bold());
+        tabs.addView(title,new LinearLayout.LayoutParams(0,dp(50),1));
         tabs.addView(settings,dp(42),dp(42));
-        tabs.addView(all=label("Для вас",15),new LinearLayout.LayoutParams(0,dp(38),1));
-        tabs.addView(folders=label("Добавлены",15),new LinearLayout.LayoutParams(0,dp(38),1));
-        all.setOnClickListener(v -> { filtered=false; rebuild(); });
-        folders.setOnClickListener(v -> { filtered=true; rebuild(); });
+        tabs.addView(new View(context),dp(8),1);
         TextView contacts=label("",21);
         contacts.setBackground(pill(getThemedColor(Theme.key_windowBackgroundWhite)));
         android.graphics.drawable.Drawable icon=context.getDrawable(R.drawable.msg_contact_add).mutate();
@@ -73,7 +87,7 @@ public final class FlyNewsActivity extends BaseFragment implements MainTabsActiv
         contacts.setContentDescription("Контакты");
         contacts.setOnClickListener(v -> presentFragment(new ContactsActivity(null)));
         tabs.addView(contacts,dp(42),dp(42));
-        page.addView(tabs,-1,dp(48));
+        page.addView(tabs,-1,dp(58));
         search=new EditText(context);
         search.setSingleLine();
         search.setTextSize(16);
@@ -81,8 +95,23 @@ public final class FlyNewsActivity extends BaseFragment implements MainTabsActiv
         search.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
         search.setHintTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
         search.setBackground(pill(getThemedColor(Theme.key_windowBackgroundWhite)));
-        search.setPadding(dp(16),0,dp(14),0);
-        page.addView(search,-1,dp(42));
+        glyph(search,R.drawable.msg_search);
+        search.getCompoundDrawables()[0].setTint(search.getCurrentHintTextColor());
+        search.setCompoundDrawablePadding(dp(7));
+        search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        search.setOnEditorActionListener((v,id,e)->{AndroidUtilities.hideKeyboard(search);return true;});
+        page.addView(search,-1,dp(40));
+        LinearLayout segment=new LinearLayout(context);
+        segment.setPadding(dp(3),dp(3),dp(3),dp(3));
+        segment.setBackground(pill(getThemedColor(Theme.key_windowBackgroundWhite)));
+        segment.addView(all=label("Для вас",15),new LinearLayout.LayoutParams(0,-1,1));
+        segment.addView(folders=label("Добавлены",15),new LinearLayout.LayoutParams(0,-1,1));
+        LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,dp(41));
+        sp.topMargin=dp(10);
+        page.addView(segment,sp);
+        all.setOnClickListener(v -> { filtered=false; rebuild(); });
+        folders.setOnClickListener(v -> { filtered=true; rebuild(); });
+
         FrameLayout body=new FrameLayout(context);
         list=new ListView(context);
         list.setDivider(null);
@@ -91,6 +120,8 @@ public final class FlyNewsActivity extends BaseFragment implements MainTabsActiv
         list.setPadding(0,dp(12),0,dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS)+AndroidUtilities.navigationBarHeight);
         body.addView(list,-1,-1);
         empty=label("",17);
+        empty.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
+        empty.setPadding(dp(24),0,dp(24),dp(80));
         empty.setOnClickListener(v -> options(settings));
         body.addView(empty,-1,-1);
         list.setEmptyView(empty);
@@ -105,12 +136,23 @@ public final class FlyNewsActivity extends BaseFragment implements MainTabsActiv
                     row.setOrientation(LinearLayout.VERTICAL);
                     row.setPadding(dp(16),dp(14),dp(16),dp(16));
                     row.setBackground(pill(getThemedColor(Theme.key_windowBackgroundWhite)));
-                    TextView title=label("",16);
-                    title.setTypeface(AndroidUtilities.bold());
-                    title.setGravity(Gravity.START);
-                    title.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueText));
-                    row.addView(title,-1,-2);
-                    TextView message=label("",15);
+                    LinearLayout header=new LinearLayout(context);
+                    header.setGravity(Gravity.CENTER_VERTICAL);
+                    BackupImageView avatar=new BackupImageView(context);
+                    avatar.setRoundRadius(dp(20));
+                    header.addView(avatar,dp(40),dp(40));
+                    TextView name=label("",16);
+                    name.setTypeface(AndroidUtilities.bold());
+                    name.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+                    name.setPadding(dp(10),0,dp(6),0);
+                    name.setSingleLine();name.setEllipsize(TextUtils.TruncateAt.END);
+                    header.addView(name,new LinearLayout.LayoutParams(0,-1,1));
+                    TextView date=label("",13);
+                    date.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
+                    header.addView(date);
+                    row.addView(header,-1,dp(42));
+                    TextView message=label("",16);
+                    message.setLineSpacing(dp(2),1f);
                     message.setGravity(Gravity.START);
                     message.setPadding(0,dp(7),0,0);
                     message.setMaxLines(7);
@@ -119,7 +161,16 @@ public final class FlyNewsActivity extends BaseFragment implements MainTabsActiv
                 }
                 MessageObject m=getItem(i);
                 TLRPC.Chat channel=getMessagesController().getChat(-m.getDialogId());
-                ((TextView)row.getChildAt(0)).setText(channel==null ? "" : channel.title);
+                LinearLayout header=(LinearLayout)row.getChildAt(0);
+                BackupImageView avatar=(BackupImageView)header.getChildAt(0);
+                if(channel!=null){
+                    AvatarDrawable placeholder=new AvatarDrawable();
+                    placeholder.setInfo(currentAccount,channel);
+                    avatar.setForUserOrChat(channel,placeholder);
+                } else avatar.setImageDrawable(null);
+                ((TextView)header.getChildAt(1)).setText(channel==null ? "" : channel.title);
+                ((TextView)header.getChildAt(2)).setText(android.text.format.DateUtils.getRelativeTimeSpanString(
+                    m.messageOwner.date*1000L,System.currentTimeMillis(),60000,android.text.format.DateUtils.FORMAT_ABBREV_RELATIVE));
                 ((TextView)row.getChildAt(1)).setText(preview(m));
                 return row;
             }
@@ -164,6 +215,11 @@ public final class FlyNewsActivity extends BaseFragment implements MainTabsActiv
         int accent=getThemedColor(Theme.key_windowBackgroundWhiteBlueText);
         all.setBackground(pill(filtered ? 0 : (accent & 0xffffff) | 0x26000000));
         folders.setBackground(pill(filtered ? (accent & 0xffffff) | 0x26000000 : 0));
+        int secondary=getThemedColor(Theme.key_windowBackgroundWhiteGrayText2);
+        all.setTextColor(filtered?secondary:accent);
+        folders.setTextColor(filtered?accent:secondary);
+        all.setTypeface(filtered?null:AndroidUtilities.bold());
+        folders.setTypeface(filtered?AndroidUtilities.bold():null);
         posts.clear();
         String q=search.getText().toString().trim().toLowerCase(Locale.ROOT);
         MessagesController mc=getMessagesController();
@@ -187,7 +243,7 @@ public final class FlyNewsActivity extends BaseFragment implements MainTabsActiv
             posts.add(m);
         }
         java.util.Collections.sort(posts,(a,b)->Integer.compare(b.messageOwner.date,a.messageOwner.date));
-        empty.setText(!q.isEmpty() ? "Ничего не найдено" : filtered ? "Выберите папки с каналами" : "Новости закончились.\nЗдесь появятся публикации ваших каналов.");
+        empty.setText(!q.isEmpty() ? "Ничего не найдено" : filtered ? "Выберите папки с каналами" : "Здесь появятся публикации каналов, на которые вы подписаны.");
         ((BaseAdapter)list.getAdapter()).notifyDataSetChanged();
     }
 

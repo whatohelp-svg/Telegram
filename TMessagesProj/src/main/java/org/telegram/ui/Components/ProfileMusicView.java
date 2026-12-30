@@ -160,8 +160,8 @@ public class ProfileMusicView extends View {
 
 
     public void setMusicDocument(TLRPC.Document document) {
-        CharSequence author = getAuthor(document);
-        CharSequence title = getTitle(document);
+        CharSequence author = getTitle(document);
+        CharSequence title = getAuthor(document);
         if (TextUtils.isEmpty(author)) {
             if (TextUtils.isEmpty(title)) {
                 author = getString(R.string.AudioUnknownArtist);
@@ -170,7 +170,7 @@ public class ProfileMusicView extends View {
                 author = "";
             }
         } else if (!TextUtils.isEmpty(title)) {
-            title = " - " + title;
+            title = " – " + title;
         } else {
             title = "";
         }

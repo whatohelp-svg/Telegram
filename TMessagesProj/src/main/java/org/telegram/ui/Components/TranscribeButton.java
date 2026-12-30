@@ -179,16 +179,14 @@ public class TranscribeButton {
     private boolean pressed = false;
     private long pressId = 0;
     public boolean onTouch(int action, float x, float y) {
-        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-            if (pressed && action == MotionEvent.ACTION_UP) {
-                onTap();
-                return true;
-            }
+        boolean inside = pressBounds.contains((int)x, (int)y);
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL || !inside) {
+            boolean captured = pressed;
             pressed = false;
-            return false;
-        }
-        if (!pressBounds.contains((int) x, (int) y)) {
-            return false;
+            if (captured && selectorDrawable != null) selectorDrawable.setState(StateSet.NOTHING);
+            if (captured && inside && action == MotionEvent.ACTION_UP) onTap();
+            if (captured) parent.invalidate();
+            return captured;
         }
         if (action == MotionEvent.ACTION_DOWN) {
             pressed = true;

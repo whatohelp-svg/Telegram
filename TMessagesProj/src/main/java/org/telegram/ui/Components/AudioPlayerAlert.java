@@ -131,6 +131,21 @@ import java.util.List;
 public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.NotificationCenterDelegate, DownloadController.FileDownloadProgressListener {
 
     public static AudioPlayerAlert instance;
+    private FlyPlayer fly;
+
+    boolean protectedAudio() { return noforwards; }
+    boolean saved() {
+        MessageObject m=MediaController.getInstance().getPlayingMessageObject();
+        return m!=null && m.getDocument()!=null && (isMyList() ||
+                MessagesController.getInstance(currentAccount).getSavedMusicIds().ids.contains(m.getDocument().id));
+    }
+    void toggleSaved() {
+        MessageObject m=MediaController.getInstance().getPlayingMessageObject();
+        if(m==null || noforwards || m.getDocument()==null)return;
+        if(isMyList()) { onSubItemClick(7); return; }
+        saveToProfile(m,!saved(),()->{ if(fly!=null)fly.update(true); },false);
+    }
+
 
     private View actionBarBackground;
     private ActionBar actionBar;
@@ -199,7 +214,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
     private final boolean padWithItem;
 
     private MessagesController.SavedMusicList savedMusicList;
-    private boolean isMyList() {
+    boolean isMyList() {
         return savedMusicList != null && savedMusicList.dialogId == UserConfig.getInstance(currentAccount).getClientUserId();
     }
 
@@ -323,6 +338,11 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             @Override
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
                 int totalHeight = MeasureSpec.getSize(heightMeasureSpec);
+                if (fly != null) {
+                    super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(totalHeight, MeasureSpec.EXACTLY));
+                    inFullSize=true;
+                    return;
+                }
                 int w = MeasureSpec.getSize(widthMeasureSpec);
                 if (totalHeight != lastMeasturedHeight || w != lastMeasturedWidth) {
                     if (blurredView.getTag() != null) {
@@ -378,12 +398,14 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
             @Override
             protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
                 super.onLayout(changed, left, top, right, bottom);
+                if (fly != null) return;
                 updateLayout();
                 updateEmptyViewPosition();
             }
 
             @Override
             public boolean onInterceptTouchEvent(MotionEvent ev) {
+                if (fly != null) return false;
                 if (ev.getAction() == MotionEvent.ACTION_DOWN && scrollOffsetY != 0 && actionBar.getAlpha() == 0.0f) {
                     boolean dismiss;
                     if (listAdapter.getItemCount() > 0) {
@@ -409,6 +431,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
 
             @Override
             protected void onDraw(Canvas canvas) {
+                if (fly != null) return;
                 if (playlist.size() <= 1) {
                     shadowDrawable.setBounds(0, getMeasuredHeight() - playerLayout.getMeasuredHeight() - backgroundPaddingTop, getMeasuredWidth(), getMeasuredHeight());
                     shadowDrawable.draw(canvas);
@@ -1481,10 +1504,22 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         updateTitle(false);
         updateRepeatButton();
         updateEmptyView();
+        if (messageObject != null && messageObject.isMusic() && !FlyPlayer.preferences(context).getBoolean("stock",false)) {
+            setAllowNestedScroll(false);
+            for (int i=0; i<containerView.getChildCount(); i++) {
+                View child=containerView.getChildAt(i);
+                child.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+                child.setVisibility(View.GONE);
+            }
+            containerView.setPadding(0,0,0,0);
+            fly=new FlyPlayer(context,this,isProfilePlaylist);
+            containerView.addView(fly,new FrameLayout.LayoutParams(-1,-1));
+        }
     }
 
     @Override
     public int getContainerViewHeight() {
+        if (fly != null) return containerView.getMeasuredHeight();
         if (playerLayout == null) {
             return 0;
         }
@@ -1687,7 +1722,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         }
     }
 
-    private void onSubItemClick(int id) {
+    void onSubItemClick(int id) {
         final MessageObject messageObject = MediaController.getInstance().getPlayingMessageObject();
         if (messageObject == null || parentActivity == null) {
             return;
@@ -1949,6 +1984,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         } else if (id == NotificationCenter.musicIdsLoaded) {
             updateTitle(false);
         }
+        if (fly != null) fly.update(id != NotificationCenter.messagePlayingProgressDidChanged);
     }
 
     @Override
@@ -2085,6 +2121,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
 
     @Override
     public void onBackPressed() {
+        if (fly != null && fly.back()) return;
         if (actionBar != null && actionBar.isSearchFieldVisible()) {
             actionBar.closeSearchField();
             return;
@@ -2355,7 +2392,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         }
     }
 
-    private ImageLocation getArtworkThumbImageLocation(MessageObject messageObject) {
+    ImageLocation getArtworkThumbImageLocation(MessageObject messageObject) {
         final TLRPC.Document document = messageObject.getDocument();
         TLRPC.PhotoSize thumb = document != null ? FileLoader.getClosestPhotoSizeWithSize(document.thumbs, 360) : null;
         if (!(thumb instanceof TLRPC.TL_photoSize) && !(thumb instanceof TLRPC.TL_photoSizeProgressive)) {
@@ -2803,6 +2840,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
                     BulletinFactory.of((FrameLayout) containerView, resourcesProvider)
                         .showForError(err);
                 });
+                return;
             }
 
             AndroidUtilities.runOnUIThread(() -> {
@@ -2836,6 +2874,11 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
         }
 
         final ItemOptions o = ItemOptions.makeOptions(container, resourcesProvider, v, true);
+        o.add(R.drawable.msg_settings,"Вернуть плеер FlyGram",()->{
+            FlyPlayer.preferences(getContext()).edit().putBoolean("stock",false).apply();
+            dismiss();
+            AndroidUtilities.runOnUIThread(()->new AudioPlayerAlert(parentActivity,resourcesProvider).show(),300);
+        });
         ItemOptions o2 = buildSaveOptions(o, messageObject);
         if (!isMyList()) {
             o.addIf(!noforwards, R.drawable.msg_stories_save, getString(R.string.AudioSaveTo), () -> o.openSwipeback(o2));
