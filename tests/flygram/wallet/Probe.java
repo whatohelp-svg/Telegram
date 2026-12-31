@@ -194,7 +194,20 @@ public class Probe extends Instrumentation {
                     .newInstance(fragment,null,user,layout,true);
             sheet.show();
         });
-        SystemClock.sleep(4200);
+        long start = SystemClock.elapsedRealtime();
+        boolean[] ready = new boolean[1];
+        for (int n=0;n<100 && !ready[0];n++) {
+            SystemClock.sleep(180);
+            ui(() -> {
+                java.lang.reflect.Field progress = sheet.getClass().getDeclaredField("progress");
+                progress.setAccessible(true);
+                ready[0] = progress.getFloat(sheet) >= .999f && sheet.getWindow().getDecorView().hasWindowFocus();
+            });
+        }
+        if (!ready[0]) throw new AssertionError("gift animation did not settle");
+        android.util.Log.i("WalletProbe","card ready after ms " + (SystemClock.elapsedRealtime()-start));
+        waitForIdleSync();
+        SystemClock.sleep(1300);
         try (FileOutputStream output = activity.openFileOutput("gift.png",0)) {
             getUiAutomation().takeScreenshot().compress(android.graphics.Bitmap.CompressFormat.PNG,100,output);
         }

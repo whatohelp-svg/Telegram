@@ -1,4 +1,4 @@
-name: FlyGram 7521 Android install check
+name: FlyGram 7521 Android install and settled card check
 on:
   push:
     branches: [codex/flygram-install-7521]
