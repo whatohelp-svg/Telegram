@@ -26,7 +26,8 @@ import java.util.Locale;
 public class ProfileBalanceView extends ProfileMusicView {
     private final Drawable gramIcon;
     private final Drawable gramColorIcon;
-    private final Text label;
+    private Text label;
+    private long lastAmount = Long.MIN_VALUE;
     private boolean hasGram = true;
     private Text amount;
     private final Paint chevronPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -52,11 +53,23 @@ public class ProfileBalanceView extends ProfileMusicView {
     public void setHasGram(boolean enabled) {
         if (hasGram != enabled) {
             hasGram = enabled;
+            lastAmount = Long.MIN_VALUE;
             requestLayout();
         }
     }
 
     public void setBalance(long nanograms) {
+        if (lastAmount == nanograms) return;
+        lastAmount = nanograms;
+        if (!hasGram) {
+            String stars = nanograms < 0 ? flyText("★ Stars", "★ Звёзды") :
+                    "★ " + java.text.NumberFormat.getIntegerInstance(org.telegram.messenger.LocaleController.getInstance().getCurrentLocale()).format(nanograms);
+            label = new Text(stars, 11, AndroidUtilities.bold());
+            setContentDescription(stars);
+            requestLayout();
+            invalidate();
+            return;
+        }
         String value = nanograms < 0 ? "GRAM" : balanceFormat.format(new BigDecimal(GramWallet.formatGramsBalance(nanograms,false))) + " GRAM";
         amount = new Text(value, 11, AndroidUtilities.bold());
         setContentDescription(hasGram ? value : flyText("Stars", "Звёзды"));

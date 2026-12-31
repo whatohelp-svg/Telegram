@@ -108,9 +108,10 @@ public final class FlySpeech {
             if (active != null) active.finish(null);
             FlySpeech session = new FlySpeech(a, null, f);
             session.voice = m;
+            android.content.SharedPreferences voicePrefs = a.getSharedPreferences("fly_voice_" + m.currentAccount, 0);
             session.index = Math.max(0, Math.min(session.codes.length - 1,
-                    a.getSharedPreferences("fly_voice_" + m.currentAccount, 0)
-                            .getInt("language", session.index)));
+                    voicePrefs.getInt(voicePrefs.getBoolean("detect", !voicePrefs.contains("language")) ?
+                            "detected" : "language", session.index)));
             session.windowRoot = view.getRootView();
             session.windowRoot.addOnAttachStateChangeListener(session.lifecycle);
             active = session;

@@ -34,6 +34,11 @@ final class FlyLiveVoice extends LinearLayout implements ViewTreeObserver.OnPreD
     private final int[] at = new int[2], origin = new int[2];
     private String committed = "", text = "";
     private int generation, index;
+    private boolean detect, manualRetry;
+
+    private String captionLanguage() {
+        return detect ? flyText("Auto", "Авто") : LABELS[index];
+    }
     private SpeechRecognizer recognizer;
     private ParcelFileDescriptor read;
     private FlyRecordingFeed feed;
@@ -49,6 +54,7 @@ final class FlyLiveVoice extends LinearLayout implements ViewTreeObserver.OnPreD
         this.guid = guid;
         prefs = getContext().getSharedPreferences("fly_voice_" + account, Context.MODE_PRIVATE);
         index = Math.max(0, Math.min(CODES.length - 1, prefs.getInt("language", FlyText.voiceLanguage())));
+        detect = Build.VERSION.SDK_INT >= 34 && prefs.getBoolean("detect", !prefs.contains("language"));
         setOrientation(VERTICAL);
         setPadding(dp(7), 0, dp(7), dp(7));
         LinearLayout toolbar = new LinearLayout(getContext());
@@ -58,7 +64,7 @@ final class FlyLiveVoice extends LinearLayout implements ViewTreeObserver.OnPreD
         gear.setGravity(Gravity.CENTER);
         gear.setPadding(dp(9),0,dp(9),0);
         toolbar.addView(gear, dp(42), dp(42));
-        language = button(LABELS[index] + "  ⌃", R.drawable.msg_language);
+        language = button(captionLanguage() + "  ⌃", R.drawable.msg_language);
         LayoutParams lp = new LayoutParams(-2,dp(42));
         lp.leftMargin = dp(7);
         toolbar.addView(language,lp);
@@ -166,12 +172,20 @@ final class FlyLiveVoice extends LinearLayout implements ViewTreeObserver.OnPreD
     private void options(View v, boolean languages) {
         menu = ItemOptions.makeOptions(host, v);
         if (languages) {
+            if (Build.VERSION.SDK_INT >= 34) menu.addChecked(detect, flyText("Auto-detect", "Определять язык"), () -> {
+                detect = true;
+                manualRetry = false;
+                prefs.edit().putBoolean("detect", true).apply();
+                language.setText(captionLanguage() + "  ⌃");
+                start();
+            });
             for (int i = 0; i < LABELS.length; i++) {
                 final int chosen = i;
-                menu.addChecked(index == i, LABELS[i], () -> {
+                menu.addChecked(!detect && index == i, LABELS[i], () -> {
+                    detect = false;
                     index = chosen;
                     language.setText(LABELS[index] + "  ⌃");
-                    prefs.edit().putInt("language", index).apply();
+                    prefs.edit().putBoolean("detect", false).putInt("language", index).apply();
                     start();
                 });
             }
@@ -247,7 +261,27 @@ final class FlyLiveVoice extends LinearLayout implements ViewTreeObserver.OnPreD
                 @Override public void onSegmentResults(Bundle b) { result(b,true); }
                 @Override public void onPartialResults(Bundle b) { result(b,false); }
                 @Override public void onEndOfSegmentedSession() { if (generation==id) finish(flyText("Retry voice input", "Повторить голосовой ввод")); }
+                @Override public void onLanguageDetection(Bundle data) {
+                    if (!detect || id != generation || data == null || Build.VERSION.SDK_INT < 34) return;
+                    String code = data.getString(SpeechRecognizer.DETECTED_LANGUAGE);
+                    if (code == null) return;
+                    for (int i = 0; i < CODES.length; i++) {
+                        if (CODES[i].regionMatches(true, 0, code, 0, 2)) {
+                            language.setText(LABELS[i] + "  ⌃");
+                            prefs.edit().putInt("detected", i).apply();
+                            break;
+                        }
+                    }
+                }
                 @Override public void onError(int e) {
+                    if (generation == id && detect && !manualRetry && (e == 12 || e == 13 || e == 5)) {
+                        manualRetry = true;
+                        detect = false;
+                        index = prefs.getInt("detected", index);
+                        language.setText(captionLanguage() + "  ⌃");
+                        start();
+                        return;
+                    }
                     if (generation==id) finish(e==12 || e==13 ? flyText("Language pack required • Change", "Нужен пакет языка • Сменить") : flyText("No speech detected • Retry", "Не распознано • Повторить"));
                 }
                 @Override public void onReadyForSpeech(Bundle b) {}
@@ -257,7 +291,7 @@ final class FlyLiveVoice extends LinearLayout implements ViewTreeObserver.OnPreD
                 @Override public void onEndOfSpeech() {}
                 @Override public void onEvent(int e,Bundle b) {}
             });
-            recognizer.startListening(new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            Intent request = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                     .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                     .putExtra(RecognizerIntent.EXTRA_LANGUAGE,CODES[index])
                     .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true)
@@ -266,7 +300,15 @@ final class FlyLiveVoice extends LinearLayout implements ViewTreeObserver.OnPreD
                     .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE,16000)
                     .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT,1)
                     .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING,AudioFormat.ENCODING_PCM_16BIT)
-                    .putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION,RecognizerIntent.EXTRA_AUDIO_SOURCE));
+                    .putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION,RecognizerIntent.EXTRA_AUDIO_SOURCE);
+            if (Build.VERSION.SDK_INT >= 34 && detect) {
+                java.util.ArrayList<String> allowed = new java.util.ArrayList<>(java.util.Arrays.asList(CODES));
+                request.putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_DETECTION, true)
+                        .putExtra(RecognizerIntent.EXTRA_ENABLE_LANGUAGE_SWITCH, RecognizerIntent.LANGUAGE_SWITCH_BALANCED)
+                        .putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_DETECTION_ALLOWED_LANGUAGES, allowed)
+                        .putStringArrayListExtra(RecognizerIntent.EXTRA_LANGUAGE_SWITCH_ALLOWED_LANGUAGES, allowed);
+            }
+            recognizer.startListening(request);
             postDelayed(timeout,45000);
             invalidate();
         } catch (Exception unavailable) { finish(flyText("Offline input unavailable", "Офлайн-ввод недоступен")); }

@@ -215,6 +215,13 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
         }
     }
 
+    private final FlyStudio studio = new FlyStudio(this);
+
+    @Override public void onActivityResultFragment(int requestCode, int resultCode, android.content.Intent data) {
+        super.onActivityResultFragment(requestCode, resultCode, data);
+        if (requestCode == FlyStudio.PICK && canReadDrops()) studio.result(resultCode, data);
+    }
+
     private void renderAuthorizedContent() {
         if (column == null) {
             return;
@@ -245,6 +252,7 @@ public final class FlyGramAdminActivity extends BaseFragment implements Notifica
             }
             adminRow(context,column,"Сводка сервера",()->command("summary","",data->notice(data.optString("message"))));
         }
+        if (grant.canReadDrops) studio.bind(column, showDrops);
         if (grant.canWriteDrops && !showDrops) {
             appendAction(context, R.string.FlySelectArt, () -> {
                 if (!canReadDrops()) return;

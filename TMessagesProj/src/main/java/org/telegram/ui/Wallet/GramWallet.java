@@ -492,6 +492,12 @@ public class GramWallet implements GramWalletStreaming.IGramWalletStreamingSubsc
     boolean stateFailed;
     private int requestingStateId = -1;
 
+    public void refreshProfileBalance() {
+        if (requestingStateId < 0 && (state == null || System.currentTimeMillis() - serverBalanceReceivedTime > 30000L)) {
+            requestState();
+        }
+    }
+
     private void requestState() {
         log("requesting state");
         requestingStateId = getConnectionsManager().sendRequestTyped(new TL_wallet.getState(), AndroidUtilities::runOnUIThread, (state, err) -> {

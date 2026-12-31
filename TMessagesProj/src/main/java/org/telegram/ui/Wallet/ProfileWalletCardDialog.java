@@ -63,7 +63,19 @@ import org.telegram.ui.Stories.recorder.HintView2;
 import java.math.BigDecimal;
 
 /** A read-only view of the card published on a user's profile. */
-public class ProfileWalletCardDialog extends Dialog {
+public class ProfileWalletCardDialog extends Dialog implements org.telegram.messenger.NotificationCenter.NotificationCenterDelegate {
+    private boolean starMode;
+
+    @Override public void didReceivedNotification(int id, int account, Object... args) {
+        if (!isSelf || closed || account != fragment.getCurrentAccount()) return;
+        if (starMode) {
+            org.telegram.ui.Stars.StarsController c = org.telegram.ui.Stars.StarsController.getInstance(account);
+            if (c.balanceAvailable()) card.setStarsAmount(c.getBalance().amount);
+        } else {
+            GramWallet wallet = GramWallet.getInstance(account);
+            if (!TextUtils.isEmpty(wallet.getAddress())) card.setCardBalance(account, wallet.getBalance());
+        }
+    }
     private final BaseFragment fragment;
     private final ProfileBalanceView anchor;
     private final TL_wallet.card profileCard;
@@ -106,6 +118,7 @@ public class ProfileWalletCardDialog extends Dialog {
         this.fragment = fragment;
         this.anchor = anchor;
         this.profileCard = profileCard;
+        starMode = stars;
         isSelf = user != null && user.id == UserConfig.getInstance(fragment.getCurrentAccount()).getClientUserId();
         showSendMoney = !stars && !isSelf && !TextUtils.isEmpty(profileCard.address);
         showHowItWorks = user != null && !isSelf && !showSendMoney;
@@ -498,6 +511,12 @@ public class ProfileWalletCardDialog extends Dialog {
             });
         });
         super.show();
+        if (isSelf) {
+            int event = starMode ? org.telegram.messenger.NotificationCenter.starBalanceUpdated : org.telegram.messenger.NotificationCenter.walletUpdate;
+            fragment.getNotificationCenter().addWeakObserver(this, event);
+            if (!starMode) GramWallet.getInstance(fragment.getCurrentAccount()).refreshProfileBalance();
+            didReceivedNotification(event, fragment.getCurrentAccount());
+        }
         ViewCompat.requestApplyInsets(root);
     }
 
@@ -552,6 +571,8 @@ public class ProfileWalletCardDialog extends Dialog {
     private void finishDismiss() {
         if (closed) return;
         closed = true;
+        if (isSelf) fragment.getNotificationCenter().removeObserver(this, starMode ?
+                org.telegram.messenger.NotificationCenter.starBalanceUpdated : org.telegram.messenger.NotificationCenter.walletUpdate);
         card.setLayerType(View.LAYER_TYPE_NONE, null);
         if (anchor != null) anchor.setEjectProgress(0);
         super.dismiss();

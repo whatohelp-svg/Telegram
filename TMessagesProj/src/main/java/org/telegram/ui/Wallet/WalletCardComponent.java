@@ -761,7 +761,7 @@ public class WalletCardComponent extends FrameLayout implements NotificationCent
         setCardBalance(wallet.currentAccount, nanotons);
     }
 
-    private void setCardBalance(int account, long nanotons) {
+    void setCardBalance(int account, long nanotons) {
         final SpannableStringBuilder text = new SpannableStringBuilder();
         final SpannableString icon = new SpannableString("GRAM");
         icon.setSpan(createBalanceDiamondSpan(), 0, icon.length(),

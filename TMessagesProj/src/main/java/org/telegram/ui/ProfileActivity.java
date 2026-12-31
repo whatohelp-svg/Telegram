@@ -2245,6 +2245,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         getNotificationCenter().addWeakObserver(this, NotificationCenter.userIsPremiumBlockedUpadted);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.currentUserPremiumStatusChanged);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.starBalanceUpdated);
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.walletUpdate);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.botStarsUpdated);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.botStarsTransactionsLoaded);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.dialogDeleted);
@@ -2395,6 +2396,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         getNotificationCenter().removeObserver(this, NotificationCenter.userIsPremiumBlockedUpadted);
         getNotificationCenter().removeObserver(this, NotificationCenter.currentUserPremiumStatusChanged);
         getNotificationCenter().removeObserver(this, NotificationCenter.starBalanceUpdated);
+        getNotificationCenter().removeObserver(this, NotificationCenter.walletUpdate);
         getNotificationCenter().removeObserver(this, NotificationCenter.botStarsUpdated);
         getNotificationCenter().removeObserver(this, NotificationCenter.botStarsTransactionsLoaded);
         getNotificationCenter().removeObserver(this, NotificationCenter.dialogDeleted);
@@ -5480,10 +5482,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             avatarsViewPager.setChatInfo(chatInfo);
         }
         avatarContainer2.addView(avatarsViewPager);
-        if (userId != 0) {
-            avatarContainer2.addView(new RiseGramProfileGlowView(context),
-                LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 280, Gravity.TOP));
-        }
         avatarContainer2.addView(avatarsBlurView, LayoutHelper.createFrame(-1, 74 + 64));
         avatarContainer2.addView(overlaysView);
         if (actionsView != null) {
@@ -9627,7 +9625,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             updateEditColorIcon();
         } else if (id == NotificationCenter.currentUserPremiumStatusChanged) {
             updateEditColorIcon();
+        } else if (id == NotificationCenter.walletUpdate) {
+            bindCardBalances();
         } else if (id == NotificationCenter.starBalanceUpdated) {
+            bindCardBalances();
             updateListAnimated(false);
         } else if (id == NotificationCenter.botStarsUpdated) {
             updateListAnimated(false);
@@ -9819,9 +9820,29 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
+    private void bindCardBalances() {
+        if (balanceView == null || starsBalanceView == null) return;
+        boolean own = userId > 0 && userId == getUserConfig().getClientUserId();
+        long amount = userInfo != null && userInfo.wallet_card != null ? userInfo.wallet_card.balance : -1;
+        long stars = -1;
+        if (own) {
+            org.telegram.ui.Wallet.GramWallet wallet = org.telegram.ui.Wallet.GramWallet.getInstance(currentAccount);
+            if (!TextUtils.isEmpty(wallet.getAddress())) amount = wallet.getBalance();
+            StarsController controller = StarsController.getInstance(currentAccount);
+            if (controller.balanceAvailable()) stars = controller.getBalance().amount;
+        }
+        balanceView.setBalance(amount);
+        starsBalanceView.setBalance(stars);
+    }
+
     @Override
     public void onResume() {
         super.onResume();
+        if (userId > 0 && userId == getUserConfig().getClientUserId()) {
+            org.telegram.ui.Wallet.GramWallet.getInstance(currentAccount).refreshProfileBalance();
+            StarsController.getInstance(currentAccount).getBalance();
+            bindCardBalances();
+        }
         if (sharedMediaLayout != null) {
             sharedMediaLayout.onResume();
         }
@@ -11336,8 +11357,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
             musicView.setVisibility(hasMusic ? View.VISIBLE : View.GONE);
             if (hasBalance) {
-                balanceView.setBalance(userInfo != null && userInfo.wallet_card != null
-                        ? userInfo.wallet_card.balance : -1);
+                bindCardBalances();
             }
             balanceView.setVisibility(hasBalance && (userId == getUserConfig().getClientUserId()
                     || userInfo != null && userInfo.wallet_card != null) ? View.VISIBLE : View.GONE);
@@ -13684,9 +13704,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             }
                             value = LocaleController.getString(R.string.Username);
                             if (username != null) {
-                                text = "@" + username;
+                                text = new SpannableString("@" + username);
+                                ((SpannableString) text).setSpan(new org.telegram.ui.Components.FlyUsernameSpan(
+                                        getThemedColor(Theme.key_chat_messageLinkIn)), 0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                                 if (usernameObj != null && !usernameObj.editable) {
-                                    text = new SpannableString(text);
                                     ((SpannableString) text).setSpan(makeUsernameLinkSpan(usernameObj), 0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                                 }
                             } else {
@@ -14367,6 +14388,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     TLRPC.TL_username usernameObj = alsoUsernames.get(i);
                     final String usernameRaw = usernameObj.username;
                     SpannableString username = new SpannableString("@" + usernameRaw);
+                    username.setSpan(new org.telegram.ui.Components.FlyUsernameSpan(getThemedColor(Theme.key_chat_messageLinkIn)), 0, username.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                     username.setSpan(makeUsernameLinkSpan(usernameObj), 0, username.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                     username.setSpan(new ForegroundColorSpanThemable(Theme.key_chat_messageLinkIn, resourcesProvider), 0, username.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                     usernames.append(username);
