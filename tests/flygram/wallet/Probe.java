@@ -394,6 +394,10 @@ public class Probe extends Instrumentation {
             if(root==null)throw new AssertionError("username window");
             TextView title=find(root,"@"+name);
             if(!title.isShown() || title.getHeight()<5 || title.getLineCount()!=1)throw new AssertionError("title geometry");
+            if(title.getLayout().getEllipsisCount(0)!=0 || title.getLayout().getLineEnd(0)!=name.length()+1
+                || title.getPaint().measureText("@"+name)>title.getWidth()+1)
+                throw new AssertionError("cropped username " + name);
+            android.util.Log.i("WalletProbe","handle width "+title.getPaint().measureText("@"+name)+" inside "+title.getWidth());
             if(find(root,"cloud_test.t.me")==null||find(root,ru?"Привязано к Alex":"Assigned to Alex")==null ||
                 find(root,ru?"Имя пользователя FlyGram":"FlyGram Username")==null)throw new AssertionError("owner or locale");
             if ((find(root,ru?"Дата покупки":"Purchase date")!=null)!=(kind!=2))throw new AssertionError("date row");
@@ -407,7 +411,7 @@ public class Probe extends Instrumentation {
             android.util.Log.i("WalletProbe","username card "+kind+" "+code+" passed");
         });
         sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
-        SystemClock.sleep(700);
+        SystemClock.sleep(6200);
         ui(()->locale.set(controller,original));
     }
 

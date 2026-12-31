@@ -63,8 +63,8 @@ jobs:
           repo=whatohelp-svg/Telegram
           curl -fLsS --retry 2 https://github.com/whatohelp-svg/Telegram/releases/download/android-v15.0-7521/FlyGram-15.0-7521.apk -o prior.apk
           echo '0aeb6f97a7f4c4cb6a1c85565110875986b05c9139b4593456787523f367e8c7  prior.apk' | sha256sum -c -
-          run=53010634318
-          test "$(gh api repos/$repo/actions/runs/$run --jq .head_sha)" = "efc6f2d6f98e58f4c3dba43ab692bf4e44014778"
+          run=53012110931
+          test "$(gh api repos/$repo/actions/runs/$run --jq .head_sha)" = "0e13a9b5954aceef159df1b6bcbcc1e3cd4b8b58"
           for i in {1..55}; do
             state=$(gh api repos/$repo/actions/runs/$run --jq '.conclusion // "pending"')
             [ "$state" = "success" ] && break
@@ -85,32 +85,6 @@ jobs:
             "$sdk/aapt" dump badging "$f" | grep -E '^package:|^sdkVersion|^targetSdkVersion|^native-code|^testOnly'
           done
           "$sdk/aapt" dump badging update.apk | sed -n "s/^package: name='\([^']*\)'.*/\1/p" > package.id
-      - name: Prepare candidate for transfer in four parts
-        run: split -n 4 -d update.apk candidate-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: test-apk-part-0
-          path: candidate-00
-          compression-level: 0
-          retention-days: 1
-      - uses: actions/upload-artifact@v4
-        with:
-          name: test-apk-part-1
-          path: candidate-01
-          compression-level: 0
-          retention-days: 1
-      - uses: actions/upload-artifact@v4
-        with:
-          name: test-apk-part-2
-          path: candidate-02
-          compression-level: 0
-          retention-days: 1
-      - uses: actions/upload-artifact@v4
-        with:
-          name: test-apk-part-3
-          path: candidate-03
-          compression-level: 0
-          retention-days: 1
       - name: Exercise fresh install and 7521 update
         run: |
           set -euo pipefail
