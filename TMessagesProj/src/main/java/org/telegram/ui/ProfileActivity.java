@@ -7472,6 +7472,23 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             } else {
                 return false;
             }
+            if (topicId == 0 && usernameObj != null && !usernameObj.editable) {
+                TL_fragment.TL_getCollectibleInfo request = new TL_fragment.TL_getCollectibleInfo();
+                TL_fragment.TL_inputCollectibleUsername collectible = new TL_fragment.TL_inputCollectibleUsername();
+                collectible.username = usernameObj.username;
+                request.collectible = collectible;
+                int id = getConnectionsManager().sendRequest(request, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+                    if (getContext() == null) return;
+                    if (response instanceof TL_fragment.TL_collectibleInfo) {
+                        TLObject peer = userId != 0 ? getMessagesController().getUser(userId) : getMessagesController().getChat(chatId);
+                        FlyUsernameSheet.open(getContext(), username, peer, (TL_fragment.TL_collectibleInfo) response, getResourceProvider());
+                    } else {
+                        BulletinFactory.showError(error);
+                    }
+                }));
+                getConnectionsManager().bindRequestToGuid(id, getClassGuid());
+                return true;
+            }
             if (userId == 0) {
                 TLRPC.Chat chat = getMessagesController().getChat(chatId);
                 String link;
@@ -7529,38 +7546,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
             } else {
                 if (editRow(view, position)) return true;
-
-                if (usernameObj != null && !usernameObj.editable) {
-                    TL_fragment.TL_getCollectibleInfo req = new TL_fragment.TL_getCollectibleInfo();
-                    TL_fragment.TL_inputCollectibleUsername input = new TL_fragment.TL_inputCollectibleUsername();
-                    input.username = usernameObj.username;
-                    req.collectible = input;
-                    int reqId = getConnectionsManager().sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
-                        if (res instanceof TL_fragment.TL_collectibleInfo) {
-                            TLObject obj;
-                            if (userId != 0) {
-                                obj = getMessagesController().getUser(userId);
-                            } else {
-                                obj = getMessagesController().getChat(chatId);
-                            }
-                            FragmentUsernameBottomSheet.open(getContext(), FragmentUsernameBottomSheet.TYPE_USERNAME, usernameObj.username, obj, (TL_fragment.TL_collectibleInfo) res, getResourceProvider());
-                        } else {
-                            BulletinFactory.showError(err);
-                        }
-                    }));
-                    getConnectionsManager().bindRequestToGuid(reqId, getClassGuid());
-                    return true;
-                }
-
-                try {
-                    android.content.ClipboardManager clipboard = (android.content.ClipboardManager) ApplicationLoader.applicationContext.getSystemService(Context.CLIPBOARD_SERVICE);
-                    String text = "@" + username;
-                    BulletinFactory.of(this).createCopyBulletin(LocaleController.getString(R.string.UsernameCopied), resourcesProvider).show();
-                    android.content.ClipData clip = android.content.ClipData.newPlainText("label", text);
-                    clipboard.setPrimaryClip(clip);
-                } catch (Exception e) {
-                    FileLog.e(e);
-                }
+                FlyUsernameSheet.open(getContext(), username, getMessagesController().getUser(userId), null, getResourceProvider());
             }
             return true;
         } else if (position == noteRow) {
@@ -13705,8 +13691,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             value = LocaleController.getString(R.string.Username);
                             if (username != null) {
                                 text = new SpannableString("@" + username);
-                                ((SpannableString) text).setSpan(new org.telegram.ui.Components.FlyUsernameSpan(
-                                        getThemedColor(Theme.key_chat_messageLinkIn)), 0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                                 if (usernameObj != null && !usernameObj.editable) {
                                     ((SpannableString) text).setSpan(makeUsernameLinkSpan(usernameObj), 0, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                                 }
@@ -14388,7 +14372,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     TLRPC.TL_username usernameObj = alsoUsernames.get(i);
                     final String usernameRaw = usernameObj.username;
                     SpannableString username = new SpannableString("@" + usernameRaw);
-                    username.setSpan(new org.telegram.ui.Components.FlyUsernameSpan(getThemedColor(Theme.key_chat_messageLinkIn)), 0, username.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                     username.setSpan(makeUsernameLinkSpan(usernameObj), 0, username.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                     username.setSpan(new ForegroundColorSpanThemable(Theme.key_chat_messageLinkIn, resourcesProvider), 0, username.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                     usernames.append(username);

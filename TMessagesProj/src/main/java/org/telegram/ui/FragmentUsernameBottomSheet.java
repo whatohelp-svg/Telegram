@@ -22,9 +22,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BillingController;
 import org.telegram.messenger.Emoji;
 import org.telegram.messenger.LocaleController;
-import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
-import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.TLObject;
@@ -55,6 +53,11 @@ public class FragmentUsernameBottomSheet {
         TL_fragment.TL_collectibleInfo info,
         Theme.ResourcesProvider resourcesProvider
     ) {
+        if (type == TYPE_USERNAME) {
+            FlyUsernameSheet.open(context, name, owner, info, resourcesProvider);
+            return;
+        }
+        if (type != TYPE_PHONE) return;
         BottomSheet sheet = new BottomSheet(context, false, resourcesProvider);
         sheet.fixNavigationBarKey(Theme.key_dialogBackground);
 
@@ -68,16 +71,11 @@ public class FragmentUsernameBottomSheet {
 
         RLottieImageView imageView = new RLottieImageView(context);
         imageView.setScaleType(ImageView.ScaleType.CENTER);
-        int sz = type == TYPE_USERNAME ? 70 : 78;
-        imageView.setAnimation(type == TYPE_USERNAME ? R.raw.fragment_username : R.raw.fragment, sz, sz);
+        int sz = 78;
+        imageView.setAnimation(R.raw.fragment, sz, sz);
         imageView.playAnimation();
         imageView.setColorFilter(new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN));
-        if (type == TYPE_USERNAME) {
-            imageView.setScaleX(0.86f);
-            imageView.setScaleY(0.86f);
-        } else {
-            imageView.setTranslationY(dp(2));
-        }
+        imageView.setTranslationY(dp(2));
         imageContainerView.addView(imageView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.CENTER));
 
         final String ownerName;
@@ -92,28 +90,12 @@ public class FragmentUsernameBottomSheet {
         final String money = BillingController.getInstance().formatCurrency(info.amount, info.currency);
         final String crypto_money = BillingController.getInstance().formatCurrency(info.crypto_amount, info.crypto_currency);
 
-        String title;
-        String message;
-        String link;
-        if (type == TYPE_USERNAME) {
-            title = LocaleController.formatString(R.string.FragmentUsernameTitle, "@" + name);
-            message = LocaleController.formatString(R.string.FragmentUsernameMessage, LocaleController.formatShortDateTime(info.purchase_date), crypto_money, TextUtils.isEmpty(money) ? "" : "(" + money + ")");
-            link = MessagesController.getInstance(UserConfig.selectedAccount).linkPrefix + "/" + name;
-        } else if (type == TYPE_PHONE) {
-            title = LocaleController.formatString(R.string.FragmentPhoneTitle, PhoneFormat.getInstance().format("+" + name));
-            message = LocaleController.formatString(R.string.FragmentPhoneMessage, LocaleController.formatShortDateTime(info.purchase_date), crypto_money, TextUtils.isEmpty(money) ? "" : "(" + money + ")");
-            link = PhoneFormat.getInstance().format("+" + name);
-        } else {
-            return;
-        }
-
+        String link = PhoneFormat.getInstance().format("+" + name);
+        String title = LocaleController.formatString(R.string.FragmentPhoneTitle, link);
+        String message = LocaleController.formatString(R.string.FragmentPhoneMessage, LocaleController.formatShortDateTime(info.purchase_date), crypto_money, TextUtils.isEmpty(money) ? "" : "(" + money + ")");
         Runnable copy = link != null ? () -> {
             AndroidUtilities.addToClipboard(link);
-            if (type == TYPE_PHONE) {
-                BulletinFactory.of(sheet.getContainer(), resourcesProvider).createCopyBulletin(getString(R.string.PhoneCopied)).show();
-            } else {
-                BulletinFactory.of(sheet.getContainer(), resourcesProvider).createCopyLinkBulletin().show();
-            }
+            BulletinFactory.of(sheet.getContainer(), resourcesProvider).createCopyBulletin(getString(R.string.PhoneCopied)).show();
         } : null;
 
         CharSequence titleSpanned = AndroidUtilities.replaceSingleTag(title, copy);
@@ -169,7 +151,7 @@ public class FragmentUsernameBottomSheet {
 
         if (copy != null) {
             ButtonWithCounterView button2 = new ButtonWithCounterView(context, resourcesProvider).setRound().setNeutral();
-            button2.setText(getString(type == TYPE_USERNAME ? R.string.FragmentUsernameCopy : R.string.FragmentPhoneCopy), false);
+            button2.setText(getString(R.string.FragmentPhoneCopy), false);
             button2.setOnClickListener(v -> {
                 copy.run();
                 sheet.dismiss();
