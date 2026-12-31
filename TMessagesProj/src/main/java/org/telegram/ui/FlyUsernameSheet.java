@@ -90,15 +90,17 @@ final class FlyUsernameSheet {
         TextView title = text(context, 36, Color.WHITE);
         title.setText(handle);
         title.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
-        title.setSingleLine();
-        title.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+        // singleLine enables horizontal scrolling, which makes Android size
+        // the text against a virtual width instead of the visible card.
+        title.setMaxLines(1);
+        title.setHorizontallyScrolling(false);
         if (Build.VERSION.SDK_INT >= 26) {
-            title.setAutoSizeTextTypeUniformWithConfiguration(14, 36, 1, TypedValue.COMPLEX_UNIT_DIP);
+            title.setAutoSizeTextTypeUniformWithConfiguration(10, 36, 1, TypedValue.COMPLEX_UNIT_DIP);
         } else {
             title.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
                 if (r > l && r-l != or-ol) {
-                    float fit = title.getTextSize() * (r-l) / Math.max(1f, title.getPaint().measureText(handle));
-                    title.setTextSize(TypedValue.COMPLEX_UNIT_PX, Math.min(dp(36), Math.max(dp(14), fit)));
+                    float fit = title.getTextSize() * (r-l-2) / Math.max(1f, title.getPaint().measureText(handle));
+                    title.setTextSize(TypedValue.COMPLEX_UNIT_PX, Math.min(dp(36), fit));
                 }
             });
         }
