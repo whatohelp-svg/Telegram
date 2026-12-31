@@ -306,6 +306,36 @@ public class Probe extends Instrumentation {
         });
     }
 
+    private void checkStudio() throws Exception {
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(40,40,android.graphics.Bitmap.Config.ARGB_8888);
+        b.eraseColor(0xffe20066);
+        Method create = Class.forName("org.telegram.ui.FlyStudio").getDeclaredMethod("poster",android.graphics.Bitmap.class);
+        create.setAccessible(true);
+        byte[] compressed = (byte[])create.invoke(null,b);
+        b.recycle();
+        try (java.util.zip.GZIPInputStream in = new java.util.zip.GZIPInputStream(new ByteArrayInputStream(compressed))) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[4096]; int n;
+            while ((n=in.read(buf)) != -1) out.write(buf,0,n);
+            org.json.JSONObject image = new org.json.JSONObject(out.toString("UTF-8"));
+            if (image.getInt("w") != 512 || image.getInt("h") != 512 ||
+                    image.getJSONArray("layers").getJSONObject(0).getJSONArray("shapes").length()!=40)
+                throw new AssertionError("gift conversion");
+        }
+        Class<?> balance = Class.forName("org.telegram.ui.Components.ProfileBalanceView");
+        Class<?> provider = Class.forName("org.telegram.ui.ActionBar.Theme$ResourcesProvider");
+        View v = (View)balance.getConstructor(Context.class,provider).newInstance(activity,null);
+        for (boolean gram : new boolean[]{true,false}) {
+            balance.getMethod("setHasGram",boolean.class).invoke(v,gram);
+            balance.getMethod("setBalance",long.class).invoke(v,gram?3000000000L:1001L);
+            String label = v.getContentDescription().toString();
+            if (gram ? !label.contains("3") : !label.replaceAll("[^0-9]","").equals("1001")) throw new AssertionError("balance");
+            balance.getMethod("setBalance",long.class).invoke(v,-1L);
+            if (v.getContentDescription().toString().matches(".*[0-9].*")) throw new AssertionError("public balance");
+        }
+        android.util.Log.i("WalletProbe","gift poster, private and hidden amounts passed");
+    }
+
     @Override public void onStart() {
         Bundle out = new Bundle();
         try {
@@ -327,6 +357,7 @@ public class Probe extends Instrumentation {
             ui(this::checkVoice);
             checkGiftCard();
             checkGlass();
+            ui(this::checkStudio);
             out.putString("probe", "passed");
             finish(Activity.RESULT_OK, out);
         } catch (Throwable t) {

@@ -63,8 +63,8 @@ jobs:
           repo=whatohelp-svg/Telegram
           curl -fLsS --retry 2 https://github.com/whatohelp-svg/Telegram/releases/download/android-v15.0-7520/FlyGram-15.0-7520.apk -o prior.apk
           echo '8489eb3419ac866c5bdce4bb6d34817f77eb411845980204bfc8965ace507869  prior.apk' | sha256sum -c -
-          run=52781832822
-          test "$(gh api repos/$repo/actions/runs/$run --jq .head_sha)" = "971e6640bbb5f7c1e65a44cab164010bdd17cf6d"
+          run=52934441587
+          test "$(gh api repos/$repo/actions/runs/$run --jq .head_sha)" = "181540c043194adb402f22ee640a93dfb614eb53"
           for i in {1..40}; do
             state=$(gh api repos/$repo/actions/runs/$run --jq '.conclusion // "pending"')
             [ "$state" = "success" ] && break
