@@ -348,6 +348,82 @@ public class Probe extends Instrumentation {
         android.util.Log.i("WalletProbe","gift poster, private and hidden amounts passed");
     }
 
+    private View action(View v, String label) {
+        if (label.contentEquals(v.getContentDescription() == null ? "" : v.getContentDescription())) return v;
+        if (v instanceof ViewGroup) {
+            ViewGroup g=(ViewGroup)v;
+            for(int i=0;i<g.getChildCount();i++) {
+                View hit=action(g.getChildAt(i),label);
+                if(hit!=null) return hit;
+            }
+        }
+        return null;
+    }
+
+    private void username(String code, String name, int kind) throws Exception {
+        final boolean ru=code.equals("ru");
+        final String prefix="org.telegram.";
+        Class<?> lc=Class.forName(prefix+"messenger.LocaleController");
+        Object controller=lc.getMethod("getInstance").invoke(null);
+        java.lang.reflect.Field locale=lc.getDeclaredField("currentLocale");
+        locale.setAccessible(true);
+        Object original=locale.get(controller);
+        ui(()->{
+            locale.set(controller,new java.util.Locale(code));
+            Object user=Class.forName(prefix+"tgnet.TLRPC$TL_user").newInstance();
+            put(user,"id",135796L); put(user,"first_name","Alex"); put(user,"username","cloud_test");
+            Class<?> details=Class.forName(prefix+"tgnet.tl.TL_fragment$TL_collectibleInfo");
+            Object info=details.newInstance();
+            put(info,"purchase_date",1788609600);
+            put(info,"currency",kind==1?"XTR":"USD"); put(info,"amount",kind==1?50L:1700L);
+            put(info,"crypto_currency",kind==1?"":"TON"); put(info,"crypto_amount",kind==1?0L:25000000000L);
+            put(info,"url","https://fragment.com/username/"+name);
+            Class.forName(prefix+"ui.FragmentUsernameBottomSheet").getMethod("open",Context.class,int.class,String.class,
+                Class.forName(prefix+"tgnet.TLObject"),details,Class.forName(prefix+"ui.ActionBar.Theme$ResourcesProvider"))
+                .invoke(null,activity,0,name,user,kind==2?null:info,null);
+        });
+        SystemClock.sleep(2400);
+        try (FileOutputStream out=activity.openFileOutput("username"+kind+".png",0)) {
+            getUiAutomation().takeScreenshot().compress(android.graphics.Bitmap.CompressFormat.PNG,100,out);
+        }
+        ui(()->{
+            View root=null;
+            for(View v:android.view.inspector.WindowInspector.getGlobalWindowViews()){
+                if (find(v,"@"+name)!=null && v.isShown()) root=v;
+            }
+            if(root==null)throw new AssertionError("username window");
+            TextView title=find(root,"@"+name);
+            if(!title.isShown() || title.getHeight()<5 || title.getLineCount()!=1)throw new AssertionError("title geometry");
+            if(find(root,"cloud_test.t.me")==null||find(root,ru?"Привязано к Alex":"Assigned to Alex")==null ||
+                find(root,ru?"Имя пользователя FlyGram":"FlyGram Username")==null)throw new AssertionError("owner or locale");
+            if ((find(root,ru?"Дата покупки":"Purchase date")!=null)!=(kind!=2))throw new AssertionError("date row");
+            if(kind==0 && (find(root,"\uFFFC 25 ≈17 $")==null))throw new AssertionError("crypto and fiat");
+            if(kind==1 && find(root,"50 ★")==null)throw new AssertionError("XTR");
+            View button=action(root,ru?"Копировать ссылку":"Copy link");
+            if(button==null ||!button.isShown()||!button.performClick())throw new AssertionError("copy action");
+            ClipboardManager clipboard=activity.getSystemService(ClipboardManager.class);
+            CharSequence link=clipboard.getPrimaryClip().getItemAt(0).getText();
+            if (!("https://t.me/"+name).contentEquals(link))throw new AssertionError("unexpected link "+link);
+            android.util.Log.i("WalletProbe","username card "+kind+" "+code+" passed");
+        });
+        sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+        SystemClock.sleep(700);
+        ui(()->locale.set(controller,original));
+    }
+
+    private void usernames() throws Exception {
+        ui(()->{
+            Class<?> theme=Class.forName("org.telegram.ui.ActionBar.Theme");
+            Object night=theme.getMethod("getTheme",String.class).invoke(null,"Dark Blue");
+            theme.getMethod("applyTheme",Class.forName("org.telegram.ui.ActionBar.Theme$ThemeInfo"),boolean.class,boolean.class)
+                    .invoke(null,night,false,true);
+        });
+        SystemClock.sleep(850);
+        username("ru","winter",0);
+        username("en","long_username_for_a_test_profile",1);
+        username("ru","testuser",2);
+    }
+
     @Override public void onStart() {
         Bundle out = new Bundle();
         try {
@@ -370,6 +446,7 @@ public class Probe extends Instrumentation {
             checkGiftCard();
             checkGlass();
             ui(this::checkStudio);
+            usernames();
             out.putString("probe", "passed");
             finish(Activity.RESULT_OK, out);
         } catch (Throwable t) {
