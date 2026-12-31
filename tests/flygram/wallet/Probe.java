@@ -206,8 +206,7 @@ public class Probe extends Instrumentation {
         }
         if (!ready[0]) throw new AssertionError("gift animation did not settle");
         android.util.Log.i("WalletProbe","card ready after ms " + (SystemClock.elapsedRealtime()-start));
-        waitForIdleSync();
-        SystemClock.sleep(1300);
+        SystemClock.sleep(2500);
         try (FileOutputStream output = activity.openFileOutput("gift.png",0)) {
             getUiAutomation().takeScreenshot().compress(android.graphics.Bitmap.CompressFormat.PNG,100,output);
         }
