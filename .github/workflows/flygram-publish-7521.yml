@@ -1,0 +1,42 @@
+name: Publish verified FlyGram Android 7521
+on:
+  push:
+    branches: [codex/flygram-7521-publish]
+    paths: [.github/workflows/flygram-publish-7521.yml]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'whatohelp-svg/Telegram'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: whatohelp-svg/Telegram
+      TARGET: 181540c043194adb402f22ee640a93dfb614eb53
+    steps:
+      - name: Verify the exact signed artifact before upload
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/$GH_REPO/actions/runs/52934441587 --jq '.conclusion + ":" + .head_sha')" = "success:$TARGET"
+          test "$(gh api repos/$GH_REPO/actions/jobs/163885612443 --jq '.conclusion + ":" + .head_sha')" = "success:7abf76d76563cae14e0de364602a0ebef218856d"
+          gh api repos/$GH_REPO/actions/artifacts/18317552460/zip > signed.zip
+          echo '06efc58f7c757ed31f7e84475fc1e985d1cb348f25237bbb41ee3c39aee8cd99  signed.zip' | sha256sum -c -
+          unzip -p signed.zip FlyGram-15.0-7521-advent.apk > FlyGram-15.0-7521.apk
+          echo '0aeb6f97a7f4c4cb6a1c85565110875986b05c9139b4593456787523f367e8c7  FlyGram-15.0-7521.apk' | sha256sum -c -
+          cat > notes.md <<'NOTES'
+          ## FlyGram 15.0 для Android · 7521
+
+          - На чужой карточке звёзд появились отдельные кнопки «Подарить звёзды» и «Отправить подарок». В Money оба действия доступны через «Звёзды» → «Отправить».
+          - Текст голосового раскрывается под звуковой дорожкой. Для локального распознавания загруженных сообщений до 5 минут нужны Android 13 или новее и офлайн-пакет языка. При записи на Android 14 и новее можно выбрать автоматическое определение русского, английского и казахского, если распознаватель устройства поддерживает переключение.
+          - Новости, карточки, адвент и плеер учитывают язык приложения. Доступны русский и английский.
+          - Переключатели Money и новостей можно перетягивать. На Android 13 и новее с аппаратным ускорением и включённым Liquid Glass края преломляют изображение. На остальных устройствах доступен упрощённый переход.
+          - В профиле появились подложки у имён пользователей, убрана цветная подсветка. Ваши балансы обновляются при поступлении данных кошелька.
+          - Обновлены меню и анимации плеера. При смене трека в профиле список остаётся открытым.
+
+          SHA-256
+
+          `0aeb6f97a7f4c4cb6a1c85565110875986b05c9139b4593456787523f367e8c7`
+          NOTES
+          gh release create android-v15.0-7521 FlyGram-15.0-7521.apk --repo "$GH_REPO" --target "$TARGET" --title "FlyGram 15.0 · Android 7521" --notes-file notes.md
