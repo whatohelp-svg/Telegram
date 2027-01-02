@@ -415,6 +415,76 @@ public class Probe extends Instrumentation {
         ui(()->locale.set(controller,original));
     }
 
+    private void testMarketAndProfile() throws Exception {
+        String prefix="org.telegram.";
+        String tl=prefix+"tgnet.tl.TL_stars$";
+        Class<?> baseGift=Class.forName(tl+"StarGift");
+        Method matches=Class.forName(prefix+"ui.Gifts.GiftSheet").getDeclaredMethod("matchesMarket",baseGift,String.class);
+        matches.setAccessible(true);
+        Object bear=Class.forName(tl+"TL_starGiftUnique").newInstance();
+        put(bear,"title","Santa Bear"); put(bear,"num",321); put(bear,"slug","SantaBear-321");
+        Object attr=Class.forName(tl+"starGiftAttributeBackdrop").newInstance();
+        put(attr,"name","Emerald");
+        ((java.util.List)baseGift.getField("attributes").get(bear)).add(attr);
+        for(String q:new String[]{"santa","bear","#321","emerald","santabear-321",""}) {
+            if(!(boolean)matches.invoke(null,bear,q))throw new AssertionError("market "+q);
+        }
+        if((boolean)matches.invoke(null,bear,"diamond"))throw new AssertionError("market unrelated hit");
+        String stars=prefix+"ui.Stars.";
+        Class<?> viewType=Class.forName(stars+"ProfileGiftsView");
+        Class<?> photo=Class.forName(prefix+"ui.ProfileActivity$AvatarImageView");
+        Class<?> resources=Class.forName(prefix+"ui.ActionBar.Theme$ResourcesProvider");
+        float d=activity.getResources().getDisplayMetrics().density;
+        int w=Math.round(400*d), h=Math.round(302*d), r=Math.round(48*d);
+        View avatar=new View(activity);
+        avatar.layout(w/2-r,Math.round(103*d)-r,w/2+r,Math.round(103*d)+r);
+        View view=(View)viewType.getConstructor(Context.class,int.class,long.class,View.class,photo,resources)
+            .newInstance(activity,0,123456789L,avatar,null,null);
+        java.lang.reflect.Field bubbles=viewType.getDeclaredField("bubbles");
+        bubbles.setAccessible(true); bubbles.setBoolean(view,true);
+        View front=(View)viewType.getMethod("getFrontLayer").invoke(view);
+        view.layout(0,0,w,h);front.layout(0,0,w,h);
+        viewType.getMethod("setBounds",float.class,float.class,float.class,boolean.class,int.class)
+            .invoke(view,0f,(float)w,35*d,false,Math.round(171*d));
+        viewType.getMethod("setExpandCoords",float.class).invoke(view,(float)h);
+        Method collapse=viewType.getMethod("setCollapseProgress",float.class,boolean.class);
+        collapse.invoke(view,1f,false);
+        java.lang.reflect.Field field=viewType.getDeclaredField("orbit");
+        field.setAccessible(true);
+        Object orbit=field.get(view);
+        orbit.getClass().getMethod("setIds",long[].class,boolean.class).invoke(orbit,new long[]{1,2,3,4,5,6},false);
+        Class<?> status=Class.forName(prefix+"tgnet.TLRPC$TL_emojiStatusCollectible");
+        Class<?> gift=Class.forName(stars+"ProfileGiftsView$Gift");
+        java.util.List gifts=(java.util.List)viewType.getField("gifts").get(view);
+        java.lang.reflect.Field sparkles=gift.getDeclaredField("sparkles");
+        sparkles.setAccessible(true);
+        for(long i=1;i<=6;i++) {
+            Object emoji=status.newInstance();
+            put(emoji,"collectible_id",i);put(emoji,"center_color",0x5577bb);
+            Object item=gift.getConstructor(viewType,status).newInstance(view,emoji);
+            put(item,"drop",Class.forName(stars+"GiftDropShader").getMethod("create",int.class).invoke(null,0xff5577bb));
+            sparkles.set(item,Class.forName(stars+"ProfileGiftSparkles").getConstructor(long.class).newInstance(i));
+            gifts.add(item);
+        }
+        android.graphics.RenderNode node=new android.graphics.RenderNode("testProfile");
+        node.setPosition(0,0,w,h);
+        android.graphics.Canvas canvas=node.beginRecording();
+        view.draw(canvas);front.draw(canvas);
+        node.endRecording();
+        for(Object item:gifts) {
+            android.graphics.RectF box=(android.graphics.RectF)gift.getField("bounds").get(item);
+            if(box.isEmpty()||!Float.isFinite(box.centerX()))throw new AssertionError("bubble placement "+box);
+        }
+        collapse.invoke(view,0f,false);
+        canvas=node.beginRecording();
+        view.draw(canvas);front.draw(canvas);
+        node.endRecording();
+        java.lang.reflect.Field visible=viewType.getDeclaredField("bubblesVisible");
+        visible.setAccessible(true);
+        if(visible.getBoolean(view))throw new AssertionError("collapsed gifts");
+        android.util.Log.i("WalletProbe","market, 6 hardware drops and collapse passed");
+    }
+
     private void telegramStyle() throws Exception {
         String base = "org.telegram.ui.";
         Class<?> codes = Class.forName(base+"SecurityCodeChatHiddenActivity");
@@ -472,6 +542,7 @@ public class Probe extends Instrumentation {
         username("en","long_username_for_a_test_profile",1);
         username("ru","testuser",2);
         ui(this::telegramStyle);
+        ui(this::testMarketAndProfile);
     }
 
     @Override public void onStart() {

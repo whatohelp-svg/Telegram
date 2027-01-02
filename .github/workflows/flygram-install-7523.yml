@@ -64,8 +64,8 @@ jobs:
           gh api repos/$repo/actions/artifacts/18350265246/zip > prior.zip
           unzip -p prior.zip FlyGram-15.0-7522-test.apk > prior.apk
           echo 'ebeb4d2b9bfd3e01b30016fcb5c9dcee0fe95990eb7f81d5b2f2ee4d2b0b6464  prior.apk' | sha256sum -c -
-          run=53281143718
-          test "$(gh api repos/$repo/actions/runs/$run --jq .head_sha)" = "d115ea6957ce24d0fc69794cf88706cdd982c42d"
+          run=53281690604
+          test "$(gh api repos/$repo/actions/runs/$run --jq .head_sha)" = "3a01f0ef39629747e32bdf6b4b328764eb858544"
           for i in {1..55}; do
             state=$(gh api repos/$repo/actions/runs/$run --jq '.conclusion // "pending"')
             [ "$state" = "success" ] && break
