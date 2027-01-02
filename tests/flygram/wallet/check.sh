@@ -38,6 +38,18 @@ timeout 45 python3 -m pip install --only-binary=:all: -q zxing-cpp Pillow
 python3 - <<'PY'
 from PIL import Image
 import zxingcpp
+# The recording uses Amber and Pine Green. Check multiple pixels away from the curved corners.
+for handle, index, edge in [('monkdefi', 0, (177,128,42)), ('crow', 3, (62,121,112))]:
+    screen=Image.open(f'screens/username{index}.png').convert('RGB')
+    w,h=screen.size
+    samples=[screen.getpixel((int(w*.04), int(h*y/100))) for y in range(60,73)]
+    hits=sum(max(abs(c-e) for c,e in zip(sample,edge)) < 5 for sample in samples)
+    print(handle, 'matched header samples:', hits)
+    assert hits >= 5, samples
+from PIL import ImageChops
+before=Image.open('screens/style0.png').convert('RGB')
+after=Image.open('screens/style1.png').convert('RGB')
+assert ImageChops.difference(before,after).getbbox(), 'message styles have identical previews'
 for name, expected in [('gram', 'EQabcdef1234567890abcdef1234567890abcdef12345678'), ('stars', 'flygram://stars/123456789/fixture')]:
     values = [x.text for x in zxingcpp.read_barcodes(Image.open('screens/'+name+'.png'))]
     print(name, values)
