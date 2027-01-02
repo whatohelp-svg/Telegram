@@ -12,7 +12,14 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.Shader;
-import android.graphics.Typeface;
+import android.graphics.Matrix;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.Region;
+import android.graphics.drawable.Drawable;
+import android.os.SystemClock;
 import android.os.Build;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
@@ -33,6 +40,7 @@ import org.telegram.messenger.FlyPublicLinks;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
+import org.telegram.messenger.Utilities;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
@@ -53,6 +61,7 @@ import java.text.NumberFormat;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.Random;
 
 /** The assignment and purchase belong to the tapped username, not necessarily the primary handle. */
 final class FlyUsernameSheet {
@@ -87,27 +96,34 @@ final class FlyUsernameSheet {
 
         Header header = new Header(context, name);
         body.addView(header, LayoutHelper.createLinear(MATCH_PARENT, 198));
-        TextView title = text(context, 36, Color.WHITE);
-        title.setText(handle);
+        TextView title = text(context, 39, Color.WHITE);
+        android.text.SpannableString label = new android.text.SpannableString(handle);
+        label.setSpan(new android.text.style.CharacterStyle() {
+            @Override public void updateDrawState(android.text.TextPaint tp) {
+                tp.baselineShift += Math.round(tp.getTextSize() * .0375f);
+            }
+        }, 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        title.setText(label);
+        header.usernameView = title;
         title.setTypeface(AndroidUtilities.getTypeface("fonts/username.ttf"));
         // singleLine enables horizontal scrolling, which makes Android size
         // the text against a virtual width instead of the visible card.
         title.setMaxLines(1);
         title.setHorizontallyScrolling(false);
         if (Build.VERSION.SDK_INT >= 26) {
-            title.setAutoSizeTextTypeUniformWithConfiguration(10, 36, 1, TypedValue.COMPLEX_UNIT_DIP);
+            title.setAutoSizeTextTypeUniformWithConfiguration(10, 39, 1, TypedValue.COMPLEX_UNIT_DIP);
         } else {
             title.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> {
                 if (r > l && r-l != or-ol) {
                     float fit = title.getTextSize() * (r-l-2) / Math.max(1f, title.getPaint().measureText(handle));
-                    title.setTextSize(TypedValue.COMPLEX_UNIT_PX, Math.min(dp(36), fit));
+                    title.setTextSize(TypedValue.COMPLEX_UNIT_PX, Math.min(dp(39), fit));
                 }
             });
         }
-        header.addView(title, LayoutHelper.createFrame(MATCH_PARENT, 54, Gravity.TOP, 18, 48, 18, 0));
+        header.addView(title, LayoutHelper.createFrame(MATCH_PARENT, 58, Gravity.TOP, 18, 50, 18, 0));
         TextView subtitle = text(context, 14, 0xcfffffff);
         subtitle.setText(flyText("FlyGram Username", "Имя пользователя FlyGram"));
-        header.addView(subtitle, LayoutHelper.createFrame(MATCH_PARENT, 24, Gravity.TOP, 12, 100, 12, 0));
+        header.addView(subtitle, LayoutHelper.createFrame(MATCH_PARENT, 24, Gravity.TOP, 12, 106, 12, 0));
 
         if (peer instanceof TLRPC.User || peer instanceof TLRPC.Chat) {
             LinearLayout chip = new LinearLayout(context);
@@ -126,7 +142,7 @@ final class FlyUsernameSheet {
             assignment.setText(Emoji.replaceEmoji(flyText("Assigned to ", "Привязано к ") + display,
                     assignment.getPaint().getFontMetricsInt(), false));
             chip.addView(assignment, LayoutHelper.createLinear(WRAP_CONTENT, WRAP_CONTENT, 5, 0, 0, 0));
-            header.addView(chip, LayoutHelper.createFrame(WRAP_CONTENT, 20, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 20, 131, 20, 0));
+            header.addView(chip, LayoutHelper.createFrame(WRAP_CONTENT, 20, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 20, 137, 20, 0));
         }
 
         ImageView menu = new ImageView(context);
@@ -230,14 +246,13 @@ final class FlyUsernameSheet {
     /** Draw the pattern once per layout. Only the small highlights pulse. */
     private static final class Header extends FrameLayout {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path bounds = new Path(), motifs = new Path(), light = new Path();
-        private final Path[] symbols = new Path[4];
+        private final Path bounds = new Path();
         // Stable across profiles, devices and app languages. The connected layer has no backdrop field.
         private static final int[][] PALETTE = {
             {0xFFA46E58, 0xFF74443B, 0xFF3E0A02}, // Chocolate
-            {0xFFDAB345, 0xFFB1802A, 0xFF7A3100}, // Amber
+            {0xFFC2AF64, 0xFF887E45, 0xFF594C04}, // Light Olive
             {0xFF95B457, 0xFF3D9755, 0xFF046B06}, // Malachite
-            {0xFF78C585, 0xFF42A171, 0xFF006532}, // Emerald
+            {0xFF6BA97C, 0xFF3E7970, 0xFF0B4833}, // Pine Green
             {0xFF5ABEA6, 0xFF3D95BA, 0xFF02648D}, // Pacific Cyan
             {0xFF6C9EDD, 0xFF5C6EC9, 0xFF1239A2}, // Navy Blue
             {0xFFA980F3, 0xFF5B62D8, 0xFF3722AB}, // Electric Indigo
@@ -247,8 +262,8 @@ final class FlyUsernameSheet {
             {0xFFA35E66, 0xFF6D414A, 0xFF340307}, // Burgundy
             {0xFFDA896B, 0xFFC4654F, 0xFF891200}, // Coral Red
             {0xFF97A2AC, 0xFF63727C, 0xFF334552}, // Steel Grey
-            {0xFF6BA97C, 0xFF3E7970, 0xFF0B4833}, // Pine Green
-            {0xFFC2AF64, 0xFF887E45, 0xFF594C04}, // Light Olive
+            {0xFF78C585, 0xFF42A171, 0xFF006532}, // Emerald
+            {0xFFDAB345, 0xFFB1802A, 0xFF7A3100}, // Amber
             {0xFF363738, 0xFF0E0F0F, 0xFF6C6868}, // Black
             {0xFF537991, 0xFF416479, 0xFF031B29}, // Indigo Dye
             {0xFF7596F9, 0xFF6862E4, 0xFF2828BC}, // Neon Blue
@@ -259,66 +274,188 @@ final class FlyUsernameSheet {
         private final boolean animate = Build.VERSION.SDK_INT >= 26 && android.animation.ValueAnimator.areAnimatorsEnabled()
                 && org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS);
 
+        private TextView usernameView;
+        private final Rect textBounds = new Rect();
+        private final RectF textArea = new RectF();
+        private final Path sparkle = new Path();
+        private final Paint sparklePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Drawable[] icons = new Drawable[5];
+        private static final float PATTERN_DY_DP = -13.33f;
+        private static final long TWINKLE_DURATION = 1400;
+        private static final int TWINKLES_MAX = 3;
+
+        /** x, y on a 360 × 200 card, size, icon (0 sparkle, 1 Gram, 2 crown, 3 plane, 4 star). */
+        private static final float[] PATTERN = {
+            150, 22, 7, 0,   210, 22, 7, 0,   120, 35, 6, 0,   240, 35, 6, 0,
+            181, 42, 20, 1,  114, 56, 17, 2,  246, 56, 17, 3,  15, 59, 15, 3,
+            80, 59, 6, 0,    280, 58, 6, 0,   339, 60, 15, 4,  66, 80, 15, 4,
+            297, 83, 17, 2,  62, 118, 17, 3,
+            299, 124, 18, 1, 45, 129, 6, 0,   316, 130, 6, 0,  27, 152, 13, 1,
+            85, 148, 6, 0,   276, 148, 6, 0,  348, 152, 14, 4, 83, 168, 17, 4,
+            277, 170, 15, 2, 179, 180, 15, 3,
+        };
+
+        private final float[] twinkles = new float[TWINKLES_MAX * 4];
+        private final long[] twinkleStart = new long[TWINKLES_MAX];
+        private long nextTwinkle;
+
         Header(Context context, String name) {
             super(context);
             colors = PALETTE[(name.toLowerCase(Locale.ROOT).hashCode() & Integer.MAX_VALUE) % PALETTE.length];
             setWillNotDraw(false);
-            symbols[0] = polygon(-7,-2, -4,-6, 4,-6, 7,-2, 0,6);
-            symbols[0].setFillType(Path.FillType.EVEN_ODD);
-            symbols[0].addPath(polygon(-4,-2, -2,-5, 0,-2, 2,-5, 4,-2));
-            symbols[1] = polygon(-7,-4, -3,-1, 0,-6, 3,-1, 7,-4, 5,3, -5,3);
-            symbols[1].addRoundRect(-5,4,5,5.5f,0.7f,0.7f,Path.Direction.CW);
-            symbols[2] = polygon(-7,0, 7,-6, 4,6, -1,2, 4,-3, -3,1);
-            symbols[3] = polygon(0,-7,2,-2,7,-2,3,1,4,6,0,3,-4,6,-3,1,-7,-2,-2,-2);
-        }
-
-        private static Path polygon(float... xy) {
-            Path p = new Path();
-            p.moveTo(xy[0], xy[1]);
-            for (int i=2; i<xy.length; i+=2) p.lineTo(xy[i], xy[i+1]);
-            p.close();
-            return p;
+            final int[] iconRes = { 0, R.drawable.wallet_gram_large, R.drawable.filled_crown_on, R.drawable.send_plane_24, R.drawable.star_small_inner };
+            for (int i = 1; i < icons.length; ++i) {
+                icons[i] = context.getResources().getDrawable(iconRes[i]).mutate();
+                icons[i].setColorFilter(new PorterDuffColorFilter(colors[2], PorterDuff.Mode.SRC_IN));
+            }
+            sparklePaint.setColor(Color.WHITE);
         }
 
         @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
             super.onSizeChanged(w, h, oldW, oldH);
-            float r = dp(20);
+            if (w == 0 || h == 0) return;
+            final float r = dp(20);
             bounds.rewind();
-            bounds.addRoundRect(0, 0, w, h, new float[]{r,r,r,r,0,0,0,0}, Path.Direction.CW);
-            backdrop = new RadialGradient(w*.5f, dp(94), w*.45f,
-                    colors[0], colors[1], Shader.TileMode.CLAMP);
-            motifs.rewind();
-            light.rewind();
-            float[][] positions = {{2,37,45,.82f},{1,132,41,.94f},{0,197,27,1.12f},{2,262,41,1},
-                    {3,348,46,.93f},{0,50,132,.74f},{3,104,148,.94f},{2,195,160,.85f},
-                    {1,292,149,.82f},{0,317,104,.95f},{3,357,132,.91f},{0,91,104,.8f}};
-            android.graphics.Matrix placement = new android.graphics.Matrix();
-            for (float[] point : positions) {
-                placement.setScale(getResources().getDisplayMetrics().density * point[3], getResources().getDisplayMetrics().density * point[3]);
-                placement.postTranslate(point[1]*w/392,point[2]*h/189);
-                motifs.addPath(symbols[(int)point[0]],placement);
-            }
-            Path spark = polygon(0,-3,.6f,-.6f,2.6f,0,.6f,.6f,0,3,-.6f,.6f,-2.6f,0,-.6f,-.6f);
-            for(int i=0;i<24;i++) {
-                float size = getResources().getDisplayMetrics().density * (.35f + (i%4)*.16f);
-                placement.setScale(size,size);
-                placement.postTranslate((.09f+.82f*((i*37)%97)/97f)*w,(.05f+.86f*((i*47)%79)/79f)*h);
-                light.addPath(spark,placement);
-            }
+            bounds.addRoundRect(0, 0, w, h + r, r, r, Path.Direction.CW);
+            backdrop = new RadialGradient(0, 0, w / 2f, colors[0], colors[1], Shader.TileMode.CLAMP);
+            Matrix matrix = new Matrix();
+            matrix.postScale(1, dp(220) / (float) w);
+            matrix.postTranslate(w / 2f, dp(94));
+            backdrop.setLocalMatrix(matrix);
+            paint.setShader(backdrop);
         }
 
-        @Override protected void onDraw(Canvas canvas) {
-            super.onDraw(canvas);
-            paint.setColor(Color.WHITE);
-            paint.setShader(backdrop);
-            canvas.drawPath(bounds,paint);
-            paint.setShader(null);
-            paint.setColor(Theme.multAlpha(colors[2], .145f));
-            canvas.drawPath(motifs,paint);
-            paint.setColor(Color.WHITE);
-            paint.setAlpha(animate ? 66 + (int)(30*Math.sin(android.os.SystemClock.uptimeMillis()*.002)) : 65);
-            canvas.drawPath(light,paint);
-            if (animate && isShown()) postInvalidateDelayed(66);
+        @Override protected void dispatchDraw(Canvas canvas) {
+            canvas.save();
+            canvas.clipPath(bounds);
+            canvas.drawRect(0, 0, getWidth(), getHeight(), paint);
+            final String title = usernameView.getText().toString();
+            usernameView.getPaint().getTextBounds(title, 0, title.length(), textBounds);
+            final float textWidth = usernameView.getPaint().measureText(title);
+            final float left = usernameView.getX() + (usernameView.getWidth() - textWidth) / 2f, right = left + textWidth;
+            final float baseline = usernameView.getY() + usernameView.getBaseline();
+            // the pattern gives way to a long username
+            textArea.set(left + textBounds.left, baseline + textBounds.top, left + textBounds.right, baseline + textBounds.bottom);
+            textArea.inset(-dp(4), -dp(4));
+            // the card is drawn for a 360dp width, centred on a wider one
+            final float dx = (getWidth() - dp(360)) / 2f;
+            for (int i = 0; i < PATTERN.length; i += 4) {
+                final float cx = dx + dp(PATTERN[i]), cy = dp(PATTERN[i + 1] + PATTERN_DY_DP), half = dp(PATTERN[i + 2]) / 2f;
+                if (textArea.intersects(cx - half, cy - half, cx + half, cy + half)) {
+                    continue;
+                }
+                // the signs fade out towards the card's sides
+                final float side = Math.abs(PATTERN[i] - 180) / 180f;
+                final float fade = 1f - .55f * Utilities.clamp((side - .55f) / .45f, 1, 0);
+                final int icon = (int) PATTERN[i + 3];
+                if (icon == 0) {
+                    drawSparkle(canvas, cx, cy, half, (int) (0x33 * fade));
+                } else {
+                    drawIcon(canvas, icon, cx, cy, half, (int) (0x44 * fade));
+                }
+            }
+            super.dispatchDraw(canvas);
+            final float lettersTop = baseline + textBounds.top;
+            drawSparkle(canvas, left + dp(11), lettersTop - dp(11), dp(3), 0x33);
+            drawSparkle(canvas, right - dp(30), lettersTop - dp(11), dp(3), 0x33);
+            if (animate && isShown()) drawTwinkles(canvas, left, right, lettersTop, baseline);
+            canvas.restore();
+        }
+
+        private void drawIcon(Canvas canvas, int icon, float cx, float cy, float half, int alpha) {
+            final Drawable d = icons[icon];
+            // the Gram's gem fills less of its box than the other signs do theirs
+            final float r = icon == 1 ? half * 1.26f : half;
+            d.setBounds((int) (cx - r), (int) (cy - r), (int) (cx + r), (int) (cy + r));
+            d.setAlpha(alpha);
+            if (icon != 1) {
+                d.draw(canvas);
+                return;
+            }
+            // the Gram has its sparkle cut out of it
+            final float size = r * 2;
+            sparklePath(d.getBounds().left + size * .582f, d.getBounds().top + size * .43f, size * .143f);
+            canvas.save();
+            if (Build.VERSION.SDK_INT >= 26) {
+                canvas.clipOutPath(sparkle);
+            } else {
+                canvas.clipPath(sparkle, Region.Op.DIFFERENCE);
+            }
+            d.draw(canvas);
+            canvas.restore();
+        }
+
+        /** White sparkles flash up one by one at random places around the username, a few at a time. */
+        private void drawTwinkles(Canvas canvas, float left, float right, float top, float bottom) {
+            final long now = SystemClock.elapsedRealtime();
+            if (now >= nextTwinkle) {
+                for (int i = 0; i < TWINKLES_MAX; ++i) {
+                    if (twinkleStart[i] == 0 || now - twinkleStart[i] >= TWINKLE_DURATION) {
+                        placeTwinkle(i, left, right, top, bottom);
+                        twinkleStart[i] = now;
+                        break;
+                    }
+                }
+                nextTwinkle = now + 350 + Utilities.fastRandom.nextInt(400);
+            }
+            for (int i = 0; i < TWINKLES_MAX; ++i) {
+                if (twinkleStart[i] == 0) {
+                    continue;
+                }
+                final float t = (now - twinkleStart[i]) / (float) TWINKLE_DURATION;
+                if (t >= 1) {
+                    continue;
+                }
+                final float v = (float) Math.sin(Math.PI * t);
+                drawSparkle(canvas, twinkles[i * 4], twinkles[i * 4 + 1], dp(twinkles[i * 4 + 2]) / 2f * (.5f + .5f * v), (int) (0xE6 * v));
+            }
+            postInvalidateDelayed(33);
+        }
+
+        /** A place just off the letters: beside them mostly, sometimes over or under, apart from the other sparkles. */
+        private void placeTwinkle(int index, float left, float right, float top, float bottom) {
+            final Random random = Utilities.fastRandom;
+            float x = 0, y = 0;
+            for (int attempt = 0; attempt < 8; ++attempt) {
+                if (random.nextInt(3) > 0) {
+                    x = random.nextBoolean() ? left - dp(6 + random.nextFloat() * 10) : right + dp(6 + random.nextFloat() * 10);
+                    y = top + (bottom - top) * random.nextFloat();
+                } else {
+                    x = left + (right - left) * random.nextFloat();
+                    y = random.nextBoolean() ? top - dp(6 + random.nextFloat() * 8) : bottom + dp(10 + random.nextFloat() * 6);
+                }
+                boolean free = true;
+                for (int j = 0; j < TWINKLES_MAX; ++j) {
+                    if (j != index && twinkleStart[j] != 0 && Math.hypot(twinkles[j * 4] - x, twinkles[j * 4 + 1] - y) < dp(24)) {
+                        free = false;
+                        break;
+                    }
+                }
+                if (free) {
+                    break;
+                }
+            }
+            twinkles[index * 4] = x;
+            twinkles[index * 4 + 1] = y;
+            twinkles[index * 4 + 2] = 3.5f + random.nextFloat() * 2.5f;
+        }
+
+        /** A four-pointed sparkle. */
+        private void drawSparkle(Canvas canvas, float cx, float cy, float r, int alpha) {
+            sparklePath(cx, cy, r);
+            sparklePaint.setAlpha(alpha);
+            canvas.drawPath(sparkle, sparklePaint);
+        }
+
+        private void sparklePath(float cx, float cy, float r) {
+            final float w = r * .28f;
+            sparkle.rewind();
+            sparkle.moveTo(cx, cy - r);
+            sparkle.quadTo(cx + w * .3f, cy - w * .3f, cx + r, cy);
+            sparkle.quadTo(cx + w * .3f, cy + w * .3f, cx, cy + r);
+            sparkle.quadTo(cx - w * .3f, cy + w * .3f, cx - r, cy);
+            sparkle.quadTo(cx - w * .3f, cy - w * .3f, cx, cy - r);
         }
     }
+
 }
