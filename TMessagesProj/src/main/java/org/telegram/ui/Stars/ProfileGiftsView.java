@@ -55,7 +55,7 @@ import java.util.function.IntSupplier;
  * The pinned gifts around the profile's avatar. On Android 13+ with a GPU of the high class they are glass drops of liquid ({@link GiftDropShader})
  * going round the avatar as round a sphere: each on its own tilted orbit, larger and over the avatar in front of it,
  * smaller, shaded and under it behind it (the front ones are drawn by {@link #getFrontLayer()}, above the avatar). On the
- * others, flat gifts in fixed places around it.
+ * mid-range devices, a lightweight moving rim. On low-end devices, flat gifts in fixed places.
  */
 public class ProfileGiftsView extends View implements NotificationCenter.NotificationCenterDelegate {
 
@@ -115,7 +115,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     }
 
     private void updateListening() {
-        final boolean listen = bubbles && isAttachedToWindow();
+        final boolean listen = bubbles && !gifts.isEmpty() && isAttachedToWindow() && !reduceMotion;
         if (listening != listen) {
             listening = listen;
             if (listen) {
@@ -616,6 +616,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 ids[i] = gifts.get(i).id;
             }
             orbit.setIds(ids, true);
+            updateListening();
         }
 
         if (changed)
@@ -802,7 +803,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         final float realCX = realX + realW / 2f, realCY = realY + realH / 2f;
 
         final float density = AndroidUtilities.density;
-        final boolean moving = LiteMode.isEnabled(LiteMode.FLAG_PARTICLES);
+        final boolean moving = !reduceMotion && LiteMode.isEnabled(LiteMode.FLAG_PARTICLES);
         orbit.centerX = acx / density;
         orbit.centerY = acy / density;
         orbit.avatarRadius = aw / 2f / density;

@@ -8983,6 +8983,20 @@ public class StarGiftSheet extends BottomSheetWithRecyclerListView implements No
                         lastPositiveButtonProgress = null;
                     }
 
+                    // The server can quote a new amount after the catalog was displayed.
+                    AmountUtils.Amount listed = gift.getResellAmount(state.currency);
+                    if (listed.compareTo(state.amount) != 0) {
+                        String unit = state.currency == AmountUtils.Currency.STARS ? " ★" : " GRAM";
+                        String prices = listed.asFormatString() + unit + " → " + state.amount.asFormatString() + unit;
+                        new AlertDialog.Builder(context, resourcesProvider)
+                            .setTitle(org.telegram.ui.Components.FlyText.flyText("Price changed", "Цена изменилась"))
+                            .setMessage(prices)
+                            .setNegativeButton(getString(R.string.Cancel), null)
+                            .setPositiveButton(org.telegram.ui.Components.FlyText.flyText("Buy for ", "Купить за ") + state.amount.asFormatString() + unit,
+                                (confirm, button) -> confirmed.run(state, confirm.makeButtonLoading(button)))
+                            .show();
+                        return;
+                    }
                     confirmed.run(state, di.makeButtonLoading(w));
                 })
                 .setNegativeButton(getString(R.string.Cancel), null)

@@ -771,7 +771,17 @@ public class ResaleGiftsFragment extends BaseFragment implements FactorAnimator.
         }
         if (actionBar != null) {
             actionBar.setTitle(gift_name);
-            actionBar.setSubtitle(list.getTotalCount() <= 0 ? getString(R.string.Gift2ResaleNoCount) : LocaleController.formatPluralStringComma("Gift2ListingsCount", list.getTotalCount()));
+            TL_stars.StarGift collection = StarsController.getInstance(currentAccount).getStarGift(gift_id);
+            int total = collection == null ? 0 : collection.availability_total;
+            int listed = list.getTotalCount();
+            if (listed > 0 && total >= listed) {
+                java.text.NumberFormat numbers = java.text.NumberFormat.getIntegerInstance();
+                actionBar.setSubtitle(org.telegram.ui.Components.FlyText.flyText(
+                        numbers.format(listed) + " of " + numbers.format(total) + " listed",
+                        "В продаже " + numbers.format(listed) + " из " + numbers.format(total)));
+            } else {
+                actionBar.setSubtitle(listed <= 0 ? getString(R.string.Gift2ResaleNoCount) : LocaleController.formatPluralStringComma("Gift2ListingsCount", listed));
+            }
         }
         if (sortButton != null) {
             sortButton.setSorting(list.getSorting());

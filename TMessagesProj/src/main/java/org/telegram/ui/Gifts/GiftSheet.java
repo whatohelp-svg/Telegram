@@ -783,6 +783,7 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
 
     @Override
     public void dismiss() {
+        AndroidUtilities.cancelRunOnUIThread(filterMarket);
         super.dismiss();
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.billingProductDetailsUpdated);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.starGiftsLoaded);
@@ -1041,9 +1042,13 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
             } else {
                 finalGifts = gifts;
             }
+            boolean searching = selectedTab == TAB_COLLECTIBLES || selectedTab == TAB_MY_GIFTS;
+            if (searching) items.add(UItem.asCustom(marketSearchView()));
+            long listed = 0;
             int giftsCount = 0;
             for (int i = 0; i < finalGifts.size(); ++i) {
                 final TL_stars.StarGift gift = finalGifts.get(i);
+                if (searching && !matchesMarket(gift, marketQuery)) continue;
                 if (
                     selectedTab == TAB_ALL ||
                     selectedTab == TAB_IN_STOCK && !gift.auction && !gift.sold_out && (!gift.limited || gift.availability_remains > 0) ||
@@ -1051,13 +1056,21 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
                     selectedTab == TAB_MY_GIFTS ||
                     selectedTab == TAB_COLLECTIBLES && (gift.availability_resale > 0 || gift.require_premium || gift.locked_until_date != 0)
                 ) {
-                    if (!gift.sold_out && gift.availability_resale > 0 && selectedTab != TAB_COLLECTIBLES) {
+                    listed += Math.max(0L, gift.availability_resale);
+                    if (!gift.sold_out && gift.availability_resale > 0 && selectedTab != TAB_COLLECTIBLES && selectedTab != TAB_MY_GIFTS) {
                         items.add(GiftCell.Factory.asStarGift(selectedTab, gift, selectedTab == TAB_MY_GIFTS, gift.limited && userSettings != null && userSettings.disallow_limited_stargifts, false, false, false));
                         giftsCount++;
                     }
                     items.add(GiftCell.Factory.asStarGift(selectedTab, gift, selectedTab == TAB_MY_GIFTS, gift.limited && userSettings != null && userSettings.disallow_limited_stargifts, true, false, false));
                     giftsCount++;
                 }
+            }
+            if (searching) {
+                String summary = org.telegram.ui.Components.FlyText.flyText("Results: ", "Найдено: ") + giftsCount;
+                if (selectedTab == TAB_COLLECTIBLES) {
+                    summary += org.telegram.ui.Components.FlyText.flyText("   ·   Listed: ", "   ·   В продаже: ") + java.text.NumberFormat.getIntegerInstance().format(listed);
+                }
+                marketCount.setText(summary);
             }
             if (selectedTab == TAB_MY_GIFTS && myGifts != null && !myGifts.endReached) {
                 myGifts.load();
@@ -1094,8 +1107,98 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
         adapter.update(false);
     }
 
+    private LinearLayout marketSearch;
+    private android.widget.EditText marketInput;
+    private TextView marketCount;
+    private String marketQuery = "";
+    private final Runnable filterMarket = () -> {
+        if (isShowing() && adapter != null) adapter.update(true);
+    };
+
+    static boolean matchesMarket(TL_stars.StarGift gift, String query) {
+        if (query.isEmpty()) return true;
+        if (matchesText(gift.title, query) || matchesText(gift.slug, query)) return true;
+        if (gift.num > 0 && (Integer.toString(gift.num).equals(query) || ("#" + gift.num).equals(query))) return true;
+        if (gift.attributes != null) {
+            for (TL_stars.StarGiftAttribute attribute : gift.attributes) {
+                if (attribute != null && matchesText(attribute.name, query)) return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean matchesText(String text, String query) {
+        return text != null && text.toLowerCase(java.util.Locale.ROOT).contains(query);
+    }
+
+    private View marketSearchView() {
+        if (marketSearch != null) return marketSearch;
+        Context context = getContext();
+        marketSearch = new LinearLayout(context);
+        marketSearch.setOrientation(LinearLayout.VERTICAL);
+        marketSearch.setPadding(dp(12), dp(6), dp(12), dp(6));
+        LinearLayout bar = new LinearLayout(context);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackground(Theme.createRoundRectDrawable(dp(22), Theme.getColor(Theme.key_dialogBackground, resourcesProvider)));
+        marketSearch.addView(bar, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44));
+        android.widget.ImageView lens = new android.widget.ImageView(context);
+        lens.setImageResource(R.drawable.smiles_inputsearch);
+        ThemeBind.colorFilter(lens, Theme.key_windowBackgroundWhiteGrayText, resourcesProvider, PorterDuff.Mode.SRC_IN);
+        bar.addView(lens, LayoutHelper.createLinear(24, 24, Gravity.CENTER_VERTICAL, 12, 0, 0, 0));
+        marketInput = new android.widget.EditText(context);
+        marketInput.setFocusableInTouchMode(true);
+        marketInput.setBackground(null);
+        marketInput.setSingleLine(true);
+        marketInput.setPadding(dp(8), 0, dp(4), 0);
+        marketInput.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 16);
+        marketInput.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, resourcesProvider));
+        marketInput.setHintTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
+        marketInput.setHint(org.telegram.ui.Components.FlyText.flyText("Search collectibles", "Поиск коллекционных подарков"));
+        marketInput.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        marketInput.setOnClickListener(v -> {
+            setFocusable(true);
+            v.requestFocus();
+            v.post(() -> AndroidUtilities.showKeyboard(v));
+        });
+        marketInput.setOnEditorActionListener((v, id, event) -> {
+            AndroidUtilities.hideKeyboard(v);
+            v.clearFocus();
+            return true;
+        });
+        bar.addView(marketInput, LayoutHelper.createLinear(0, 44, 1f));
+        TextView clear = new TextView(context);
+        clear.setText("×");
+        clear.setGravity(Gravity.CENTER);
+        clear.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 24);
+        clear.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
+        clear.setContentDescription(org.telegram.ui.Components.FlyText.flyText("Clear search", "Очистить поиск"));
+        clear.setOnClickListener(v -> marketInput.setText(""));
+        clear.setVisibility(View.GONE);
+        bar.addView(clear, LayoutHelper.createLinear(44, 44));
+        marketCount = new TextView(context);
+        marketCount.setPadding(dp(4), dp(8), dp(4), dp(2));
+        marketCount.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 13);
+        marketCount.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText, resourcesProvider));
+        marketSearch.addView(marketCount);
+        marketInput.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            public void afterTextChanged(android.text.Editable text) {
+                clear.setVisibility(text.length() > 0 ? View.VISIBLE : View.GONE);
+                marketQuery = text.toString().trim().toLowerCase(java.util.Locale.ROOT);
+                AndroidUtilities.cancelRunOnUIThread(filterMarket);
+                AndroidUtilities.runOnUIThread(filterMarket, 140);
+            }
+        });
+        return marketSearch;
+    }
+
     private void selectTab(int tab) {
         if (selectedTab == tab) return;
+        if (marketInput != null && marketInput.hasFocus()) {
+            AndroidUtilities.hideKeyboard(marketInput);
+            marketInput.clearFocus();
+        }
         selectedTab = tab;
         itemAnimator.endAnimations();
         adapter.update(true);
