@@ -302,6 +302,8 @@ public class SharedConfig {
     public static boolean saveStreamMedia = true;
     public static boolean pauseMusicOnRecord = false;
     public static boolean pauseMusicOnMedia = false;
+    public static final int MESSAGE_STYLE_BUBBLES = 0;
+    public static final int MESSAGE_STYLE_PLAIN = 1;
     public static boolean compactMode = false;
     public static boolean noiseSupression;
     public static boolean debugWebView;

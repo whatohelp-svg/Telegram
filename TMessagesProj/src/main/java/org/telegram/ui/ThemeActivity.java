@@ -305,7 +305,6 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
 
         private ThemePreviewMessagesCell messagesCell;
         private SeekBarView sizeBar;
-        private TextCheckCell compactModeCell;
         private int startFontSize = 12;
         private int endFontSize = 30;
 
@@ -346,14 +345,23 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
             sizeBar.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             addView(sizeBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 38, Gravity.LEFT | Gravity.TOP, 5, 5, 39, 0));
 
-            final boolean showCompactMode = BuildVars.DEBUG_PRIVATE_VERSION;
-            compactModeCell = new TextCheckCell(context);
-            compactModeCell.setBackground(Theme.getSelectorDrawable(false));
-            compactModeCell.setTextAndCheck(getString(R.string.CompactMode), SharedConfig.compactMode, false);
-            compactModeCell.setOnClickListener(v -> {
+            android.widget.LinearLayout preview = new android.widget.LinearLayout(context);
+            preview.setOrientation(android.widget.LinearLayout.VERTICAL);
+            addView(preview, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 0, 53, 0, 0));
+            android.widget.TextView title = new android.widget.TextView(context);
+            title.setTypeface(AndroidUtilities.bold());
+            title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 15);
+            title.setText(org.telegram.ui.Components.FlyText.flyText("Message style", "Вид сообщений"));
+            title.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueHeader));
+            title.setPadding(dp(16), dp(4), dp(16), 0);
+            preview.addView(title);
+            org.telegram.ui.Components.MessageStylePickerView picker = new org.telegram.ui.Components.MessageStylePickerView(context, null);
+            preview.addView(picker, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            picker.setSelected(SharedConfig.compactMode ? SharedConfig.MESSAGE_STYLE_PLAIN : SharedConfig.MESSAGE_STYLE_BUBBLES, false);
+            picker.setDelegate((style, x) -> {
+                if (SharedConfig.compactMode == (style == SharedConfig.MESSAGE_STYLE_PLAIN)) return;
                 SharedConfig.toggleCompactMode();
                 Theme.applyChatTheme(false, false);
-                compactModeCell.setChecked(SharedConfig.compactMode);
                 for (ChatMessageCell cell : messagesCell.getCells()) {
                     cell.getMessageObject().resetLayout();
                     cell.forceResetMessageObject();
@@ -363,15 +371,11 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
                 // e.g. the tablet background follows compact mode
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.didSetNewWallpapper);
             });
-            if (showCompactMode) {
-                addView(compactModeCell, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 50, Gravity.LEFT | Gravity.TOP, 0, 48, 0, 0));
-            }
-
             messagesCell = new ThemePreviewMessagesCell(context, parentLayout, 0);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
                 messagesCell.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
             }
-            addView(messagesCell, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 0, 53 + (showCompactMode ? 50 : 0), 0, 0));
+            preview.addView(messagesCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         }
 
         @Override

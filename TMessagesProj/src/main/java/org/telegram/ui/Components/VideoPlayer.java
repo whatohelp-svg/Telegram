@@ -146,6 +146,17 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
         }
     }
 
+    public interface AudioPcmListener {
+        void onPcmFlush(int sampleRate, int channelCount, int encoding);
+        void onPcm(ByteBuffer buffer);
+    }
+
+    private AudioPcmListener audioPcmListener;
+
+    public void setAudioPcmListener(AudioPcmListener listener) {
+        audioPcmListener = listener;
+    }
+
     public interface AudioVisualizerDelegate {
         void onVisualizerUpdate(boolean playing, boolean animate, float[] values);
         boolean needUpdate();
@@ -1836,7 +1847,9 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
 
         @Override
         public void flush(int sampleRateHz, int channelCount, int encoding) {
-
+            if (audioPcmListener != null) {
+                audioPcmListener.onPcmFlush(sampleRateHz, channelCount, encoding);
+            }
         }
 
 
@@ -1844,6 +1857,9 @@ public class VideoPlayer implements Player.Listener, VideoListener, AnalyticsLis
 
         @Override
         public void handleBuffer(ByteBuffer buffer) {
+            if (audioPcmListener != null && buffer != AudioProcessor.EMPTY_BUFFER) {
+                audioPcmListener.onPcm(buffer);
+            }
             if (audioVisualizerDelegate == null) {
                 return;
             }

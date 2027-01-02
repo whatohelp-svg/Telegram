@@ -8758,7 +8758,7 @@ public class ChatActivity extends BaseFragment implements
 
         flagSecure = new FlagSecureReason(getParentActivity().getWindow(), () ->
             currentEncryptedChat != null ||
-            isPeerNoForwards()
+            isPeerNoForwards() || SecurityCodeChatHiddenActivity.isSecurityCodeChat(getDialogId())
         );
 
         if (oldMessage != null) {

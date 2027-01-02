@@ -85,11 +85,11 @@ final class FlyUsernameSheet {
         body.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(body, new FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
 
-        Header header = new Header(context);
-        body.addView(header, LayoutHelper.createLinear(MATCH_PARENT, 189));
+        Header header = new Header(context, name);
+        body.addView(header, LayoutHelper.createLinear(MATCH_PARENT, 198));
         TextView title = text(context, 36, Color.WHITE);
         title.setText(handle);
-        title.setTypeface(Typeface.create("sans-serif-black", Typeface.NORMAL));
+        title.setTypeface(AndroidUtilities.getTypeface("fonts/username.ttf"));
         // singleLine enables horizontal scrolling, which makes Android size
         // the text against a virtual width instead of the visible card.
         title.setMaxLines(1);
@@ -232,12 +232,36 @@ final class FlyUsernameSheet {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path bounds = new Path(), motifs = new Path(), light = new Path();
         private final Path[] symbols = new Path[4];
-        private RadialGradient gold;
+        // Stable across profiles, devices and app languages. The connected layer has no backdrop field.
+        private static final int[][] PALETTE = {
+            {0xFFA46E58, 0xFF74443B, 0xFF3E0A02}, // Chocolate
+            {0xFFDAB345, 0xFFB1802A, 0xFF7A3100}, // Amber
+            {0xFF95B457, 0xFF3D9755, 0xFF046B06}, // Malachite
+            {0xFF78C585, 0xFF42A171, 0xFF006532}, // Emerald
+            {0xFF5ABEA6, 0xFF3D95BA, 0xFF02648D}, // Pacific Cyan
+            {0xFF6C9EDD, 0xFF5C6EC9, 0xFF1239A2}, // Navy Blue
+            {0xFFA980F3, 0xFF5B62D8, 0xFF3722AB}, // Electric Indigo
+            {0xFFCA70C6, 0xFF9662D4, 0xFF620FB4}, // Electric Purple
+            {0xFFE36692, 0xFFC9497C, 0xFF750230}, // Mexican Pink
+            {0xFFF05F4F, 0xFFC43949, 0xFF690009}, // Fire Engine
+            {0xFFA35E66, 0xFF6D414A, 0xFF340307}, // Burgundy
+            {0xFFDA896B, 0xFFC4654F, 0xFF891200}, // Coral Red
+            {0xFF97A2AC, 0xFF63727C, 0xFF334552}, // Steel Grey
+            {0xFF6BA97C, 0xFF3E7970, 0xFF0B4833}, // Pine Green
+            {0xFFC2AF64, 0xFF887E45, 0xFF594C04}, // Light Olive
+            {0xFF363738, 0xFF0E0F0F, 0xFF6C6868}, // Black
+            {0xFF537991, 0xFF416479, 0xFF031B29}, // Indigo Dye
+            {0xFF7596F9, 0xFF6862E4, 0xFF2828BC}, // Neon Blue
+            {0xFF9D74C1, 0xFF794DA0, 0xFF3E0A6B}, // Grape
+        };
+        private final int[] colors;
+        private RadialGradient backdrop;
         private final boolean animate = Build.VERSION.SDK_INT >= 26 && android.animation.ValueAnimator.areAnimatorsEnabled()
                 && org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS);
 
-        Header(Context context) {
+        Header(Context context, String name) {
             super(context);
+            colors = PALETTE[(name.toLowerCase(Locale.ROOT).hashCode() & Integer.MAX_VALUE) % PALETTE.length];
             setWillNotDraw(false);
             symbols[0] = polygon(-7,-2, -4,-6, 4,-6, 7,-2, 0,6);
             symbols[0].setFillType(Path.FillType.EVEN_ODD);
@@ -261,8 +285,8 @@ final class FlyUsernameSheet {
             float r = dp(20);
             bounds.rewind();
             bounds.addRoundRect(0, 0, w, h, new float[]{r,r,r,r,0,0,0,0}, Path.Direction.CW);
-            gold = new RadialGradient(w*.5f, h*.51f, w*.45f,
-                    new int[]{0xffedc65e,0xffd6a63e,0xffb17f2b},new float[]{0,.46f,1},Shader.TileMode.CLAMP);
+            backdrop = new RadialGradient(w*.5f, dp(94), w*.45f,
+                    colors[0], colors[1], Shader.TileMode.CLAMP);
             motifs.rewind();
             light.rewind();
             float[][] positions = {{2,37,45,.82f},{1,132,41,.94f},{0,197,27,1.12f},{2,262,41,1},
@@ -286,10 +310,10 @@ final class FlyUsernameSheet {
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
             paint.setColor(Color.WHITE);
-            paint.setShader(gold);
+            paint.setShader(backdrop);
             canvas.drawPath(bounds,paint);
             paint.setShader(null);
-            paint.setColor(0x25904b0f);
+            paint.setColor(Theme.multAlpha(colors[2], .145f));
             canvas.drawPath(motifs,paint);
             paint.setColor(Color.WHITE);
             paint.setAlpha(animate ? 66 + (int)(30*Math.sin(android.os.SystemClock.uptimeMillis()*.002)) : 65);
