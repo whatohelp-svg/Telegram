@@ -415,6 +415,50 @@ public class Probe extends Instrumentation {
         ui(()->locale.set(controller,original));
     }
 
+    private void telegramStyle() throws Exception {
+        String base = "org.telegram.ui.";
+        Class<?> codes = Class.forName(base+"SecurityCodeChatHiddenActivity");
+        Method protectedChat = codes.getMethod("isSecurityCodeChat",long.class);
+        for (long id : new long[]{777000,489000,12345,-777000}) {
+            if ((boolean)protectedChat.invoke(null,id) != (id == 777000 || id == 489000)) throw new AssertionError("code chat");
+        }
+        Class<?> picker = Class.forName(base+"Components.MessageStylePickerView");
+        View view=(View)picker.getConstructor(Context.class,Class.forName(base+"ActionBar.Theme$ResourcesProvider")).newInstance(activity,null);
+        int w=activity.getResources().getDisplayMetrics().widthPixels;
+        view.measure(View.MeasureSpec.makeMeasureSpec(w,View.MeasureSpec.EXACTLY),0);
+        int h=view.getMeasuredHeight();
+        view.layout(0,0,w,h);
+        for(int i=0;i<2;i++) {
+            picker.getMethod("setSelected",int.class,boolean.class).invoke(view,i,false);
+            android.graphics.Bitmap b=android.graphics.Bitmap.createBitmap(w,h,android.graphics.Bitmap.Config.ARGB_8888);
+            b.eraseColor(0xff1e2a38);
+            view.draw(new android.graphics.Canvas(b));
+            try(FileOutputStream out=activity.openFileOutput("style"+i+".png",0)){
+                b.compress(android.graphics.Bitmap.CompressFormat.PNG,100,out);
+            }
+        }
+        String stars=base+"Stars.";
+        if(Class.forName(stars+"GiftDropShader").getMethod("create",int.class).invoke(null,0xff3388ff)==null ||
+            Class.forName(stars+"GiftLightShader").getMethod("create").invoke(null)==null)throw new AssertionError("AGSL");
+        Class<?> orbit=Class.forName(stars+"ProfileGiftOrbit");
+        Object rings=orbit.newInstance();
+        orbit.getField("centerX").setDouble(rings,200);
+        orbit.getField("centerY").setDouble(rings,150);
+        orbit.getMethod("setIds",long[].class,boolean.class).invoke(rings,new long[]{1,2,3,4,5,6},false);
+        Method tick=orbit.getMethod("step",double.class,double.class,boolean.class,Class.forName(stars+"ProfileMusicPulseSource"));
+        for(int n=0;n<80;n++) tick.invoke(rings,1d/60,n/60d,false,null);
+        Object first=orbit.getMethod("find",long.class).invoke(rings,1L);
+        java.lang.reflect.Field x=first.getClass().getField("x");
+        double before=x.getDouble(first);
+        orbit.getMethod("startSpin").invoke(rings);
+        orbit.getMethod("drag",double.class,double.class).invoke(rings,155d,1d);
+        tick.invoke(rings,1d/60,81d/60,false,null);
+        double after=x.getDouble(first);
+        if(!Double.isFinite(after) || Math.abs(after-before)<.01)throw new AssertionError("orbit swipe");
+        orbit.getMethod("cancelTouch").invoke(rings);
+        android.util.Log.i("WalletProbe","AGSL, orbit, security and picker passed "+before+" -> "+after);
+    }
+
     private void usernames() throws Exception {
         ui(()->{
             Class<?> theme=Class.forName("org.telegram.ui.ActionBar.Theme");
@@ -423,9 +467,11 @@ public class Probe extends Instrumentation {
                     .invoke(null,night,false,true);
         });
         SystemClock.sleep(850);
-        username("ru","winter",0);
+        username("ru","monkdefi",0);
+        username("ru","crow",3);
         username("en","long_username_for_a_test_profile",1);
         username("ru","testuser",2);
+        ui(this::telegramStyle);
     }
 
     @Override public void onStart() {

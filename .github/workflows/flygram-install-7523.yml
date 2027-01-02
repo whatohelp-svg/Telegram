@@ -1,0 +1,160 @@
+name: FlyGram 7523 Android install and Telegram 13.5 UI tests
+on:
+  push:
+    branches: [codex/flygram-verify-7523]
+    paths: [.github/workflows/flygram-install-7523.yml]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 23
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {api: '36', image: google_apis, gpu: swiftshader}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: tests/flygram/wallet
+      - name: Prepare Android image
+        env:
+          API: ${{ matrix.api }}
+          GPU: ${{ matrix.gpu }}
+          FLAVOR: ${{ matrix.image }}
+        run: |
+          set -euo pipefail
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/emulator" >> "$GITHUB_PATH"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          sudo setfacl -m u:"$(whoami)":rw /dev/kvm
+          sdkmanager --install "cmdline-tools;latest" >cmdtools.log || true
+          sdkmanager --list > available
+          grep 'system-images;android-37' available | head -24 || true
+          image="system-images;android-$API;$FLAVOR;x86_64"
+          if ! grep -qF "$image " available; then
+            sdkmanager --install 'cmdline-tools;20.0' >cmdtools.log
+            export PATH="$ANDROID_HOME/cmdline-tools/20.0/bin:$PATH"
+            sdkmanager --list > available
+            grep 'system-images;android-37' available | head -24 || true
+          fi
+          sdkmanager --install emulator "$image" > sdk.log || { tail -c 1200 sdk.log; exit 1; }
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --device pixel_6 -n fg -k "$image" --path "$ANDROID_AVD_HOME/fg.avd" --force
+          if [ ! -s "$ANDROID_AVD_HOME/fg.ini" ]; then
+            test -s "$ANDROID_AVD_HOME/fg.avd/config.ini"
+            printf 'avd.ini.encoding=UTF-8\npath=%s/fg.avd\ntarget=android-36\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/fg.ini"
+          fi
+          emulator -list-avds | grep -x fg
+          nohup emulator -avd fg -no-window -noaudio -no-boot-anim -no-snapshot -gpu "$GPU" -memory 4096 -cores 2 -partition-size 6000 >emu.log 2>&1 </dev/null &
+          echo $! > emulator.pid
+          adb start-server
+      - name: Validate test 7522 and the candidate artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo=whatohelp-svg/Telegram
+          gh api repos/$repo/actions/artifacts/18350265246/zip > prior.zip
+          unzip -p prior.zip FlyGram-15.0-7522-test.apk > prior.apk
+          echo 'ebeb4d2b9bfd3e01b30016fcb5c9dcee0fe95990eb7f81d5b2f2ee4d2b0b6464  prior.apk' | sha256sum -c -
+          run=53281143718
+          test "$(gh api repos/$repo/actions/runs/$run --jq .head_sha)" = "d115ea6957ce24d0fc69794cf88706cdd982c42d"
+          for i in {1..55}; do
+            state=$(gh api repos/$repo/actions/runs/$run --jq '.conclusion // "pending"')
+            [ "$state" = "success" ] && break
+            [ "$state" = "pending" ] || exit 1
+            sleep 12
+          done
+          test "$state" = "success"
+          meta=$(gh api repos/$repo/actions/runs/$run/artifacts --jq '.artifacts[]|select(.name=="FlyGram-15.1-7523-test")')
+          id=$(jq -r .id <<<"$meta")
+          digest=$(jq -r .digest <<<"$meta")
+          gh api repos/$repo/actions/artifacts/$id/zip > update.zip
+          echo "${digest#sha256:}  update.zip" | sha256sum -c -
+          unzip -p update.zip FlyGram-15.1-7523-test.apk > update.apk
+          sha256sum update.apk
+          sdk=$(find "$ANDROID_HOME/build-tools" -maxdepth 1 -type d -name '[0-9]*' | sort -V | tail -1)
+          for f in prior.apk update.apk;do
+            "$sdk/apksigner" verify "$f"
+            "$sdk/aapt" dump badging "$f" | grep -E '^package:|^sdkVersion|^targetSdkVersion|^native-code|^testOnly'
+          done
+          "$sdk/aapt" dump badging update.apk | sed -n "s/^package: name='\([^']*\)'.*/\1/p" > package.id
+      - name: Exercise fresh install and 7522 update
+        run: |
+          set -euo pipefail
+          trap 'tail -25 emu.log; timeout 10 adb logcat -b crash -d | tail -180; timeout 10 adb logcat -d -s PackageManager PackageInstaller | tail -20' ERR
+          kill -0 "$(cat emulator.pid)"
+          timeout 100 adb wait-for-device
+          timeout 240 bash -ec 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]];do sleep 3;done'
+          adb shell getprop ro.build.version.sdk
+          adb shell getconf PAGE_SIZE
+          app=$(cat package.id)
+          [[ "$app" == *.flynet15 ]]
+          wait_for_android() {
+            for i in {1..55}; do
+              if adb shell getprop sys.boot_completed | grep -q 1 && adb shell pm path android | grep -q package: && adb shell service check input | grep -q ': found'; then
+                return 0
+              fi
+              sleep 4
+            done
+            return 1
+          }
+          sleep 20
+          wait_for_android
+          adb shell df -h /data
+          adb shell input keyevent 82
+          adb shell pm path android
+          install_and_check() {
+            local apk=$1 code=$2
+            for attempt in 1 2 3; do
+              if timeout 100 adb install -r --streaming "$apk"; then
+                adb shell dumpsys package "$app" > current.txt
+                grep "versionCode=$code " current.txt
+                return
+              fi
+              adb logcat -d -b crash | tail -25 || true
+              sleep 15
+              timeout 30 adb wait-for-device
+            done
+            return 1
+          }
+          install_and_check update.apk 75239
+          adb uninstall "$app"
+          install_and_check prior.apk 75229
+          install_and_check update.apk 75239
+          wait_for_android
+          for attempt in 1 2 3; do
+            wait_for_android
+            adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$app" | tee component.log
+            if grep -Fq "$app/org.telegram.messenger.DefaultIcon" component.log && timeout 60 adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$app/org.telegram.messenger.DefaultIcon" | tee launch.log && grep -q 'Status: ok' launch.log; then
+              sleep 8
+              if adb shell pidof "$app"; then
+                echo "Launch confirmed"
+                break
+              fi
+              adb logcat -b crash -d | grep -F "Process: $app," && exit 1
+            fi
+            sleep 12
+          done
+          grep -q 'Status: ok' launch.log
+          adb shell pidof "$app"
+          adb shell dumpsys activity activities | grep -m1 -F "$app" > foreground.log || test -s foreground.log
+          cat foreground.log
+      - name: Check collectible, ordinary and long usernames, links and wallet regressions
+        timeout-minutes: 7
+        run: bash tests/flygram/wallet/check.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wallet-previews
+          path: probe/screens/*.png
+          retention-days: 1
+      - if: always()
+        run: adb emu kill || true
